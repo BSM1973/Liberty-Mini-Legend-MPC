@@ -6,3 +6,6 @@ Priorité à une chaîne bypass neutre bit à bit, modules réellement raccordé
 
 ## v0.1.15
 Première banque Temps et mouvement implémentée ; trois ordres de routage, quatre modules et bypass. Écoute et mesures de réponse, aliasing, transitions lissées et stabilité des queues à qualifier. Ensuite développer la seconde banque Couleur et dynamique selon la référence, avec bypass neutre. Pas de passage à v0.2.
+
+## v0.1.16
+Huit modules, activations et bypass avec rampes, écho avec extinction progressive. Le second panneau n'étant pas visible dans la référence fournie, choix original de quatre traitements de couleur et dynamique. Qualification suivante : transitions d'ordre, modulation de temps de délai, changements d'étages et coefficients lissés, tests limites et mesure CPU sur matériel. Limiteur sample peak sans lookahead/true peak ; la saturation et le limiteur doivent être qualifiés en aliasing. Aucun passage à v0.2.

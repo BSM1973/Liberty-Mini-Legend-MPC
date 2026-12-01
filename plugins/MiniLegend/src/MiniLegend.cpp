@@ -10,7 +10,7 @@ enum P { Tune, Glide, ModMix, OscMod, FilterMod, Legato, Priority,
  R1,W1,R2,W2,T2,R3,W3,T3,Track3,
  V1,V2,V3,Noise,Feedback,NoiseType,
  Cut,Res,Contour,FA,FD,FS,AA,AD,AS,Tracking,DecayOn,Volume,
- Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, AdsrBase=LfoReadBase+4, AdsrReadBase=AdsrBase+28, MatrixBase=AdsrReadBase+4, PhaseLockBase=MatrixBase+64, MatrixReadBase=PhaseLockBase+4, ArpBase=MatrixReadBase+16, ArpSteps=ArpBase+10, ArpReadBase=ArpSteps+160, ArpCategory=ArpReadBase+2, ArpVariation, ArpMarkerBase, ArpHoldBase=ArpMarkerBase+32, ArpRoot=ArpHoldBase+32, ArpSelected, ArpCopy, FxBypass, FxOrder, ChOn,ChRate,ChDepth,ChDelay,ChWidth,ChMix, EcOn,EcTime,EcFeedback,EcSat,EcWow,EcFlutter,EcSync,EcMix, PhOn,PhStages,PhRate,PhDepth,PhFeedback,PhMix, FlOn,FlRate,FlDepth,FlFeedback,FlDelay,FlMix, Count };
+ Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, AdsrBase=LfoReadBase+4, AdsrReadBase=AdsrBase+28, MatrixBase=AdsrReadBase+4, PhaseLockBase=MatrixBase+64, MatrixReadBase=PhaseLockBase+4, ArpBase=MatrixReadBase+16, ArpSteps=ArpBase+10, ArpReadBase=ArpSteps+160, ArpCategory=ArpReadBase+2, ArpVariation, ArpMarkerBase, ArpHoldBase=ArpMarkerBase+32, ArpRoot=ArpHoldBase+32, ArpSelected, ArpCopy, FxBypass, FxOrder, ChOn,ChRate,ChDepth,ChDelay,ChWidth,ChMix, EcOn,EcTime,EcFeedback,EcSat,EcWow,EcFlutter,EcSync,EcMix, PhOn,PhStages,PhRate,PhDepth,PhFeedback,PhMix, FlOn,FlRate,FlDepth,FlFeedback,FlDelay,FlMix, SatOn,SatDrive,SatTone,SatOutput,SatMix, EqOn,EqLow,EqMid,EqHigh,EqLowFreq,EqHighFreq,EqMix, CoOn,CoThreshold,CoRatio,CoAttack,CoRelease,CoMakeup,CoMix, LiOn,LiCeiling,LiRelease,LiInput,LiMix, Count };
 enum MatrixField { MatrixOn, MatrixSource, MatrixDest, MatrixDepth, MatrixStride };
 inline int matrixParam(int i,int field){return MatrixBase+i*MatrixStride+field;}
 constexpr int matrixSources=12,matrixDests=5;
@@ -128,24 +128,50 @@ struct FxModule {
  float feedback[2]={},tone[2]={};
  double phase=0,fastPhase=0;
  bool active=false;
- void clear(){for(auto& l:lines)l.clear();z={};feedback[0]=feedback[1]=tone[0]=tone[1]=0;phase=fastPhase=0;active=false;}
+ float wetGain=0,inputGain=0,envelope=0,dynamicsGain=1;
+ void clear(){for(auto& l:lines)l.clear();z={};feedback[0]=feedback[1]=tone[0]=tone[1]=0;phase=fastPhase=0;active=false;wetGain=inputGain=envelope=0;dynamicsGain=1;}
  void prepare(size_t size){for(auto& l:lines)l.prepare(size);clear();}
 };
 struct FxConfig {
  bool on=false;float rate=0,depth=0,delay=0,width=0,mix=0,feedback=0,sat=0,wow=0,flutter=0;int stages=6;
+ float drive=1,tone=0,output=1,lowGain=1,midGain=1,highGain=1,lowCoeff=0,highCoeff=0,threshold=1,ratio=1,attackCoeff=1,releaseCoeff=1,makeup=1,ceiling=1;
 };
+inline float approach(float value,float target,float step){return value+std::clamp(target-value,-step,step);}
 struct Effects {
- FxModule mod[4];double sr=48000;
+ FxModule mod[8];double sr=48000;float globalGain=0;
  void prepare(double rate){sr=rate;mod[0].prepare(size_t(sr*.065)+4);mod[1].prepare(size_t(sr*2.15)+4);mod[2].clear();mod[3].prepare(size_t(sr*.04)+4);}
- void clear(){for(auto& m:mod)m.clear();}
+ void clear(){for(auto& m:mod)m.clear();globalGain=0;}
+ bool running()const{if(globalGain>0)return true;for(const auto& m:mod)if(m.active)return true;return false;}
  Stereo step(int id,Stereo in,const FxConfig& c){
   auto& m=mod[id];
-  if(!c.on||c.mix==0){if(m.active)m.clear();return in;}
+  const bool enabled=c.on&&c.mix>0;
+  if(!enabled&&!m.active)return in;
+  const float ramp=1.f/float(sr*.02);
+  m.inputGain=approach(m.inputGain,enabled?1.f:0.f,ramp);
+  // Echo input closes quickly, while existing repeats fade out over three seconds.
+  const float wetRamp=!enabled&&id==1&&!c.on?1.f/float(sr*3.):ramp;
+  m.wetGain=approach(m.wetGain,enabled?c.mix:0.f,wetRamp);
+  if(!enabled&&m.wetGain==0){m.clear();return in;}
   m.active=true;
   const float p=float(m.phase);
   float dry[2]={in.l,in.r},wet[2]={};
+  if(id==6||id==7){
+   float peak=std::max(std::abs(in.l),std::abs(in.r));
+   if(id==6){
+    float a=peak>m.envelope?c.attackCoeff:c.releaseCoeff;
+    m.envelope+=a*(peak-m.envelope);
+    float desired=m.envelope>c.threshold?std::pow(c.threshold/std::max(m.envelope,1e-12f),1.f-1.f/c.ratio):1.f;
+    m.dynamicsGain=desired;
+    wet[0]=in.l*desired*c.makeup;wet[1]=in.r*desired*c.makeup;
+   }else{
+    peak*=c.drive;float desired=peak>c.ceiling?c.ceiling/std::max(peak,1e-12f):1.f;
+    if(desired<m.dynamicsGain)m.dynamicsGain=desired;else m.dynamicsGain+=c.releaseCoeff*(desired-m.dynamicsGain);
+    wet[0]=in.l*c.drive*m.dynamicsGain;wet[1]=in.r*c.drive*m.dynamicsGain;
+   }
+   return {mixWet(in.l,wet[0],m.wetGain),mixWet(in.r,wet[1],m.wetGain)};
+  }
   for(int ch=0;ch<2;ch++){
-   float w=std::sin(2*pi*(p+(ch?c.width*.5f:0.f)));
+   float w=id<4?std::sin(2*pi*(p+(ch?c.width*.5f:0.f))):0.f;
    if(id==0){
     float delay=(c.delay+c.depth*std::min(8.f,c.delay*.8f)*w)*float(sr*.001);
     wet[ch]=m.lines[ch].read(delay);m.lines[ch].push(dry[ch]);
@@ -154,7 +180,7 @@ struct Effects {
     float delay=c.delay*(1.f+.008f*c.wow*w+.002f*c.flutter*flutter)*float(sr*.001);
     float delayed=m.lines[ch].read(delay);
     m.tone[ch]+=.18f*(delayed-m.tone[ch]);
-    float loop=dry[ch]+c.feedback*m.tone[ch];
+    float loop=dry[ch]*m.inputGain+c.feedback*m.tone[ch];
     float sat=std::tanh(loop*(1.f+c.sat*3.f))/(1.f+c.sat);
     m.lines[ch].push(mixWet(loop,sat,c.sat));wet[ch]=m.tone[ch];
    }else if(id==2){
@@ -163,20 +189,38 @@ struct Effects {
     float x=dry[ch]+c.feedback*m.feedback[ch];
     for(int k=0;k<c.stages;k++){float y=-a*x+m.z[ch][k];m.z[ch][k]=x+a*y;x=y;}
     m.feedback[ch]=std::clamp(x,-2.f,2.f);wet[ch]=x;
-   }else{
+   }else if(id==3){
     float delay=(c.delay+c.depth*std::min(4.f,c.delay*.85f)*w)*float(sr*.001);
     wet[ch]=m.lines[ch].read(delay);m.lines[ch].push(std::clamp(dry[ch]+c.feedback*wet[ch],-2.f,2.f));
+   }else if(id==4){
+    float driven=std::tanh(dry[ch]*c.drive)/std::tanh(c.drive);
+    m.tone[ch]+=c.tone*(driven-m.tone[ch]);wet[ch]=m.tone[ch]*c.output;
+   }else if(id==5){
+    float& lo=m.z[ch][0];float& hi=m.z[ch][1];
+    lo+=c.lowCoeff*(dry[ch]-lo);hi+=c.highCoeff*(dry[ch]-hi);
+    wet[ch]=(c.lowGain==1&&c.midGain==1&&c.highGain==1)?dry[ch]:lo*c.lowGain+(hi-lo)*c.midGain+(dry[ch]-hi)*c.highGain;
    }
   }
-  m.phase+=c.rate/sr;m.phase-=std::floor(m.phase);
+  if(id<4){m.phase+=c.rate/sr;m.phase-=std::floor(m.phase);}
   if(id==1){m.fastPhase+=5.7/sr;m.fastPhase-=std::floor(m.fastPhase);}
-  return {mixWet(in.l,wet[0],c.mix),mixWet(in.r,wet[1],c.mix)};
+  if(id==1&&!enabled&&!c.on){
+   // Fade back the direct signal independently of the decaying echo return.
+   float dryReduction=std::min(m.inputGain*c.mix,m.wetGain);
+   return {in.l*(1-dryReduction)+wet[0]*m.wetGain,in.r*(1-dryReduction)+wet[1]*m.wetGain};
+  }
+  return {mixWet(in.l,wet[0],m.wetGain),mixWet(in.r,wet[1],m.wetGain)};
  }
  Stereo process(Stereo x,const FxConfig* c,int order,bool bypass){
-  if(bypass){for(auto& m:mod)if(m.active)m.clear();return x;}
-  constexpr int orders[3][4]={{0,1,2,3},{2,3,0,1},{3,2,1,0}};
+  bool enabled=false;for(int j=0;j<8;j++)enabled|=c[j].on&&c[j].mix>0;
+  // Keep the chain open for individual release tails; hard bypass becomes exact after fade.
+  const float target=!bypass&&(enabled||running())?1.f:0.f;
+  globalGain=approach(globalGain,target,1.f/float(sr*.02));
+  if(bypass&&globalGain==0){clear();return x;}
+  if(!enabled){bool tail=false;for(const auto& m:mod)tail|=m.active;if(!tail){globalGain=0;return x;}}
+  const Stereo dry=x;
+  constexpr int orders[3][8]={{0,1,2,3,4,5,6,7},{2,3,0,4,5,6,1,7},{7,6,5,4,3,2,1,0}};
   for(int i:orders[std::clamp(order,0,2)])x=step(i,x,c[i]);
-  return x;
+  return {mixWet(dry.l,x.l,globalGain),mixWet(dry.r,x.r,globalGain)};
  }
 };
 enum LfoField { Rate, Shape, Sync, Division, Retrigger, Depth, Destination, LfoStride };
@@ -266,7 +310,7 @@ struct Env {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=115;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=116;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;
@@ -364,6 +408,10 @@ public:
  b("echoon","Écho actif",false);f("echotime","Temps écho",20,2000,350,"ms");f("echofb","Rétroaction écho",0,90,35,"%");f("echosat","Saturation écho",0,100,25,"%");f("echowow","Pleurage",0,100,25,"%");f("echoflutter","Scintillement",0,100,15,"%");addParam(mpc::choiceParam("echosync","Synchro écho",{"Libre","1/1","1/2","1/4","1/8","1/16","1/8 T","1/8 P"},0));f("echomix","Mélange écho",0,100,25,"%");
  b("phaseron","Phaser actif",false);addParam(mpc::choiceParam("phaserstages","Étages",{"2","4","6","8"},2));f("phaserrate","Cadence phaser",.05f,5,.3f,"Hz",2);f("phaserdepth","Profondeur phaser",0,100,60,"%");f("phaserfb","Rétroaction phaser",-75,75,25,"%");f("phasermix","Mélange phaser",0,100,50,"%");
  b("flangeron","Flanger actif",false);f("flangerrate","Cadence flanger",.05f,5,.2f,"Hz",2);f("flangerdepth","Profondeur flanger",0,100,50,"%");f("flangerfb","Rétroaction flanger",-85,85,30,"%");f("flangerdelay","Délai manuel",.5f,20,3,"ms",2);f("flangermix","Mélange flanger",0,100,50,"%");
+ b("satfxon","Saturation active",false);f("satfxdrive","Gain saturation",0,24,6,"dB");f("satfxtone","Tonalité",0,100,65,"%");f("satfxout","Sortie saturation",-24,12,0,"dB");f("satfxmix","Mélange saturation",0,100,50,"%");
+ b("eqfxon","Égaliseur actif",false);f("eqfxlow","Graves",-12,12,0,"dB");f("eqfxmid","Médiums",-12,12,0,"dB");f("eqfxhigh","Aigus",-12,12,0,"dB");log("eqfxlowfreq","Fréq. graves",80,500,200,"Hz");log("eqfxhighfreq","Fréq. aigus",1500,10000,3000,"Hz");f("eqfxmix","Mélange EQ",0,100,100,"%");
+ b("cofxon","Compresseur actif",false);f("cofxthreshold","Seuil comp.",-60,0,-18,"dB");f("cofxratio","Ratio",1,20,4,":1",1);log("cofxattack","Attaque comp.",.5f,100,10,"ms");log("cofxrelease","Relâchement comp.",10,1000,120,"ms");f("cofxmakeup","Compensation",0,18,0,"dB");f("cofxmix","Mélange comp.",0,100,100,"%");
+ b("lifxon","Limiteur actif",false);f("lifxceiling","Plafond",-24,0,-1,"dB");log("lifxrelease","Relâchement lim.",10,500,80,"ms");f("lifxinput","Gain entrée",0,18,3,"dB");f("lifxmix","Mélange limiteur",0,100,100,"%");
  std::vector<float> p={0,0,0,0,0,1,0,3,2,3,2,.05f,2,0,-.04f,1,7,5,4,0,0,0,2200,2,3,8,300,35,5,200,80,33,1,-12,2,2,1,2,1,1,1,1,1,-60,-60};
  for(int i=0;i<4;i++)p.insert(p.end(),{1.f,float(i),0.f,2.f,0.f,0.f,float(i==0?0:i==1?1:2)});
  p.insert(p.end(),4,0.f);
@@ -377,6 +425,7 @@ public:
  p.insert(p.end(),34,0.f);
  p.insert(p.end(),32,100.f);p.insert(p.end(),3,0.f);
  p.insert(p.end(),{0,0, 0,.35f,45,18,80,35, 0,350,35,25,25,15,0,25, 0,2,.3f,60,25,50, 0,.2f,50,30,3,50});
+ p.insert(p.end(),{0,6,65,0,50, 0,0,0,0,200,3000,100, 0,-18,4,10,120,0,100, 0,-1,80,3,100});
  addProgram("Init",p);
  p[Cut]=420;p[Contour]=5;p[FD]=160;p[FS]=5;p[AS]=70;p[R3]=1;p[Drive]=4;addProgram("01 Basement Current",p);
  p[Cut]=2800;p[Contour]=2;p[Glide]=90;p[R3]=3;p[T2]=.12f;p[T3]=-.08f;p[Res]=3;p[AS]=95;addProgram("02 Walnut Lead",p);
@@ -479,15 +528,22 @@ public:
  }
  const bool fxBypass=getBool(FxBypass);
  const int fxOrder=getInt(FxOrder);
- FxConfig fx[4];
+ FxConfig fx[8];
  auto pct=[&](int p){return get(p)*.01f;};
  fx[0].on=getBool(ChOn);fx[0].rate=get(ChRate);fx[0].depth=pct(ChDepth);fx[0].delay=get(ChDelay);fx[0].width=pct(ChWidth);fx[0].mix=pct(ChMix);
  fx[1].on=getBool(EcOn);fx[1].rate=.47f;fx[1].width=.2f;fx[1].delay=get(EcTime);fx[1].feedback=pct(EcFeedback);fx[1].sat=pct(EcSat);fx[1].wow=pct(EcWow);fx[1].flutter=pct(EcFlutter);fx[1].mix=pct(EcMix);
  const int echoSync=getInt(EcSync);if(echoSync>0)fx[1].delay=float(std::clamp(60000./std::clamp(bpm,20.,400.)*divisionBeats(echoSync-1),20.,2000.));
  fx[2].on=getBool(PhOn);fx[2].stages=2+2*std::clamp(getInt(PhStages),0,3);fx[2].rate=get(PhRate);fx[2].depth=pct(PhDepth);fx[2].feedback=pct(PhFeedback);fx[2].width=.5f;fx[2].mix=pct(PhMix);
  fx[3].on=getBool(FlOn);fx[3].rate=get(FlRate);fx[3].depth=pct(FlDepth);fx[3].feedback=pct(FlFeedback);fx[3].delay=get(FlDelay);fx[3].width=.5f;fx[3].mix=pct(FlMix);
+ auto dbGain=[](float db){return std::pow(10.f,db*.05f);};
+ auto msCoeff=[&](float ms){return float(-std::expm1(-1000./(sr*ms)));};
+ auto hzCoeff=[&](float hz){return float(-std::expm1(-2*pi*std::min(double(hz),sr*.45)/sr));};
+ fx[4].on=getBool(SatOn);fx[4].mix=pct(SatMix);fx[4].drive=dbGain(get(SatDrive));fx[4].output=dbGain(get(SatOutput));fx[4].tone=hzCoeff(500.f*std::exp2(5.f*pct(SatTone)));
+ fx[5].on=getBool(EqOn);fx[5].mix=pct(EqMix);fx[5].lowGain=dbGain(get(EqLow));fx[5].midGain=dbGain(get(EqMid));fx[5].highGain=dbGain(get(EqHigh));fx[5].lowCoeff=hzCoeff(get(EqLowFreq));fx[5].highCoeff=hzCoeff(get(EqHighFreq));
+ fx[6].on=getBool(CoOn);fx[6].mix=pct(CoMix);fx[6].threshold=dbGain(get(CoThreshold));fx[6].ratio=get(CoRatio);fx[6].attackCoeff=msCoeff(get(CoAttack));fx[6].releaseCoeff=msCoeff(get(CoRelease));fx[6].makeup=dbGain(get(CoMakeup));
+ fx[7].on=getBool(LiOn);fx[7].mix=pct(LiMix);fx[7].ceiling=dbGain(get(LiCeiling));fx[7].drive=dbGain(get(LiInput));fx[7].releaseCoeff=msCoeff(get(LiRelease));
  bool fxActive=false;for(auto& x:fx)fxActive|=x.on&&x.mix>0;
- if(fxBypass||!fxActive)effects.clear();
+ fxActive=(!fxBypass&&fxActive)||effects.running();
  float blockPeak=0;double sumSquares=0;
  int event=0;
  for(int i=0;i<ctx.numFrames;i++){
@@ -582,8 +638,8 @@ public:
  }
  if(arpOn)output*=arp.gain;
  output=std::clamp(output,-1.f,1.f);
- if(!fxBypass&&fxActive){
-  auto y=effects.process({output,output},fx,fxOrder,false);
+ if(fxActive){
+  auto y=effects.process({output,output},fx,fxOrder,fxBypass);
   y.l=std::clamp(y.l,-1.f,1.f);y.r=std::clamp(y.r,-1.f,1.f);
   if(ctx.numOutputs==1)y.l=y.r=(y.l+y.r)*.5f;
   for(int ch=0;ch<ctx.numOutputs;ch++)ctx.outputs[ch][i]=ch%2?y.r:y.l;
