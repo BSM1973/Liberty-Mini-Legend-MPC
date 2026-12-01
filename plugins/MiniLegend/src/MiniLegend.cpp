@@ -10,7 +10,7 @@ enum P { Tune, Glide, ModMix, OscMod, FilterMod, Legato, Priority,
  R1,W1,R2,W2,T2,R3,W3,T3,Track3,
  V1,V2,V3,Noise,Feedback,NoiseType,
  Cut,Res,Contour,FA,FD,FS,AA,AD,AS,Tracking,DecayOn,Volume,
- Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, Count };
+ Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, Count };
 constexpr float pi=3.14159265358979323846f;
 inline float clip(float x){return std::tanh(x);}
 inline float blep(float t,float d){
@@ -45,7 +45,7 @@ struct Env {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=104;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=105;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;
@@ -71,14 +71,16 @@ public:
  f("drift","Dérive VCO",0,20,2,"cents");f("drive","Saturation mixeur",0,10,2,"");f("vcadrive","Saturation VCA",0,10,1,"");f("bend","Course Pitch Bend",1,12,2,"st",0);
  b("on1","OSC 1 actif",true);b("on2","OSC 2 actif",true);b("on3","OSC 3 actif",true);
  b("onnoise","Bruit actif",true);b("onfeedback","Boucle active",true);
- std::vector<float> p={0,0,0,0,0,1,0,3,2,3,2,.05f,2,0,-.04f,1,7,5,4,0,0,0,2200,2,3,8,300,35,5,200,80,33,1,-12,2,2,1,2,1,1,1,1,1};
+ auto peak=mpc::floatParam("meterpeak","Crête sortie",-60,0,-60,"dBFS",1);peak.automatable=false;addParam(peak);
+ auto rms=mpc::floatParam("meterrms","RMS sortie",-60,0,-60,"dBFS",1);rms.automatable=false;addParam(rms);
+ std::vector<float> p={0,0,0,0,0,1,0,3,2,3,2,.05f,2,0,-.04f,1,7,5,4,0,0,0,2200,2,3,8,300,35,5,200,80,33,1,-12,2,2,1,2,1,1,1,1,1,-60,-60};
  addProgram("Init",p);
  p[Cut]=420;p[Contour]=5;p[FD]=160;p[FS]=5;p[AS]=70;p[R3]=1;p[Drive]=4;addProgram("01 Basement Current",p);
  p[Cut]=2800;p[Contour]=2;p[Glide]=90;p[R3]=3;p[T2]=.12f;p[T3]=-.08f;p[Res]=3;p[AS]=95;addProgram("02 Walnut Lead",p);
  p[Cut]=800;p[Res]=6;p[Contour]=7;p[FD]=240;p[W1]=3;p[W2]=4;p[Feedback]=2;p[Glide]=0;addProgram("03 Copper Funk",p);
  }
  void prepare(double rate,int)override{sr=std::clamp(rate,8000.,192000.);reset();}
- void reset()override{held={};ages={};clock=0;note=-1;key=-1;bend=wheel=0;pitch=target=60;osc={};filter={};ae={};fe={};pink=last=lastOsc=0;driftPhase=0;hist={};rng=1234567;for(int j=0;j<5;j++)sourceGate[j]=getBool(ml::On1+j)?1.f:0.f;}
+ void reset()override{held={};ages={};clock=0;note=-1;key=-1;bend=wheel=0;pitch=target=60;osc={};filter={};ae={};fe={};pink=last=lastOsc=0;driftPhase=0;hist={};rng=1234567;for(int j=0;j<5;j++)sourceGate[j]=getBool(ml::On1+j)?1.f:0.f;meterPeak=-60;meterPower=0;set(ml::PeakMeter,-60);set(ml::RmsMeter,-60);}
  void process(mpc::ProcessContext& ctx)override{
  using namespace ml; const float fs=float(sr*2);
  auto coef=[&](float ms){return 1.f-std::exp(-4.6f/(fs*.001f*std::max(ms,1.f)));};
@@ -95,6 +97,7 @@ public:
  bool track3=getBool(Track3),om=getBool(OscMod),fm=getBool(FilterMod),legato=getBool(Legato),rose=getInt(NoiseType)==1;
  float gateTarget[5];for(int j=0;j<5;j++)gateTarget[j]=getBool(On1+j)?1.f:0.f;
  const float gateStep=1.f/(fs*.005f);
+ float blockPeak=0;double sumSquares=0;
  int event=0;
  for(int i=0;i<ctx.numFrames;i++){
  while(event<ctx.numMidiEvents&&ctx.midi[event].sampleOffset<=i){midi(ctx.midi[event++],legato);}
@@ -128,9 +131,20 @@ public:
  }
  output=std::clamp(output,-1.f,1.f);
  for(int ch=0;ch<ctx.numOutputs;ch++)ctx.outputs[ch][i]=output;
+ if(ctx.numOutputs>0){blockPeak=std::max(blockPeak,std::abs(output));sumSquares+=double(output)*output;}
+ }
+ // Telemetry only: no host callbacks, locks, allocations or modification of output.
+ if(ctx.numFrames>0){
+  const float dt=float(ctx.numFrames/sr);
+  float db=20.f*std::log10(std::max(.001f,blockPeak));
+  meterPeak=std::clamp(std::max(db,meterPeak-24.f*dt),-60.f,0.f);
+  const double alpha=-std::expm1(-double(dt)/.1);
+  meterPower+=alpha*(sumSquares/ctx.numFrames-meterPower);
+  set(PeakMeter,meterPeak);set(RmsMeter,float(std::clamp(10.*std::log10(std::max(1e-6,meterPower)),-60.,0.)));
  }
  }
 private:
+ float meterPeak=-60;double meterPower=0;
  std::array<float,5> sourceGate{1,1,1,1,1};
  double sr=48000;std::array<ml::Vco,3> osc{};std::array<float,4> filter{};std::array<float,7> hist{};
  std::array<std::array<bool,128>,16> held{};std::array<std::array<uint32_t,128>,16> ages{};uint32_t clock=0,rng=1234567;

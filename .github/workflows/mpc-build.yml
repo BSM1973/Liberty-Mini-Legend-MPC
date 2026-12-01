@@ -24,6 +24,8 @@ jobs:
       - run: /tmp/mini-legend-test
       - run: c++ -std=c++17 -O2 -I sdk/framework tests/mixer.cpp -o /tmp/mini-legend-mixer -ldl
       - run: /tmp/mini-legend-mixer
+      - run: c++ -std=c++17 -O2 -I sdk/framework tests/meter.cpp -o /tmp/mini-legend-meter -ldl
+      - run: /tmp/mini-legend-meter
       - run: python sdk/tools/build.py plugins/MiniLegend --target native
       - run: python tools/skin.py
       - run: python sdk/tools/build.py plugins/MiniLegend --target all
@@ -32,6 +34,6 @@ jobs:
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.1.4-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.1.5-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error

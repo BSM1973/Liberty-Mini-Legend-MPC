@@ -7,7 +7,7 @@ sys.path.insert(0,str(ROOT/"sdk/tools"))
 import gen_ui as g
 P=ROOT/"plugins/MiniLegend";out=P/"skins";out.mkdir(exist_ok=True)
 params=g.load_params(str(P/"build/params.json"));by={p.index:p for p in params}
-assert len(by)==43
+assert len(by)==45
 o=g.obj
 def rect(x,y,w,h):return f"{x} {y} {w} {h}"
 fontpath="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -19,7 +19,7 @@ def background(name,sections):
   for x in range(1280):
    if x<18 or x>=1262:
     xx=x if x<18 else 1279-x
-    grain=9*math.sin(xx*2.7+.23*math.sin(y*.025))+10*math.sin(xx*.9+y*.004)+4*math.sin(xx*7+y*.018)+3*rng.random()
+    grain=9*math.sin(xx*2.7+.23*math.sin(y*.025))+10*math.sin(xx*.9+y*.004)+4*math.sin(xx*7+y*.018)+3*rng.random()+2*math.cos(y*.11+xx*.36)
     edge=0.56+0.44*min(1,xx/5)
     pix[x,y]=tuple(max(0,min(255,int((b+grain)*edge))) for b in (156,108,76))
    else:
@@ -73,8 +73,9 @@ def background(name,sections):
   d.text((1186,520),"3 VCO",font=font(13),fill="#d3ab6e",anchor="mm")
   d.text((1186,541),"MONO",font=font(13),fill="#d3ab6e",anchor="mm")
   d.text((1186,565),"2× DSP",font=font(10),fill="#bba581",anchor="mm")
-  d.text((1187,329),"SORTIE MONO",font=font(11),fill="#c6a575",anchor="mm")
-  d.text((1187,350),"Double canal",font=font(10),fill="#bba581",anchor="mm")
+  d.text((1187,318),"NIVEAU DE SORTIE",font=font(10),fill="#c6a575",anchor="mm")
+  for x,t in [(1129,"-60"),(1167,"-40"),(1205,"-20"),(1245,"0")]:d.text((x,336),t,font=font(9),fill="#c6b99f",anchor="mm")
+  d.text((1187,407),"CRÊTE / RMS",font=font(10),fill="#bba581",anchor="mm")
  elif name=="LABO":
   for title,x,w,lines in [
    ("Tension, température et phase",22,400,["Dérive lente de l’accord des VCO."]),
@@ -117,6 +118,7 @@ def rotary(sz,frames,filename,selector=False,wave=False):
    d.line((cx+r*.76*math.cos(th),cy+r*.76*math.sin(th),cx+r*.86*math.cos(th),cy+r*.86*math.sin(th)),fill="#918779" if math.sin(th)<-.3 else "#242320",width=scale)
   d.arc((cx-r*.89,cy-r*.89,cx+r*.89,cy+r*.89),195,310,fill="#9a9180",width=scale)
   d.arc((cx-r*.69,cy-r*.69,cx+r*.69,cy+r*.69),15,145,fill="#11110f",width=scale*2)
+  d.arc((cx-r*.58,cy-r*.58,cx+r*.58,cy+r*.58),195,315,fill="#49443a",width=scale)
   cap=r*(.45 if not selector else .32)
   # metallic centre, shaded and brushed
   for yy in range(int(cy-cap),int(cy+cap)+1):
@@ -165,6 +167,14 @@ for state in (0,1):
 a=Image.new("RGBA",(160,34));d=ImageDraw.Draw(a)
 d.rounded_rectangle((0,0,159,33),radius=4,fill="#211b14",outline="#947c57",width=2)
 d.line((144,12,149,17,154,12),fill="#d2c2a0",width=2);a.save(out/"selector.png")
+# Meter: 20 segments spanning -60 to 0 dBFS; actual signal handles only.
+for filename,lit in (("meter_off.png",0),("meter_peak.png",1),("meter_rms.png",2)):
+ a=Image.new("RGBA",(120,24),"#171511");d=ImageDraw.Draw(a)
+ for j in range(20):
+  x=2+j*6
+  color=("#e5974e" if j>=16 else "#b8a05a") if lit==1 else ("#f0ad57" if j>=16 else "#d7c27d") if lit==2 else "#3b3326"
+  d.rectangle((x,3,x+4,20),fill=color)
+ a.save(out/filename)
 defs=[];tabs=[];maps=[]
 def lab(n,t,xy,size=14,color="ffe6d7b8",mode="Text"):
  return g.entry(n,"Label",g.label_data(mode,color,size,"horizontallyCentred verticallyCentred",t),xy,"No","Show","Always")
@@ -212,6 +222,12 @@ main=[
 main=[(i,t,x,y,w,h,k) if i not in (16,17,18,19,20) else (i,t,534,131+(i-16)*84,90,79,"mix") for i,t,x,y,w,h,k in main]
 main += [(38+j,"ACTIF",624,145+j*84,90,51,"toggle") for j in range(5)]
 labo=[(34,"DÉRIVE VCO",100,188,240,144,"lab"),(35,"SATURATION MIXEUR",455,188,220,144,"lab"),(36,"SATURATION VCA",690,188,220,144,"lab"),(37,"COURSE PITCH BEND",978,188,240,144,"lab")]
+def meter_entries():
+ # No focus, editing actions or Q-Link mapping. Framework cannot guarantee true read-only outside this UI.
+ meter=o(("version",3),("direction","Right"),("invert",False),("inactiveImage","meter_off.png"),("peakImage","meter_peak.png"),("rmsImage","meter_rms.png"),("peakHandle",by[43].handle),("rmsHandle",by[44].handle),("peakHoldHandle","Hold/"+by[43].handle),("peakHoldSize",2),("peakHoldColour","ffe8d9bc"))
+ data=g.label_data("Value","ffe6d7b8",13,"horizontallyCentred verticallyCentred")
+ return [g.entry("outputMeter","Meter",meter,rect(1127,346,120,24),"No","Hide","Always"),
+         g.entry("outputPeak","Label",data,rect(1123,375,128,22),"No","Hide","Always",remap=[("Data",by[43].handle)])]
 def add_page(name,idx,items,ql):
  for j,a in enumerate(items):
   _,_,x,y,w,h,_=a
@@ -219,12 +235,17 @@ def add_page(name,idx,items,ql):
    _,_,xx,yy,ww,hh,_=b
    assert not (x<xx+ww and xx<x+w and y<yy+hh and yy<y+h),(a,b)
  children=[control(*c) for c in items]
+ if name=="PRINCIPAL":
+  for x,y,w,h in ((1127,346,120,24),(1123,375,128,22)):
+   assert all(not(x<xx+ww and xx<x+w and y<yy+hh and yy<y+h) for _,_,xx,yy,ww,hh,_ in items)
+  children+=meter_entries()
  tabs.append(o(("version",1),("tabName",name),("fnKeyIndex",idx),("fnKeySubIndex",0),("componentDefinition",g.component_definition([],children,"ff211e1a",bg_image=name+".png")),("qlinkBoundsData",[])))
  maps.append(o(("Tab",idx+1),("SubTab",1),("Bank Direction","Column"),("Q-Links",g.Obj(("Q-Link %d"%(j+1),ql[j] if j<len(ql) else -1) for j in range(16)))))
 ql=[22,23,24,31,16,17,18,19,25,26,27,32,28,29,30,33]
 add_page("PRINCIPAL",0,main,ql);add_page("LABO",1,labo,[34,35,36,37])
 assert sorted(c[0] for c in main+labo)==list(range(43))
 assert all(by[i].kind=="bool" for i in range(38,43))
+assert all(not by[i].is_discrete for i in (43,44))
 # Geometry and asset QA, including minimum native touch region and correct frame counts.
 for item in main+labo:
  i,t,x,y,w,h,k=item
@@ -285,6 +306,9 @@ def preview(page,items):
    with Image.open(out/"selector.png") as a:im.alpha_composite(a.resize((fw,34)),(x+fx,y+19))
    center(t,x,y,w,18)
    center(p.display,x+fx+2,y+19,fw-18,34,15)
+ if page=="PRINCIPAL":
+  with Image.open(out/"meter_off.png") as a:im.alpha_composite(a,(1127,346))
+  center(by[43].display,1123,375,128,22,13)
  im=im.convert("RGB");im.save(preview_dir/(page+"-1280.png"))
  im.resize((800,393),Image.Resampling.LANCZOS).save(preview_dir/(page+"-800.png"))
 preview("PRINCIPAL",main);preview("LABO",labo)
