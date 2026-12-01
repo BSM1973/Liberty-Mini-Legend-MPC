@@ -56,3 +56,6 @@ La cinquième capture montre le premier sous-onglet et le libellé 05–08 Coule
 
 ## v0.1.17
 Harmonisation des cartouches des deux banques, sans modifier la géométrie des contrôles. La sixième capture PRÉRÉGLAGES a été réexaminée : bibliothèque centrale, catégories à gauche, état du son et A/B à droite, onglets Usine/Utilisateur/Favoris, recherche, écoute, initialisation, enregistrer/importer/exporter. La référence affiche 201 sons dont Init. Ces éléments constituent un cahier des charges, pas encore une interface active. Pas de clavier fictif. Validation matérielle ouverte.
+
+## v0.1.18
+PRÉRÉGLAGES : fnKeyIndex 5, panneaux catégories / bibliothèque / son courant, liste de huit noms liés à des paramètres de lecture, quatre Q-Links. Sélection de ligne et bouton Charger séparés, pas de défilement général. La liste n'est pas directement cliquable. Les commandes non documentées (recherche textuelle, préécoute, import/export) ne sont pas affichées. Adaptation de la référence 06, pas reproduction certifiée. Télémétrie et choix à vérifier sur MPC physique.

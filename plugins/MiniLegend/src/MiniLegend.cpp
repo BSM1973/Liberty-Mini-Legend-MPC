@@ -10,7 +10,7 @@ enum P { Tune, Glide, ModMix, OscMod, FilterMod, Legato, Priority,
  R1,W1,R2,W2,T2,R3,W3,T3,Track3,
  V1,V2,V3,Noise,Feedback,NoiseType,
  Cut,Res,Contour,FA,FD,FS,AA,AD,AS,Tracking,DecayOn,Volume,
- Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, AdsrBase=LfoReadBase+4, AdsrReadBase=AdsrBase+28, MatrixBase=AdsrReadBase+4, PhaseLockBase=MatrixBase+64, MatrixReadBase=PhaseLockBase+4, ArpBase=MatrixReadBase+16, ArpSteps=ArpBase+10, ArpReadBase=ArpSteps+160, ArpCategory=ArpReadBase+2, ArpVariation, ArpMarkerBase, ArpHoldBase=ArpMarkerBase+32, ArpRoot=ArpHoldBase+32, ArpSelected, ArpCopy, FxBypass, FxOrder, ChOn,ChRate,ChDepth,ChDelay,ChWidth,ChMix, EcOn,EcTime,EcFeedback,EcSat,EcWow,EcFlutter,EcSync,EcMix, PhOn,PhStages,PhRate,PhDepth,PhFeedback,PhMix, FlOn,FlRate,FlDepth,FlFeedback,FlDelay,FlMix, SatOn,SatDrive,SatTone,SatOutput,SatMix, EqOn,EqLow,EqMid,EqHigh,EqLowFreq,EqHighFreq,EqMix, CoOn,CoThreshold,CoRatio,CoAttack,CoRelease,CoMakeup,CoMix, LiOn,LiCeiling,LiRelease,LiInput,LiMix, Count };
+ Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, AdsrBase=LfoReadBase+4, AdsrReadBase=AdsrBase+28, MatrixBase=AdsrReadBase+4, PhaseLockBase=MatrixBase+64, MatrixReadBase=PhaseLockBase+4, ArpBase=MatrixReadBase+16, ArpSteps=ArpBase+10, ArpReadBase=ArpSteps+160, ArpCategory=ArpReadBase+2, ArpVariation, ArpMarkerBase, ArpHoldBase=ArpMarkerBase+32, ArpRoot=ArpHoldBase+32, ArpSelected, ArpCopy, FxBypass, FxOrder, ChOn,ChRate,ChDepth,ChDelay,ChWidth,ChMix, EcOn,EcTime,EcFeedback,EcSat,EcWow,EcFlutter,EcSync,EcMix, PhOn,PhStages,PhRate,PhDepth,PhFeedback,PhMix, FlOn,FlRate,FlDepth,FlFeedback,FlDelay,FlMix, SatOn,SatDrive,SatTone,SatOutput,SatMix, EqOn,EqLow,EqMid,EqHigh,EqLowFreq,EqHighFreq,EqMix, CoOn,CoThreshold,CoRatio,CoAttack,CoRelease,CoMakeup,CoMix, LiOn,LiCeiling,LiRelease,LiInput,LiMix, PresetCurrent, PresetCategory, PresetPage, PresetRow, PresetLoad, PresetFavorite, PresetInit, PresetAB, FavoriteBase, PresetNames=FavoriteBase+13, PresetStars=PresetNames+8, PresetMatches=PresetStars+8, PresetPages, Count };
 enum MatrixField { MatrixOn, MatrixSource, MatrixDest, MatrixDepth, MatrixStride };
 inline int matrixParam(int i,int field){return MatrixBase+i*MatrixStride+field;}
 constexpr int matrixSources=12,matrixDests=5;
@@ -358,7 +358,7 @@ struct Env {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=117;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=118;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;
@@ -460,6 +460,29 @@ public:
  b("eqfxon","Égaliseur actif",false);f("eqfxlow","Graves",-12,12,0,"dB");f("eqfxmid","Médiums",-12,12,0,"dB");f("eqfxhigh","Aigus",-12,12,0,"dB");log("eqfxlowfreq","Fréq. graves",80,500,200,"Hz");log("eqfxhighfreq","Fréq. aigus",1500,10000,3000,"Hz");f("eqfxmix","Mélange EQ",0,100,100,"%");
  b("cofxon","Compresseur actif",false);f("cofxthreshold","Seuil comp.",-60,0,-18,"dB");f("cofxratio","Ratio",1,20,4,":1",1);log("cofxattack","Attaque comp.",.5f,100,10,"ms");log("cofxrelease","Relâchement comp.",10,1000,120,"ms");f("cofxmakeup","Compensation",0,18,0,"dB");f("cofxmix","Mélange comp.",0,100,100,"%");
  b("lifxon","Limiteur actif",false);f("lifxceiling","Plafond",-24,0,-1,"dB");log("lifxrelease","Relâchement lim.",10,500,80,"ms");f("lifxinput","Gain entrée",0,18,3,"dB");f("lifxmix","Mélange limiteur",0,100,100,"%");
+ const char* cats[]={"Tous les sons","Basses ana.","Leads vintage","Basses funk","Leads prog.","Synthwave","Séquences","Cinéma","Cuivres","Sons pincés","Nappes","Expérimental","Favoris"};
+ const int counts[]={40,35,20,20,15,15,15,10,10,10,10};
+ const char* roots[]={"Substation","Walnut","Funk Relay","Signal","Neon","Clockwork","Cinema","Brass","Pluck","Atmosphere","Circuit"};
+ const char* colors[]={"Copper","Velvet","Ember","Midnight","Silver","Amber","Dust","Satin","Electric","Golden"};
+ std::vector<std::string> names={"Init","01 Basement Current","02 Walnut Lead","03 Copper Funk"};
+ presetFamilies[0]=0;presetFamilies[1]=1;presetFamilies[2]=2;presetFamilies[3]=3;
+ for(int cat=0;cat<11;cat++)for(int j=0;j<counts[cat]-(cat<3?1:0);j++){
+  names.push_back(std::string(colors[j%10])+" "+roots[cat]+" "+std::to_string(j/10+1));
+  presetFamilies[names.size()-1]=cat+1;
+ }
+ auto addChoice=[&](const char* id,const char* name,std::vector<std::string> options,int def=0){auto q=mpc::choiceParam(id,name,std::move(options),def);q.automatable=false;addParam(q);};
+ auto addInt=[&](const char* id,const char* name,int lo,int hi,int def){auto q=mpc::intParam(id,name,lo,hi,def);q.automatable=false;addParam(q);};
+ auto addButton=[&](const char* id,const char* name){auto q=mpc::boolParam(id,name,false);q.automatable=false;addParam(q);};
+ addChoice("presetcurrent","Son chargé",names);
+ addChoice("presetcategory","Catégorie",std::vector<std::string>(cats,cats+13));
+ addInt("presetpage","Page",1,26,1);addChoice("presetrow","Ligne",{"01","02","03","04","05","06","07","08"});
+ addButton("presetload","Charger");addButton("presetfavorite","Basculer favori");addButton("presetinit","Initialiser");addChoice("presetab","Comparaison",{"A","B"});
+ for(int i=0;i<13;i++){auto id="presetfav"+std::to_string(i);addInt(id.c_str(),"Favoris mémoire",0,65535,0);}
+ auto rowNames=names;rowNames.push_back("—");
+ for(int i=0;i<8;i++){auto id="presetname"+std::to_string(i);addChoice(id.c_str(),"Nom du son",rowNames,i);}
+ for(int i=0;i<8;i++){auto id="presetstar"+std::to_string(i);addChoice(id.c_str(),"Favori",{" ","★"});}
+ addInt("presetmatches","Sons disponibles",0,201,201);addInt("presetpages","Pages disponibles",1,26,26);
+ for(auto& slot:abSlots)for(auto& x:slot)x.store(0,std::memory_order_relaxed);for(auto& v:abValid)v.store(false,std::memory_order_relaxed);
  std::vector<float> p={0,0,0,0,0,1,0,3,2,3,2,.05f,2,0,-.04f,1,7,5,4,0,0,0,2200,2,3,8,300,35,5,200,80,33,1,-12,2,2,1,2,1,1,1,1,1,-60,-60};
  for(int i=0;i<4;i++)p.insert(p.end(),{1.f,float(i),0.f,2.f,0.f,0.f,float(i==0?0:i==1?1:2)});
  p.insert(p.end(),4,0.f);
@@ -474,15 +497,46 @@ public:
  p.insert(p.end(),32,100.f);p.insert(p.end(),3,0.f);
  p.insert(p.end(),{0,0, 0,.35f,45,18,80,35, 0,350,35,25,25,15,0,25, 0,2,.3f,60,25,50, 0,.2f,50,30,3,50});
  p.insert(p.end(),{0,6,65,0,50, 0,0,0,0,200,3000,100, 0,-18,4,10,120,0,100, 0,-1,80,3,100});
- addProgram("Init",p);
- p[Cut]=420;p[Contour]=5;p[FD]=160;p[FS]=5;p[AS]=70;p[R3]=1;p[Drive]=4;addProgram("01 Basement Current",p);
- p[Cut]=2800;p[Contour]=2;p[Glide]=90;p[R3]=3;p[T2]=.12f;p[T3]=-.08f;p[Res]=3;p[AS]=95;addProgram("02 Walnut Lead",p);
- p[Cut]=800;p[Res]=6;p[Contour]=7;p[FD]=240;p[W1]=3;p[W2]=4;p[Feedback]=2;p[Glide]=0;addProgram("03 Copper Funk",p);
+ // Programs stop at current-program index to preserve browser preferences.
+ const auto init=p;
+ auto registerSound=[&](int i,std::vector<float> values){
+  values.push_back(float(i));factorySounds.push_back(values);addProgram(names[i].c_str(),std::move(values));
+ };
+ registerSound(0,p);
+ p[Cut]=420;p[Contour]=5;p[FD]=160;p[FS]=5;p[AS]=70;p[R3]=1;p[Drive]=4;registerSound(1,p);
+ p[Cut]=2800;p[Contour]=2;p[Glide]=90;p[R3]=3;p[T2]=.12f;p[T3]=-.08f;p[Res]=3;p[AS]=95;registerSound(2,p);
+ p[Cut]=800;p[Res]=6;p[Contour]=7;p[FD]=240;p[W1]=3;p[W2]=4;p[Feedback]=2;p[Glide]=0;registerSound(3,p);
+ int ordinal[12]={};
+ for(int i=4;i<int(names.size());i++){
+  int cat=presetFamilies[i],j=ordinal[cat]++;
+  p=init;
+  p[W1]=float((j+cat)%6);p[W2]=float((j*3+cat+2)%6);p[W3]=float((j+2*cat)%6);
+  p[T2]=float((j%9)-4)*.045f;p[T3]=float((j%7)-3)*.07f;
+  p[V1]=8;p[V2]=float(3+j%5);p[V3]=float(1+j%4);p[Drift]=float(1+j%7);p[Drive]=float(1+j%5);
+  p[Volume]=-10.f-float(j%3);p[Cut]=float(350+cat*140+j*37);p[Res]=float(1+j%5);p[Contour]=float(2+j%5);
+  p[FA]=float(3+j%9);p[FD]=float(110+j*15);p[FS]=float(20+j%5*10);
+  p[AA]=float(2+j%7);p[AD]=float(100+j*12);p[AS]=float(65+j%4*10);
+  switch(cat){
+   case 1:p[R1]=2;p[R2]=2;p[R3]=1;p[Cut]=float(220+j*29);p[FS]=20;p[Glide]=float(j%4*12);break;
+   case 2:p[R1]=3;p[R2]=3;p[R3]=4;p[Cut]=float(1000+j*90);p[Glide]=float(10+j%5*25);p[AS]=90;break;
+   case 3:p[R1]=2;p[R2]=3;p[R3]=2;p[Cut]=float(300+j*45);p[Contour]=8;p[FD]=float(80+j*9);p[FS]=5;p[AS]=55;p[Feedback]=float(j%4);break;
+   case 4:p[R1]=3;p[R2]=4;p[Cut]=float(1500+j*100);p[Glide]=float(30+j*8);p[EcOn]=1;p[EcMix]=20;p[EcTime]=float(180+j*13);break;
+   case 5:p[W1]=2;p[W2]=3;p[W3]=2;p[T2]=.11f+float(j)*.005f;p[ChOn]=1;p[ChMix]=35;p[ChRate]=.2f+float(j)*.04f;break;
+   case 6:p[ArpOn]=1;p[ArpHost]=0;p[ArpCategory]=6;p[ArpVariation]=float(j%10);p[ArpMode]=float(j%5);p[ArpOct]=float(1+j%3);p[ArpGate]=float(40+j%5*10);p[ArpTempo]=float(90+j*4);break;
+   case 7:p[AA]=float(100+j*40);p[AD]=float(500+j*80);p[FA]=float(200+j*45);p[EcOn]=1;p[EcMix]=25;p[EcTime]=float(280+j*23);p[ChOn]=1;break;
+   case 8:p[W1]=2;p[W2]=2;p[R3]=3;p[FA]=float(30+j*9);p[Contour]=6;p[Cut]=float(600+j*70);p[AS]=85;break;
+   case 9:p[AA]=2;p[AD]=float(80+j*16);p[AS]=0;p[FD]=float(60+j*12);p[FS]=0;p[Contour]=8;break;
+   case 10:p[AA]=float(200+j*80);p[AD]=float(800+j*150);p[FA]=float(300+j*60);p[AS]=90;p[ChOn]=1;p[ChMix]=40;p[EcOn]=1;p[EcMix]=25;p[EcTime]=float(400+j*30);break;
+   case 11:p[Noise]=float(1+j%6);p[Feedback]=float(j%5);p[Drift]=float(8+j);p[lfoParam(0,Depth)]=float(15+j*6);p[lfoParam(0,Rate)]=.5f+j*.7f;p[lfoParam(0,Destination)]=1;p[PhOn]=1;p[PhMix]=35;break;
+  }
+  registerSound(i,p);
+ }
+
  }
  void prepare(double rate,int)override{sr=std::clamp(rate,8000.,192000.);effects.prepare(sr);reset();}
  void reset()override{held={};ages={};clock=0;note=-1;key=-1;bend=wheel=0;pitch=target=60;osc={};filter={};ae={};fe={};pink=last=lastOsc=0;driftPhase=0;hist={};rng=1234567;for(int j=0;j<5;j++)sourceGate[j]=getBool(ml::On1+j)?1.f:0.f;meterPeak=-60;meterPower=0;set(ml::PeakMeter,-60);set(ml::RmsMeter,-60);lfoPhase={};lfoOut={};for(int i=0;i<4;i++){lfoAmount[i]=get(ml::lfoParam(i,ml::Depth))*.01f;set(ml::LfoReadBase+i,0);lfoRoute[i].reset(getInt(ml::lfoParam(i,ml::Destination)));waveMorph[i].reset(getInt(ml::lfoParam(i,ml::Shape)));envRoute[i].reset(getInt(ml::adsrParam(i,ml::EnvDest)));extraEnv[i]={};envAmount[i]=get(ml::adsrParam(i,ml::EnvDepth))*.01f;set(ml::AdsrReadBase+i,0);}heldCount=0;matrix={};velocities={};matrixVelocity=matrixBend=matrixPressure=0;for(int j=0;j<16;j++)set(ml::MatrixReadBase+j,0);arp={};set(ml::ArpReadBase,0);set(ml::ArpReadBase+1,0);for(int j=0;j<32;j++)set(ml::ArpMarkerBase+j,0);effects.clear();}
  void process(mpc::ProcessContext& ctx)override{
- using namespace ml; const float fs=float(sr*2);
+ using namespace ml; presetBrowser();const float fs=float(sr*2);
  auto coef=[&](float ms){return 1.f-std::exp(-4.6f/(fs*.001f*std::max(ms,1.f)));};
  float a=coef(get(AA)),d=coef(get(AD)),fa=coef(get(FA)),fd=coef(get(FD)),as=get(AS)*.01f,ss=get(FS)*.01f;
  bool decay=getBool(DecayOn);float ar=decay?d:coef(3),fr=decay?fd:coef(3);
@@ -712,7 +766,65 @@ public:
   set(ArpReadBase+1,arpOn?arp.generated+1:0);
  }
  }
+ void saveExtraState(std::vector<uint8_t>& out)override{
+  out.insert(out.end(),{'M','L','A','B',1});
+  for(int s=0;s<2;s++){
+   out.push_back(abValid[s].load(std::memory_order_acquire)?1:0);
+   for(auto& x:abSlots[s]){float v=x.load(std::memory_order_relaxed);uint32_t bits;std::memcpy(&bits,&v,4);for(int k=0;k<4;k++)out.push_back(uint8_t(bits>>(8*k)));}
+  }
+ }
+ void loadExtraState(const uint8_t* data,size_t n)override{
+  abRebase.store(true,std::memory_order_release);
+  for(auto& v:abValid)v.store(false,std::memory_order_release);
+  if(!data||n!=5+2*(1+4*ml::PresetCategory)||std::memcmp(data,"MLAB",4)!=0||data[4]!=1)return;
+  size_t pos=5;
+  for(int s=0;s<2;s++){
+   bool valid=data[pos++]!=0;
+   for(auto& x:abSlots[s]){uint32_t bits=0;for(int k=0;k<4;k++)bits|=uint32_t(data[pos++])<<(8*k);float v;std::memcpy(&v,&bits,4);if(!std::isfinite(v)||v<0||v>1){v=0;valid=false;}x.store(v,std::memory_order_relaxed);}
+   abValid[s].store(valid,std::memory_order_release);
+  }
+ }
 private:
+ std::vector<std::vector<float>> factorySounds;
+ std::array<int,201> presetFamilies{};
+ std::array<std::array<std::atomic<float>,ml::PresetCategory>,2> abSlots;
+ std::atomic<bool> abValid[2]{},abRebase{true};
+ int activeAB=0;
+ static bool soundParam(int i){
+  using namespace ml;
+  return i!=PeakMeter&&i!=RmsMeter&&!(i>=LfoReadBase&&i<AdsrBase)&&!(i>=AdsrReadBase&&i<MatrixBase)&&!(i>=MatrixReadBase&&i<ArpBase)&&!(i>=ArpReadBase&&i<ArpCategory)&&!(i>=ArpMarkerBase&&i<ArpHoldBase)&&i!=ArpSelected&&i!=ArpCopy;
+ }
+ void loadFactory(int i){
+  if(i<0||i>=int(factorySounds.size()))return;
+  for(int k=0;k<ml::PresetCategory;k++)if(soundParam(k))set(k,factorySounds[i][k]);
+ }
+ bool favorite(int i)const{return i>=0&&i<201&&(uint32_t(getInt(ml::FavoriteBase+i/16))&(1u<<(i%16)));}
+ void presetBrowser(){
+  using namespace ml;
+  int ab=std::clamp(getInt(PresetAB),0,1);
+  if(abRebase.exchange(false,std::memory_order_acq_rel))activeAB=ab;
+  if(ab!=activeAB){
+   abValid[activeAB].store(false,std::memory_order_release);
+   for(int k=0;k<PresetCategory;k++)if(soundParam(k))abSlots[activeAB][k].store(getNormalised(k),std::memory_order_relaxed);
+   abValid[activeAB].store(true,std::memory_order_release);
+   if(abValid[ab].load(std::memory_order_acquire))for(int k=0;k<PresetCategory;k++){if(soundParam(k))setNormalised(k,abSlots[ab][k].load(std::memory_order_relaxed));}
+   activeAB=ab;
+  }
+  int category=std::clamp(getInt(PresetCategory),0,12),rows[201],count=0;
+  auto filter=[&](){count=0;for(int j=0;j<int(factorySounds.size());j++)if(category==0||(category==12?favorite(j):presetFamilies[j]==category))rows[count++]=j;};
+  filter();
+  int pages=std::max(1,(count+7)/8),page=std::clamp(getInt(PresetPage),1,pages);
+  int selected=(page-1)*8+std::clamp(getInt(PresetRow),0,7);
+  if(getBool(PresetLoad)){if(selected<count)loadFactory(rows[selected]);set(PresetLoad,0);}
+  if(getBool(PresetInit)){loadFactory(0);set(PresetInit,0);}
+  if(getBool(PresetFavorite)){
+   if(selected<count){int i=rows[selected],k=FavoriteBase+i/16;set(k,float(uint32_t(getInt(k))^(1u<<(i%16))));}
+   set(PresetFavorite,0);filter();pages=std::max(1,(count+7)/8);page=std::clamp(page,1,pages);
+  }
+  auto write=[&](int i,int v){if(getInt(i)!=v)set(i,float(v));};
+  write(PresetPage,page);write(PresetMatches,count);write(PresetPages,pages);
+  for(int j=0;j<8;j++){int k=(page-1)*8+j;write(PresetNames+j,k<count?rows[k]:201);write(PresetStars+j,k<count&&favorite(rows[k])?1:0);}
+ }
  ml::Effects effects;
  ml::ArpState arp{};
  std::array<ml::MatrixRoute,16> matrix{};

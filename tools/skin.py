@@ -7,7 +7,7 @@ sys.path.insert(0,str(ROOT/"sdk/tools"))
 import gen_ui as g
 P=ROOT/"plugins/MiniLegend";out=P/"skins";out.mkdir(exist_ok=True)
 params=g.load_params(str(P/"build/params.json"));by={p.index:p for p in params}
-assert len(by)==486
+assert len(by)==525
 o=g.obj
 def rect(x,y,w,h):return f"{x} {y} {w} {h}"
 fontpath="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -37,8 +37,12 @@ def background(name,sections):
  d.text((805,22),"SYNTHÉTISEUR ANALOGIQUE VIRTUEL",font=font(11),fill="#bba581",anchor="mm")
  d.text((805,42),"L’ÂME DE LA SYNTHÈSE ANALOGIQUE",font=font(10),fill="#9c8b70",anchor="mm")
  d.text((1244,36),"MPC EDITION  /  "+name,font=font(13),fill="#d3ab6e",anchor="ra")
- top=164 if name in ("LABO","MODULATION","ADSR","MATRICE 01-08","MATRICE 09-16") else 210 if name in ("EFFETS","COULEUR") else 78
- if name in ("EFFETS","COULEUR"):
+ top=164 if name in ("LABO","MODULATION","ADSR","MATRICE 01-08","MATRICE 09-16") else 210 if name in ("EFFETS","COULEUR") else 150 if name=="PRÉRÉGLAGES" else 78
+ if name=="PRÉRÉGLAGES":
+  d.rounded_rectangle((22,78,1258,140),radius=4,fill="#302b24",outline="#756652",width=2)
+  d.text((40,90),"06 · BIBLIOTHÈQUE DE SONS",font=font(22),fill="#e8d9bc")
+  d.text((1236,111),"INIT + 200 SONS D’USINE",font=font(14),fill="#c6a575",anchor="rm")
+ elif name in ("EFFETS","COULEUR"):
   d.rounded_rectangle((22,78,1258,200),radius=4,fill="#302b24",outline="#756652",width=2)
   d.rectangle((35,91,77,139),outline="#a88859",width=2)
   d.text((56,115),"05",font=font(18),fill="#d3ab6e",anchor="mm")
@@ -174,6 +178,20 @@ def background(name,sections):
    d.line((x+10,309,x+296,309),fill="#685940")
    d.text((x+153,567),"TRANSITIONS LISSÉES",font=font(10),fill="#c6a575",anchor="mm")
    d.text((x+153,588),"MÉLANGE 0 % = SIGNAL DIRECT",font=font(10),fill="#bba581",anchor="mm")
+ if name=="PRÉRÉGLAGES":
+  for j,(t,n) in enumerate(zip(("Basses analogiques","Leads vintage","Basses funk","Leads progressifs","Synthwave","Séquences","Cinéma","Cuivres vintage","Sons pincés","Nappes ambient","Expérimental"),(40,35,20,20,15,15,15,10,10,10,10))):
+   yy=268+j*26
+   d.text((34,yy),t,font=font(12),fill="#e8d9bc")
+   d.text((251,yy),str(n),font=font(12),fill="#c6a575",anchor="ra")
+  d.text((294,193),"N°",font=font(12),fill="#c6a575")
+  d.text((390,193),"NOM DU SON",font=font(12),fill="#c6a575")
+  d.text((896,193),"FAV.",font=font(12),fill="#c6a575",anchor="ma")
+  for j in range(8):
+   y=216+j*41
+   d.rounded_rectangle((284,y,922,y+37),radius=3,fill="#221f19" if j%2==0 else "#2b2620",outline="#4e4537")
+   d.text((300,y+18),f"{j+1:02d}",font=font(12),fill="#c6a575",anchor="mm")
+  d.text((953,194),"SON CHARGÉ",font=font(13),fill="#c6a575")
+  d.text((951,563),"Favoris et A/B : propres au projet.",font=font(11),fill="#bba581")
  im.save(out/(name+".png"))
 # Supersampled rotary graphics: knurled black rim, brushed metal cap, engraved markings.
 def rotary(sz,frames,filename,selector=False,wave=False):
@@ -300,6 +318,7 @@ for bank,name in enumerate(("ARPÉGIATEUR","PAS 17-32")):
 background("MOTIFS",[("NAVIGATEUR",22,805),("CATÉGORIES",833,425)])
 background("EFFETS",[("CHORUS ANALOGIQUE",22,306),("ÉCHO À BANDE",332,306),("PHASER ANALOGIQUE",642,306),("FLANGER VINTAGE",952,306)])
 background("COULEUR",[("SATURATION",22,306),("ÉGALISEUR",332,306),("COMPRESSEUR",642,306),("LIMITEUR",952,306)])
+background("PRÉRÉGLAGES",[("CATÉGORIES",22,246),("BIBLIOTHÈQUE",274,660),("SON COURANT",940,318)])
 main=[
 (0,"ACCORD",58,126,126,104,"knob"),(1,"GLISSÉ",28,240,92,104,"knob"),(2,"MÉLANGE",120,240,92,104,"knob"),
 (3,"OSC. MOD.",28,368,92,51,"toggle"),(4,"MOD. VCF",120,368,92,51,"toggle"),(5,"LEGATO",74,443,92,51,"toggle"),(6,"PRIORITÉ",28,535,184,56,"menu"),
@@ -421,6 +440,15 @@ colour_knobs(22,[(463,"GAIN"),(464,"TONALITÉ"),(465,"SORTIE"),(466,"MÉLANGE")]
 colour_knobs(332,[(468,"GRAVES"),(469,"MÉDIUMS"),(470,"AIGUS"),(471,"FRÉQ. B."),(472,"FRÉQ. H."),(473,"MÉLANGE")])
 colour_knobs(642,[(475,"SEUIL"),(476,"RATIO"),(477,"ATTAQUE"),(478,"RELÂCH."),(479,"COMPENS."),(480,"MÉLANGE")])
 colour_knobs(952,[(482,"PLAFOND"),(483,"RELÂCH."),(484,"ENTRÉE"),(485,"MÉLANGE")])
+preset_items=[(487,"CATÉGORIE",34,198,222,56,"menu"),(489,"LIGNE",285,553,140,53,"menu"),(488,"PAGE",437,553,140,53,"field"),(490,"CHARGER",949,269,148,51,"toggle"),(491,"FAVORI",1103,269,146,51,"toggle"),(492,"INITIALISER",949,334,300,51,"toggle"),(493,"COMPARAISON A/B",949,402,300,56,"menu")]
+def preset_values():
+ return [(486,949,212,300,42,16),(523,598,572,144,30,15),(524,757,572,164,30,15)]+[(507+j,329,218+j*41,535,32,16) for j in range(8)]+[(515+j,875,218+j*41,43,32,16) for j in range(8)]
+def preset_reads():
+ result=[lab("countLabel","SONS",rect(598,553,144,18),13),lab("pageLabel","NB. PAGES",rect(757,553,164,18),13)]
+ for i,x,y,w,h,size in preset_values():
+  data=g.label_data("Value","ffe6b36c",size,"horizontallyCentred verticallyCentred")
+  result.append(g.entry("presetRead"+str(i),"Label",data,rect(x,y,w,h),"No","Hide","Always",remap=[("Data",by[i].handle)]))
+ return result
 def meter_entries():
  # No focus, editing actions or Q-Link mapping. Framework cannot guarantee true read-only outside this UI.
  meter=o(("version",3),("direction","Right"),("invert",False),("inactiveImage","meter_off.png"),("peakImage","meter_peak.png"),("rmsImage","meter_rms.png"),("peakHandle",by[43].handle),("rmsHandle",by[44].handle),("peakHoldHandle","Hold/"+by[43].handle),("peakHoldSize",2),("peakHoldColour","ffe8d9bc"))
@@ -440,6 +468,7 @@ def add_page(name,idx,items,ql,focus_bounds=(),sub=0):
   children+=meter_entries()
  if name=="MODULATION":children+=lfo_read_entries()
  if name=="ADSR":children+=adsr_read_entries()
+ if name=="PRÉRÉGLAGES":children+=preset_reads()
  if name in ("ARPÉGIATEUR","PAS 17-32","MOTIFS"):children+=arp_reads(name)
  if name.startswith("MATRICE"):
   bank=0 if name.endswith("01-08") else 1
@@ -481,9 +510,10 @@ assert len(effects_items)==28 and len(set(fx_ql))==16
 colour_ql=[463,468,475,482,464,469,476,483,465,470,477,484,466,473,480,485]
 add_page("COULEUR",4,colour_items,colour_ql,[rect(26+j*310,314,298,246) for j in range(4)],sub=1)
 assert len(colour_items)==26 and len(set(colour_ql))==16
-all_items=main+labo+mod+adsr+matrix_pages[0]+matrix_pages[1]+arp_pages[0]+arp_pages[1]+library+[item for bank in range(2) for j in range(16) for item in editor_items(bank,j)]+effects_items+colour_items
+add_page("PRÉRÉGLAGES",5,preset_items,[487,488,489,493])
+all_items=main+labo+mod+adsr+matrix_pages[0]+matrix_pages[1]+arp_pages[0]+arp_pages[1]+library+[item for bank in range(2) for j in range(16) for item in editor_items(bank,j)]+effects_items+colour_items+preset_items
 assert len(adsr)==28 and len(set(adsr_ql))==16
-assert sorted(set(c[0] for c in all_items))==list(range(43))+list(range(45,73))+list(range(77,105))+list(range(109,177))+list(range(193,363))+list(range(365,367))+list(range(399,432))+[433]+list(range(434,486))
+assert sorted(set(c[0] for c in all_items))==list(range(43))+list(range(45,73))+list(range(77,105))+list(range(109,177))+list(range(193,363))+list(range(365,367))+list(range(399,432))+[433]+list(range(434,486))+list(range(487,494))
 assert all(not by[i].is_discrete for i in range(105,109))
 assert len(mod)==32 and len(set(mod_ql))==16 and set(mod_ql)<=set(c[0] for c in mod)
 assert all(not by[i].is_discrete for i in range(73,77))
@@ -505,7 +535,7 @@ for file,frames in [("knob.png",127),("knob_small.png",127),("octave.png",6),("w
   assert im.height==frames*(80 if file=="wave.png" else im.width),(file,im.size)
   if file=="wave.png":assert im.width==62
 assert len(ql)==16 and len(set(ql))==16 and set(ql)<=set(c[0] for c in main)
-assert len(tabs)==len(maps)==11
+assert len(tabs)==len(maps)==12
 for n,typ,data in [("knob overlay","KnobOverlay",g.knob_overlay_data()),("menu overlay","MenuOverlay",g.menu_overlay_data())]:
  defs.append(o(("key",n),("value",g.overlay_component(typ,data,"ff211e1a"))))
 repl=[o(("key",p.handle),("value",list(p.choices))) for p in params if p.is_discrete]
@@ -520,7 +550,7 @@ for label in [c[1] for c in all_items]+["Laboratoire analogique","CIRCUIT ACTUEL
  assert label==unicodedata.normalize("NFC",label)
  assert "\ufffd" not in label
 print("PASS UTF-8 round trip and NFC visible labels (not firmware font validation)")
-print("PASS: native 2x8 grid, 32 mutually exclusive editors, 11 pages and all playable parameters bound")
+print("PASS: native 2x8 grid, 32 mutually exclusive editors, 12 pages and all playable parameters bound")
 
 # Static QC renders, not MPC screenshots. Use exact native parameter defaults.
 preview_dir=P/"build"/"visual-qc";preview_dir.mkdir(exist_ok=True)
@@ -582,6 +612,9 @@ def preview(page,items):
   for i,x in ((363,48),(364,410)):
    center("PAS JOUÉ" if i==363 else "NOTE MIDI + 1",x,492,340,20,13)
    center(by[i].display,x,518,340,34,18)
+ if page=="PRÉRÉGLAGES":
+  center("SONS",598,553,144,18,13);center("NB. PAGES",757,553,164,18,13)
+  for i,x,y,w,h,size in preset_values():center(by[i].display,x,y,w,h,size)
  im=im.convert("RGB");im.save(preview_dir/(page+"-1280.png"))
  im.resize((800,393),Image.Resampling.LANCZOS).save(preview_dir/(page+"-800.png"))
 preview("PRINCIPAL",main);preview("LABO",labo);preview("MODULATION",mod);preview("ADSR",adsr)
@@ -589,7 +622,8 @@ preview("MATRICE 01-08",matrix_pages[0]);preview("MATRICE 09-16",matrix_pages[1]
 preview("ARPÉGIATEUR",arp_pages[0]+editor_items(0,0));preview("PAS 17-32",arp_pages[1]+editor_items(1,0))
 preview("MOTIFS",library)
 preview("EFFETS",effects_items);preview("COULEUR",colour_items)
-print("PASS: twenty-two static QC previews generated from SDK defaults (1280 and 800 pixels wide)")
+preview("PRÉRÉGLAGES",preset_items)
+print("PASS: twenty-four static QC previews generated from SDK defaults (1280 and 800 pixels wide)")
 
 # Inspect all discrete frames, not only the default patch. No additional artifact.
 with Image.open(out/"wave.png") as ws, Image.open(out/"octave.png") as os:
