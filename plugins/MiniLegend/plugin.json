@@ -1,0 +1,16 @@
+{
+  "name": "Liberty Mini Legend",
+  "manufacturer": "Liberty Music Software",
+  "version": "0.1.0",
+  "format": "vst2",
+  "kind": "instrument",
+  "uid": "LMlg",
+  "numInputs": 0,
+  "numOutputs": 2,
+  "category": "Synth",
+  "file32": "VST/liberty-mini-legend-arm32.so",
+  "file64": "VST/liberty-mini-legend-arm64.so",
+  "description": "Vintage analog synthesizer alpha, for hardware evaluation only",
+  "author": "Liberty Music Software",
+  "license": "Proprietary"
+}

@@ -1,0 +1,151 @@
+#include "mpc_plugin.h"
+#include <array>
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <vector>
+
+namespace ml {
+enum P { Tune, Glide, ModMix, OscMod, FilterMod, Legato, Priority,
+ R1,W1,R2,W2,T2,R3,W3,T3,Track3,
+ V1,V2,V3,Noise,Feedback,NoiseType,
+ Cut,Res,Contour,FA,FD,FS,AA,AD,AS,Tracking,DecayOn,Volume,
+ Drift,Drive,VcaDrive,BendRange, Count };
+constexpr float pi=3.14159265358979323846f;
+inline float clip(float x){return std::tanh(x);}
+inline float blep(float t,float d){
+ if(t<d){float x=t/d;return x+x-x*x-1;}
+ if(t>1-d){float x=(t-1)/d;return x*x+x+x+1;} return 0;
+}
+struct Vco{
+ float phase=0,tri=0;
+ float next(float d,int shape){
+ d=std::clamp(d,0.0000001f,.45f);
+ float p=phase,saw=2*p-1-blep(p,d);
+ float width=shape==4?.7f:shape==5?.25f:.5f;
+ float q=p-width;if(q<0)q+=1;
+ float square=(p<width?1.f:-1.f)+blep(p,d)-blep(q,d);
+ float q50=p-.5f;if(q50<0)q50+=1;
+ float sq=(p<.5f?1.f:-1.f)+blep(p,d)-blep(q50,d);
+ tri=std::clamp((1.f-d)*tri+4.f*d*sq,-1.2f,1.2f);
+ phase+=d;if(phase>=1)phase-=1;
+ switch(shape){case 0:return tri;case 1:return .5f*(tri+saw);case 2:return saw;default:return square;}
+ }
+};
+struct Env {
+ float val=0; int stage=0;
+ void on(){stage=1;} void off(){if(stage)stage=4;}
+ float step(float a,float d,float s,float rel){
+ switch(stage){case 1:val+=(1.04f-val)*a;if(val>=1){val=1;stage=2;}break;
+ case 2:val+=(s-val)*d;if(std::abs(s-val)<.0001f){val=s;stage=3;}break;
+ case 3:val=s;break;case 4:val-=val*rel;if(val<.00001f){val=0;stage=0;}break;
+ default:val=0;}return val;
+ }
+};
+}
+class MiniLegend final: public mpc::Plugin {
+ using P=ml::P;
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=100;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+public:
+ MiniLegend():mpc::Plugin(info()){
+ using namespace ml;
+ auto f=[&](const char* id,const char* name,float lo,float hi,float def,const char* unit,int decimals=1){addParam(mpc::floatParam(id,name,lo,hi,def,unit,decimals));};
+ auto log=[&](const char* id,const char* name,float lo,float hi,float def,const char* unit){addParam(mpc::logParam(id,name,lo,hi,def,unit,1));};
+ auto b=[&](const char* id,const char* name,bool def){addParam(mpc::boolParam(id,name,def));};
+ auto range=[&](const char* id,const char* name,int def){addParam(mpc::choiceParam(id,name,{"LO","32'","16'","8'","4'","2'"},def));};
+ auto wave=[&](const char* id,const char* name,int def){addParam(mpc::choiceParam(id,name,{"Triangle","Tri / Scie","Dent de scie","Carré","Impulsion large","Impulsion étroite"},def));};
+ f("tune","Accord général",-100,100,0,"cents");f("glide","Glissé",0,2000,0,"ms");
+ f("modmix","Mélange mod.",0,100,0,"%");b("oscmod","Mod. oscillateurs",false);b("filtermod","Mod. filtre",false);
+ b("legato","Legato",true);addParam(mpc::choiceParam("priority","Priorité",{"Grave","Aiguë","Dernière"},0));
+ range("r1","Octave 1",3);wave("w1","Forme 1",2);
+ range("r2","Octave 2",3);wave("w2","Forme 2",2);f("t2","Accord 2",-7,7,.05f,"st",2);
+ range("r3","Octave 3",2);wave("w3","Forme 3",0);f("t3","Accord 3",-7,7,-.04f,"st",2);
+ b("track3","Suivi OSC 3",true);
+ f("v1","OSC 1",0,10,7,"");f("v2","OSC 2",0,10,5,"");f("v3","OSC 3",0,10,4,"");
+ f("noise","Bruit",0,10,0,"");f("feedback","Boucle",0,10,0,"");
+ addParam(mpc::choiceParam("noisetype","Type de bruit",{"Blanc","Rose"},0));
+ log("cut","Coupure",20,18000,2200,"Hz");f("res","Résonance",0,10,2,"");
+ f("contour","Contour",0,10,3,"");log("fa","Attaque filtre",1,5000,8,"ms");log("fd","Déclin filtre",1,5000,300,"ms");f("fs","Maintien filtre",0,100,35,"%");
+ log("aa","Attaque ampli",1,5000,5,"ms");log("ad","Déclin ampli",1,5000,200,"ms");f("as","Maintien ampli",0,100,80,"%");
+ f("tracking","Suivi clavier",0,100,33,"%");b("decayon","Déclin actif",true);f("volume","Volume",-48,0,-12,"dB");
+ f("drift","Dérive VCO",0,20,2,"cents");f("drive","Saturation mixeur",0,10,2,"");f("vcadrive","Saturation VCA",0,10,1,"");f("bend","Course Pitch Bend",1,12,2,"st",0);
+ std::vector<float> p={0,0,0,0,0,1,0,3,2,3,2,.05f,2,0,-.04f,1,7,5,4,0,0,0,2200,2,3,8,300,35,5,200,80,33,1,-12,2,2,1,2};
+ addProgram("Init",p);
+ p[Cut]=420;p[Contour]=5;p[FD]=160;p[FS]=5;p[AS]=70;p[R3]=1;p[Drive]=4;addProgram("01 Basement Current",p);
+ p[Cut]=2800;p[Contour]=2;p[Glide]=90;p[R3]=3;p[T2]=.12f;p[T3]=-.08f;p[Res]=3;p[AS]=95;addProgram("02 Walnut Lead",p);
+ p[Cut]=800;p[Res]=6;p[Contour]=7;p[FD]=240;p[W1]=3;p[W2]=4;p[Feedback]=2;p[Glide]=0;addProgram("03 Copper Funk",p);
+ }
+ void prepare(double rate,int)override{sr=std::clamp(rate,8000.,192000.);reset();}
+ void reset()override{held={};ages={};clock=0;note=-1;key=-1;bend=wheel=0;pitch=target=60;osc={};filter={};ae={};fe={};pink=last=lastOsc=0;driftPhase=0;hist={};rng=1234567;}
+ void process(mpc::ProcessContext& ctx)override{
+ using namespace ml; const float fs=float(sr*2);
+ auto coef=[&](float ms){return 1.f-std::exp(-4.6f/(fs*.001f*std::max(ms,1.f)));};
+ float a=coef(get(AA)),d=coef(get(AD)),fa=coef(get(FA)),fd=coef(get(FD)),as=get(AS)*.01f,ss=get(FS)*.01f;
+ bool decay=getBool(DecayOn);float ar=decay?d:coef(3),fr=decay?fd:coef(3);
+ float glide= get(Glide)>0?1-std::exp(-1.f/(fs*get(Glide)*.001f)):1;
+ float volume=std::pow(10.f,get(Volume)*.05f)*.65f;
+ float drive=1+get(Drive)*.25f,vca=1+get(VcaDrive)*.2f;
+ float cutoff=get(Cut),res=get(Res)*.38f,cont=get(Contour)*.42f,tracking=get(Tracking)*.01f;
+ float mix=get(ModMix)*.01f,drift=get(Drift)*.01f,gl=get(Feedback)*.09f;
+ float v[3]={get(V1)*.1f,get(V2)*.1f,get(V3)*.1f};
+ int ranges[3]={getInt(R1),getInt(R2),getInt(R3)},waves[3]={getInt(W1),getInt(W2),getInt(W3)};
+ float tuning[3]={0,get(T2),get(T3)},master=get(Tune)*.01f,noiseGain=get(Noise)*.1f;
+ bool track3=getBool(Track3),om=getBool(OscMod),fm=getBool(FilterMod),legato=getBool(Legato),rose=getInt(NoiseType)==1;
+ int event=0;
+ for(int i=0;i<ctx.numFrames;i++){
+ while(event<ctx.numMidiEvents&&ctx.midi[event].sampleOffset<=i){midi(ctx.midi[event++],legato);}
+ float output=0;
+ for(int sub=0;sub<2;sub++){
+ pitch+=(target-pitch)*glide;
+ float env=ae.step(a,d,as,ar),fenv=fe.step(fa,fd,ss,fr);
+ rng^=rng<<13;rng^=rng>>17;rng^=rng<<5;
+ float white=float(double(rng)/4294967295.0*2.0-1.0);
+ pink+=.035f*(white-pink);float noise=rose?std::clamp(pink*3.f,-1.f,1.f):white;
+ driftPhase+=.37f/fs;if(driftPhase>=1)driftPhase-=1;
+ float m=wheel*((1-mix)*lastOsc+mix*noise);
+ float x=0;
+ for(int j=0;j<3;j++){
+ float nt=(j==2&&!track3)?60.f:pitch+bend;
+ if(om&&j!=2)nt+=m*3;
+ float wobble=drift*std::sin(2*pi*(driftPhase*(j+1)+.27f*j));
+ float freq=ranges[j]==0? .7f*std::exp2((nt-60+tuning[j])/12.f):440.f*std::exp2((nt-69+master+tuning[j]+12*(ranges[j]-3)+wobble)/12.f);
+ float z=osc[j].next(freq/fs,waves[j]);if(j==2)lastOsc=z;x+=z*v[j];
+ }
+ x=clip(drive*(x+noiseGain*noise+gl*last)*.45f);
+ float hz=std::clamp(cutoff*std::exp2(cont*fenv+tracking*(pitch-60)/12.f+(fm?m*3.f:0)),20.f,fs*.18f);
+ float g=1-std::exp(-2*pi*hz/fs);
+ float stage=clip(x-res*filter[3]);
+ for(auto& st:filter){st+=g*(clip(stage)-clip(st));stage=st;}
+ last=clip(stage*env*vca)*volume;
+ // Seven-tap halfband-like FIR; fixed short decimator, not final oversampling certification.
+ for(int k=6;k>0;--k)hist[k]=hist[k-1];hist[0]=last;
+ output=(-.0456359f*(hist[0]+hist[6])+.2956359f*(hist[2]+hist[4])+.5f*hist[3]);
+ }
+ output=std::clamp(output,-1.f,1.f);
+ for(int ch=0;ch<ctx.numOutputs;ch++)ctx.outputs[ch][i]=output;
+ }
+ }
+private:
+ double sr=48000;std::array<ml::Vco,3> osc{};std::array<float,4> filter{};std::array<float,7> hist{};
+ std::array<std::array<bool,128>,16> held{};std::array<std::array<uint32_t,128>,16> ages{};uint32_t clock=0,rng=1234567;
+ int note=-1,key=-1;float pitch=60,target=60,bend=0,wheel=0,pink=0,last=0,lastOsc=0,driftPhase=0;ml::Env ae{},fe{};
+ void select(bool legato){
+ using namespace ml;
+ int chosen=-1,nn=-1;uint32_t newest=0;int mode=getInt(Priority);
+ for(int ch=0;ch<16;ch++)for(int n=0;n<128;n++)if(held[ch][n]){
+ if(chosen<0||(mode==0&&n<nn)||(mode==1&&n>nn)||(mode==2&&ages[ch][n]>newest)){chosen=ch*128+n;nn=n;newest=ages[ch][n];}}
+ if(chosen<0){if(key>=0){ae.off();fe.off();}key=-1;note=-1;return;}
+ if(chosen!=key){bool fresh=key<0;if(fresh)pitch=float(nn);target=float(nn);if(fresh||!legato){ae.on();fe.on();}key=chosen;note=nn;}
+ }
+ void midi(const mpc::MidiEvent& e,bool legato){
+ using namespace ml;
+ if(e.isNoteOn()){held[e.channel()][e.note()]=true;ages[e.channel()][e.note()]=++clock;select(legato);}
+ else if(e.isNoteOff()){held[e.channel()][e.note()]=false;select(legato);}
+ else if(e.isAllNotesOff()){held={};key=-1;note=-1;ae.off();fe.off();}
+ else if(e.isPitchBend())bend=e.pitchBend()*get(BendRange)/8192.f;
+ else if(e.isController()&&e.controller()==1)wheel=e.controllerValue()/127.f;
+ }
+};
+#ifndef MINI_LEGEND_TEST
+MPC_PLUGIN_ENTRY(MiniLegend)
+#endif

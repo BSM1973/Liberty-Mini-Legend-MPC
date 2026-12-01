@@ -1,0 +1,33 @@
+name: Liberty Mini Legend MPC
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mpc:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          repository: inmusic-software/mpc-plugin-builder-sdk
+          ref: e78bad508a305a92443758eb2bc8b428e9e7a687
+          path: sdk
+      - run: pip install pillow
+      - run: c++ -std=c++17 -O2 -I sdk/framework tests/smoke.cpp -o /tmp/mini-legend-test -ldl
+      - run: /tmp/mini-legend-test
+      - run: python sdk/tools/build.py plugins/MiniLegend --target native
+      - run: python tools/skin.py
+      - run: python sdk/tools/build.py plugins/MiniLegend --target all
+      - run: python sdk/tools/package.py plugins/MiniLegend
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Liberty-Mini-Legend-MPC-v0.1.0-ALPHA
+          path: plugins/MiniLegend/dist/*.zip
+          if-no-files-found: error
