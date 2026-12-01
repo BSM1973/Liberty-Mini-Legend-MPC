@@ -3,3 +3,6 @@
 
 ## Préparation v0.1.14
 Priorité à une chaîne bypass neutre bit à bit, modules réellement raccordés, état stable par ID, aucun effet activé par défaut. Séparer design et DSP ; évaluer le routage, la latence et la mémoire des effets temporels, préserver le niveau et l'anti-aliasing. La cinquième capture doit guider la disposition ; aucun module d'effet n'a été ajouté à cette étape.
+
+## v0.1.15
+Première banque Temps et mouvement implémentée ; trois ordres de routage, quatre modules et bypass. Écoute et mesures de réponse, aliasing, transitions lissées et stabilité des queues à qualifier. Ensuite développer la seconde banque Couleur et dynamique selon la référence, avec bypass neutre. Pas de passage à v0.2.

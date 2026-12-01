@@ -47,3 +47,6 @@ Référence 04 examinée : commandes de jeu à gauche, grille 2x8 et éditeur de
 
 ## v0.1.14
 Quatrième capture réexaminée : grille originale de deux rangées de huit, panneau de jeu à gauche, éditeur sous la grille. Reprise de cette structure, avec deux banques natives et matériaux historiques. La sélection radio et les marqueurs sont distincts et pilotés par paramètres réels. Éditeurs superposés uniquement de façon conditionnelle et mutuellement exclusive, contrôle de géométrie par groupe. Le clavier inférieur et les molettes de la référence restent absents (pas de contrôle inerte). Aperçus statiques à la sélection 01 de chaque banque. La fidélité visuelle finale et le comportement du firmware restent ouverts.
+
+## v0.1.15
+Cinquième capture examinée : baie d'effets, ordre/bypass, quatre panneaux en circuit (Chorus analogique, Écho à bande, Phaser analogique, Flanger vintage). Reprise en quatre colonnes avec véritables commandes et 16 Q-Links. Navigation native, pas de clavier inerte. La seconde banque Couleur et dynamique n'est pas encore implémentée ni affichée. Les libellés de certains potentiomètres sont abrégés pour la largeur tactile. Aperçus générés par CI, non une capture réelle du firmware.

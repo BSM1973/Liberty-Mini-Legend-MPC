@@ -7,7 +7,7 @@ sys.path.insert(0,str(ROOT/"sdk/tools"))
 import gen_ui as g
 P=ROOT/"plugins/MiniLegend";out=P/"skins";out.mkdir(exist_ok=True)
 params=g.load_params(str(P/"build/params.json"));by={p.index:p for p in params}
-assert len(by)==434
+assert len(by)==462
 o=g.obj
 def rect(x,y,w,h):return f"{x} {y} {w} {h}"
 fontpath="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -37,8 +37,15 @@ def background(name,sections):
  d.text((805,22),"SYNTHÉTISEUR ANALOGIQUE VIRTUEL",font=font(11),fill="#bba581",anchor="mm")
  d.text((805,42),"L’ÂME DE LA SYNTHÈSE ANALOGIQUE",font=font(10),fill="#9c8b70",anchor="mm")
  d.text((1244,36),"MPC EDITION  /  "+name,font=font(13),fill="#d3ab6e",anchor="ra")
- top=164 if name in ("LABO","MODULATION","ADSR","MATRICE 01-08","MATRICE 09-16") else 78
- if name=="LABO":
+ top=164 if name in ("LABO","MODULATION","ADSR","MATRICE 01-08","MATRICE 09-16") else 210 if name=="EFFETS" else 78
+ if name=="EFFETS":
+  d.rounded_rectangle((22,78,1258,200),radius=4,fill="#302b24",outline="#756652",width=2)
+  d.rectangle((35,91,77,139),outline="#a88859",width=2)
+  d.text((56,115),"05",font=font(18),fill="#d3ab6e",anchor="mm")
+  d.text((92,90),"TRAITEMENT STÉRÉO & ROUTAGE",font=font(11),fill="#c6a575")
+  d.text((92,108),"Baie d’effets",font=font(26),fill="#e8d9bc")
+  d.text((40,172),"01–04 · TEMPS ET MOUVEMENT",font=font(14),fill="#d3ab6e")
+ elif name=="LABO":
   d.rounded_rectangle((22,78,1258,153),radius=4,fill="#302b24",outline="#756652",width=2)
   d.rectangle((35,91,77,139),outline="#a88859",width=2)
   d.text((56,115),"02",font=font(18),fill="#d3ab6e",anchor="mm")
@@ -162,6 +169,10 @@ def background(name,sections):
    d.text((850,yy),f"{i+1:02d}  {t}",font=font(14),fill="#e8d9bc")
    d.text((1227,yy),"10 motifs",font=font(12),fill="#c6a575",anchor="ra")
    d.line((850,yy+22,1230,yy+22),fill="#685940")
+ if name=="EFFETS":
+  for x in (22,332,642,952):
+   d.line((x+10,309,x+296,309),fill="#685940")
+   d.text((x+153,588),"MÉLANGE 0 % = SIGNAL DIRECT",font=font(10),fill="#bba581",anchor="mm")
  im.save(out/(name+".png"))
 # Supersampled rotary graphics: knurled black rim, brushed metal cap, engraved markings.
 def rotary(sz,frames,filename,selector=False,wave=False):
@@ -286,6 +297,7 @@ background("MATRICE 09-16",[("CONNEXIONS 09–12",22,612),("CONNEXIONS 13–16",
 for bank,name in enumerate(("ARPÉGIATEUR","PAS 17-32")):
  background(name,[("COMMANDES DE JEU",22,216),("SÉQUENCEUR · MOTIF",244,1014)])
 background("MOTIFS",[("NAVIGATEUR",22,805),("CATÉGORIES",833,425)])
+background("EFFETS",[("CHORUS ANALOGIQUE",22,306),("ÉCHO À BANDE",332,306),("PHASER ANALOGIQUE",642,306),("FLANGER VINTAGE",952,306)])
 main=[
 (0,"ACCORD",58,126,126,104,"knob"),(1,"GLISSÉ",28,240,92,104,"knob"),(2,"MÉLANGE",120,240,92,104,"knob"),
 (3,"OSC. MOD.",28,368,92,51,"toggle"),(4,"MOD. VCF",120,368,92,51,"toggle"),(5,"LEGATO",74,443,92,51,"toggle"),(6,"PRIORITÉ",28,535,184,56,"menu"),
@@ -385,6 +397,18 @@ def arp_reads(name):
     assert all(not(xx<a+aw and a<xx+ww and yy<b+bh and b<yy+hh) for _,_,a,b,aw,bh,_ in group[:k]+arp_globals)
    for item in group:result.append(control(*item,name,invalidating=[f"IndexedEnabling/{j}/16/"+by[432].handle]))
  return result
+effects_items=[(435,"ORDRE DES EFFETS",625,145,306,53,"menu"),(434,"BYPASS GÉNÉRAL",971,146,265,51,"toggle")]
+def effect_knobs(x,params):
+ for j,(i,t) in enumerate(params):
+  effects_items.append((i,t,x+9+(j%3)*97,318+(j//3)*88,94,84,"small"))
+for x,on in ((22,436),(332,442),(642,450),(952,456)):
+ effects_items.append((on,"EN CIRCUIT",x+12,252,282,51,"toggle"))
+effect_knobs(22,[(437,"CADENCE"),(438,"PROFOND."),(439,"DÉLAI"),(440,"LARGEUR"),(441,"MÉLANGE")])
+effect_knobs(332,[(443,"TEMPS"),(444,"RÉTROACT."),(445,"SATUR."),(446,"PLEURAGE"),(447,"SCINTILL."),(449,"MÉLANGE")])
+effects_items.append((448,"SYNCHRO",344,499,282,56,"menu"))
+effects_items.append((451,"ÉTAGES",654,318,185,56,"menu"))
+effects_items.extend([(452,"CADENCE",848,318,94,84,"small"),(453,"PROFOND.",651,406,94,84,"small"),(454,"RÉTROACT.",748,406,94,84,"small"),(455,"MÉLANGE",845,406,94,84,"small")])
+effect_knobs(952,[(457,"CADENCE"),(458,"PROFOND."),(459,"RÉTROACT."),(460,"DÉLAI"),(461,"MÉLANGE")])
 def meter_entries():
  # No focus, editing actions or Q-Link mapping. Framework cannot guarantee true read-only outside this UI.
  meter=o(("version",3),("direction","Right"),("invert",False),("inactiveImage","meter_off.png"),("peakImage","meter_peak.png"),("rmsImage","meter_rms.png"),("peakHandle",by[43].handle),("rmsHandle",by[44].handle),("peakHoldHandle","Hold/"+by[43].handle),("peakHoldSize",2),("peakHoldColour","ffe8d9bc"))
@@ -439,9 +463,12 @@ for bank,items in enumerate(arp_pages):
  assert len(set(i for i in indices if i>=0))==14
  add_page(("ARPÉGIATEUR","PAS 17-32")[bank],3,items,indices,sub=bank)
 add_page("MOTIFS",3,library,[365,366,193,196,198,199,433],sub=2)
-all_items=main+labo+mod+adsr+matrix_pages[0]+matrix_pages[1]+arp_pages[0]+arp_pages[1]+library+[item for bank in range(2) for j in range(16) for item in editor_items(bank,j)]
+fx_ql=[437,443,452,457,438,444,453,458,439,445,454,459,441,449,455,461]
+add_page("EFFETS",4,effects_items,fx_ql,[rect(26+j*310,314,298,246) for j in range(4)])
+assert len(effects_items)==28 and len(set(fx_ql))==16
+all_items=main+labo+mod+adsr+matrix_pages[0]+matrix_pages[1]+arp_pages[0]+arp_pages[1]+library+[item for bank in range(2) for j in range(16) for item in editor_items(bank,j)]+effects_items
 assert len(adsr)==28 and len(set(adsr_ql))==16
-assert sorted(set(c[0] for c in all_items))==list(range(43))+list(range(45,73))+list(range(77,105))+list(range(109,177))+list(range(193,363))+list(range(365,367))+list(range(399,432))+[433]
+assert sorted(set(c[0] for c in all_items))==list(range(43))+list(range(45,73))+list(range(77,105))+list(range(109,177))+list(range(193,363))+list(range(365,367))+list(range(399,432))+[433]+list(range(434,462))
 assert all(not by[i].is_discrete for i in range(105,109))
 assert len(mod)==32 and len(set(mod_ql))==16 and set(mod_ql)<=set(c[0] for c in mod)
 assert all(not by[i].is_discrete for i in range(73,77))
@@ -463,7 +490,7 @@ for file,frames in [("knob.png",127),("knob_small.png",127),("octave.png",6),("w
   assert im.height==frames*(80 if file=="wave.png" else im.width),(file,im.size)
   if file=="wave.png":assert im.width==62
 assert len(ql)==16 and len(set(ql))==16 and set(ql)<=set(c[0] for c in main)
-assert len(tabs)==len(maps)==9
+assert len(tabs)==len(maps)==10
 for n,typ,data in [("knob overlay","KnobOverlay",g.knob_overlay_data()),("menu overlay","MenuOverlay",g.menu_overlay_data())]:
  defs.append(o(("key",n),("value",g.overlay_component(typ,data,"ff211e1a"))))
 repl=[o(("key",p.handle),("value",list(p.choices))) for p in params if p.is_discrete]
@@ -478,7 +505,7 @@ for label in [c[1] for c in all_items]+["Laboratoire analogique","CIRCUIT ACTUEL
  assert label==unicodedata.normalize("NFC",label)
  assert "\ufffd" not in label
 print("PASS UTF-8 round trip and NFC visible labels (not firmware font validation)")
-print("PASS: native 2x8 grid, 32 mutually exclusive editors, 9 pages and all playable parameters bound")
+print("PASS: native 2x8 grid, 32 mutually exclusive editors, 10 pages and all playable parameters bound")
 
 # Static QC renders, not MPC screenshots. Use exact native parameter defaults.
 preview_dir=P/"build"/"visual-qc";preview_dir.mkdir(exist_ok=True)
@@ -546,7 +573,8 @@ preview("PRINCIPAL",main);preview("LABO",labo);preview("MODULATION",mod);preview
 preview("MATRICE 01-08",matrix_pages[0]);preview("MATRICE 09-16",matrix_pages[1])
 preview("ARPÉGIATEUR",arp_pages[0]+editor_items(0,0));preview("PAS 17-32",arp_pages[1]+editor_items(1,0))
 preview("MOTIFS",library)
-print("PASS: eighteen static QC previews generated from SDK defaults (1280 and 800 pixels wide)")
+preview("EFFETS",effects_items)
+print("PASS: twenty static QC previews generated from SDK defaults (1280 and 800 pixels wide)")
 
 # Inspect all discrete frames, not only the default patch. No additional artifact.
 with Image.open(out/"wave.png") as ws, Image.open(out/"octave.png") as os:
