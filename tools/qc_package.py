@@ -10,7 +10,7 @@ with zipfile.ZipFile(archives[0]) as z:
  names=set(z.namelist())
  for name in ("meter_off.png","meter_peak.png","meter_rms.png"):assert folder+"Plugin Skins/"+name in names
  assert "Documentation/SELECTEURS-6-POSITIONS.png" in names
- for page in ("PRINCIPAL","LABO","MODULATION","ADSR"):
+ for page in ("PRINCIPAL","LABO","MODULATION","ADSR","MATRICE 01-08","MATRICE 09-16"):
   for width in (1280,800):assert f"Documentation/{page}-{width}.png" in names
  for f in (manifest["file32"],manifest["file64"],"plugin.json","version.xml","Plugin Skins/TUI.json","Plugin Skins/Q-Links.json","Plugin Skins/knob.png","Plugin Skins/octave.png","Plugin Skins/wave.png"):
   assert folder+f in names,f

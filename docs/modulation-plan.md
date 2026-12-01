@@ -4,3 +4,6 @@ Prochaine étape : quatre ADSR supplémentaires indépendantes avec attaque/déc
 
 ## v0.1.9
 ADSR 1–4 réalisées, télémétrie réelle et sous-page native. Les huit sources directes disposent chacune de trois destinations ; transition de destination par pondérations exponentielles (tau 10 ms). Étape suivante : 16 routes indépendantes, sources LFO/ADSR/MIDI, intensité signée et activation, agrégation dans les mêmes limites. Garder les 109 indices existants et ajouter les routes à la fin ; toutes désactivées par défaut. Distinguer modulation directe et matricielle et documenter leur cumul. Mesurer CPU sur MPC, pas seulement sur hôte natif. Aucun faux contrôle.
+
+## v0.1.10
+Matrice 16 connexions réalisée, les 12 sources et 5 destinations sont réelles. Les 3 destinations directes et matricielles se cumulent ; résonance et saturation sont bornées dans leurs plages historiques. Le lissage de 10 ms filtre également les modulations rapides de la matrice, choix provisoire à qualifier. Les 16 routes sont OFF et à intensité nulle par défaut. Aucune allocation audio supplémentaire. Valider le coût sur ARM32/64 et le fonctionnement des commandes et sous-pages sur matériel. Les changements de forme LFO et phase transport restent ouverts.

@@ -32,3 +32,6 @@ Quatre colonnes LFO, entête 03, valeurs bipolaires mesurées (pas de tracé fic
 
 ## v0.1.9
 Sous-page ADSR à fnKeyIndex 2 / fnKeySubIndex 1, Q-Link Tab 3 / SubTab 2. Quatre colonnes, traceurs de télémétrie réels (SDK Plotter moins testé), valeurs en direct et contrôles A/D/S/R. Aperçu statique au repos, aucun tracé de niveau inventé. Tester le changement de sous-page, le sens de défilement, l'affichage des accents, les 16 Q-Links ADSR, la lisibilité et les valeurs sur ARM32/ARM64. Matrice et autres interfaces restent ouvertes.
+
+## v0.1.10
+MATRICE 01-08 / 09-16 à fnKeyIndex 2, sub 2/3, Q-Link Tab 3 / SubTab 3/4. Deux panneaux de quatre routes, quatre vrais contrôles par route, aucun ascenseur. 16 Q-Links par sous-page (sources et intensités). Comparaison avec la référence MODULATION : quatre sous-pages maintenant présentes via navigation native, mais seules les images LFO de la référence étaient fournies ; la disposition des routes est une adaptation originale, pas une copie mesurée. Vérifier les libellés, le focus et la lisibilité physique. Aucun passage à v0.2.

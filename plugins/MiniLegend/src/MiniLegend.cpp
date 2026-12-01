@@ -10,7 +10,22 @@ enum P { Tune, Glide, ModMix, OscMod, FilterMod, Legato, Priority,
  R1,W1,R2,W2,T2,R3,W3,T3,Track3,
  V1,V2,V3,Noise,Feedback,NoiseType,
  Cut,Res,Contour,FA,FD,FS,AA,AD,AS,Tracking,DecayOn,Volume,
- Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, AdsrBase=LfoReadBase+4, AdsrReadBase=AdsrBase+28, Count=AdsrReadBase+4 };
+ Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, AdsrBase=LfoReadBase+4, AdsrReadBase=AdsrBase+28, MatrixBase=AdsrReadBase+4, Count=MatrixBase+64 };
+enum MatrixField { MatrixOn, MatrixSource, MatrixDest, MatrixDepth, MatrixStride };
+inline int matrixParam(int i,int field){return MatrixBase+i*MatrixStride+field;}
+constexpr int matrixSources=12,matrixDests=5;
+struct MatrixRoute {
+ std::array<float,matrixDests> state{};
+ bool tail() const {for(float v:state)if(v!=0)return true;return false;}
+ void add(float* out,int dest,float signal,float alpha){
+  for(int k=0;k<matrixDests;k++){
+   float target=k==dest?signal:0.f;
+   float& v=state[k];
+   if(v!=target){v+=alpha*(target-v);if(std::abs(v-target)<1e-6f)v=target;}
+   if(v!=0)out[k]+=v;
+  }
+ }
+};
 constexpr float pi=3.14159265358979323846f;
 enum LfoField { Rate, Shape, Sync, Division, Retrigger, Depth, Destination, LfoStride };
 inline int lfoParam(int i,int field){return LfoBase+i*LfoStride+field;}
@@ -84,7 +99,7 @@ struct Env {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=109;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=110;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;
@@ -142,18 +157,27 @@ public:
   auto id=std::string("env")+std::to_string(i+1)+"out";
   auto p=mpc::floatParam(id.c_str(),"Sortie ENV",0,1,0,"",3);p.automatable=false;addParam(p);
  }
+ for(int i=0;i<16;i++){
+  const auto id=std::string("matrix")+std::to_string(i+1);
+  const auto name=std::string("M")+std::to_string(i+1)+" ";
+  b((id+"on").c_str(),(name+"actif").c_str(),false);
+  addParam(mpc::choiceParam((id+"src").c_str(),(name+"source").c_str(),{"LFO 1","LFO 2","LFO 3","LFO 4","ENV 1","ENV 2","ENV 3","ENV 4","Modulation","Vélocité","Pitch Bend","Pression"},i%8));
+  addParam(mpc::choiceParam((id+"dst").c_str(),(name+"cible").c_str(),{"Hauteur","Coupure","Amplitude","Résonance","Sat. mixeur"},i%5));
+  f((id+"depth").c_str(),(name+"intensité").c_str(),-100,100,0,"%");
+ }
  std::vector<float> p={0,0,0,0,0,1,0,3,2,3,2,.05f,2,0,-.04f,1,7,5,4,0,0,0,2200,2,3,8,300,35,5,200,80,33,1,-12,2,2,1,2,1,1,1,1,1,-60,-60};
  for(int i=0;i<4;i++)p.insert(p.end(),{1.f,float(i),0.f,2.f,0.f,0.f,float(i==0?0:i==1?1:2)});
  p.insert(p.end(),4,0.f);
  for(int i=0;i<4;i++)p.insert(p.end(),{10.f,250.f,60.f,300.f,0.f,0.f,float(i%3)});
  p.insert(p.end(),4,0.f);
+ for(int i=0;i<16;i++)p.insert(p.end(),{0.f,float(i%8),float(i%5),0.f});
  addProgram("Init",p);
  p[Cut]=420;p[Contour]=5;p[FD]=160;p[FS]=5;p[AS]=70;p[R3]=1;p[Drive]=4;addProgram("01 Basement Current",p);
  p[Cut]=2800;p[Contour]=2;p[Glide]=90;p[R3]=3;p[T2]=.12f;p[T3]=-.08f;p[Res]=3;p[AS]=95;addProgram("02 Walnut Lead",p);
  p[Cut]=800;p[Res]=6;p[Contour]=7;p[FD]=240;p[W1]=3;p[W2]=4;p[Feedback]=2;p[Glide]=0;addProgram("03 Copper Funk",p);
  }
  void prepare(double rate,int)override{sr=std::clamp(rate,8000.,192000.);reset();}
- void reset()override{held={};ages={};clock=0;note=-1;key=-1;bend=wheel=0;pitch=target=60;osc={};filter={};ae={};fe={};pink=last=lastOsc=0;driftPhase=0;hist={};rng=1234567;for(int j=0;j<5;j++)sourceGate[j]=getBool(ml::On1+j)?1.f:0.f;meterPeak=-60;meterPower=0;set(ml::PeakMeter,-60);set(ml::RmsMeter,-60);lfoPhase={};lfoOut={};for(int i=0;i<4;i++){lfoAmount[i]=get(ml::lfoParam(i,ml::Depth))*.01f;set(ml::LfoReadBase+i,0);lfoRoute[i].reset(getInt(ml::lfoParam(i,ml::Destination)));envRoute[i].reset(getInt(ml::adsrParam(i,ml::EnvDest)));extraEnv[i]={};envAmount[i]=get(ml::adsrParam(i,ml::EnvDepth))*.01f;set(ml::AdsrReadBase+i,0);}heldCount=0;}
+ void reset()override{held={};ages={};clock=0;note=-1;key=-1;bend=wheel=0;pitch=target=60;osc={};filter={};ae={};fe={};pink=last=lastOsc=0;driftPhase=0;hist={};rng=1234567;for(int j=0;j<5;j++)sourceGate[j]=getBool(ml::On1+j)?1.f:0.f;meterPeak=-60;meterPower=0;set(ml::PeakMeter,-60);set(ml::RmsMeter,-60);lfoPhase={};lfoOut={};for(int i=0;i<4;i++){lfoAmount[i]=get(ml::lfoParam(i,ml::Depth))*.01f;set(ml::LfoReadBase+i,0);lfoRoute[i].reset(getInt(ml::lfoParam(i,ml::Destination)));envRoute[i].reset(getInt(ml::adsrParam(i,ml::EnvDest)));extraEnv[i]={};envAmount[i]=get(ml::adsrParam(i,ml::EnvDepth))*.01f;set(ml::AdsrReadBase+i,0);}heldCount=0;matrix={};velocities={};matrixVelocity=matrixBend=matrixPressure=0;}
  void process(mpc::ProcessContext& ctx)override{
  using namespace ml; const float fs=float(sr*2);
  auto coef=[&](float ms){return 1.f-std::exp(-4.6f/(fs*.001f*std::max(ms,1.f)));};
@@ -179,6 +203,12 @@ public:
  for(int j=0;j<4;j++)ec[j]={get(adsrParam(j,Attack)),get(adsrParam(j,Decay)),get(adsrParam(j,Sustain))*.01f,get(adsrParam(j,Release)),get(adsrParam(j,EnvDepth))*.01f,getInt(adsrParam(j,EnvDest)),getBool(adsrParam(j,EnvRetrig))};
  const float routeAlpha=float(-std::expm1(-1./(sr*.01)));
  const float amountStep=1.f/float(sr*.01);
+ struct MatrixConfig{int slot,src,dest;float depth;};
+ MatrixConfig active[16];int activeCount=0;
+ for(int j=0;j<16;j++){
+  float depth=getBool(matrixParam(j,MatrixOn))?get(matrixParam(j,MatrixDepth))*.01f:0.f;
+  if(depth!=0||matrix[j].tail())active[activeCount++]={j,std::clamp(getInt(matrixParam(j,MatrixSource)),0,matrixSources-1),std::clamp(getInt(matrixParam(j,MatrixDest)),0,matrixDests-1),depth};
+ }
  float blockPeak=0;double sumSquares=0;
  int event=0;
  for(int i=0;i<ctx.numFrames;i++){
@@ -186,6 +216,7 @@ public:
   const auto& e=ctx.midi[event++];
   if(e.isNoteOn())for(int j=0;j<4;j++)if(lc[j].retrig)lfoPhase[j]=0.;
   if(e.isNoteOn()){
+   velocities[e.channel()][e.note()]=uint8_t(e.velocity());
    bool fresh=heldCount==0;
    if(!held[e.channel()][e.note()])++heldCount;
    for(int j=0;j<4;j++)if(fresh||ec[j].retrig||!legato)extraEnv[j].on();
@@ -194,9 +225,12 @@ public:
    if(heldCount==0)for(auto& env:extraEnv)env.off();
   }else if(e.isAllNotesOff()){heldCount=0;for(auto& env:extraEnv)env.off();}
   midi(e,legato);
+  if(key>=0)matrixVelocity=velocities[key/128][key%128]/127.f;
+  if(e.isPitchBend())matrixBend=e.pitchBend()/8192.f;
+  if(e.isAftertouch())matrixPressure=e.data[1]/127.f;
  }
  // Independent LFOs run at the output sample rate, not at twice the rate.
- float modulation[3]={};
+ float modulation[matrixDests]={};
  for(int j=0;j<4;j++){
   const auto& cfg=lc[j];
   lfoAmount[j]+=std::clamp(cfg.amount-lfoAmount[j],-amountStep,amountStep);
@@ -210,6 +244,12 @@ public:
   const float value=extraEnv[j].step(sr,cfg.a,cfg.d,cfg.s,cfg.r);
   envRoute[j].add(modulation,std::clamp(cfg.dest,0,2),value*envAmount[j],routeAlpha);
  }
+ if(activeCount){
+  float sources[matrixSources]={lfoOut[0],lfoOut[1],lfoOut[2],lfoOut[3],extraEnv[0].value,extraEnv[1].value,extraEnv[2].value,extraEnv[3].value,wheel,matrixVelocity,matrixBend,matrixPressure};
+  for(int j=0;j<activeCount;j++){const auto& cfg=active[j];matrix[cfg.slot].add(modulation,cfg.dest,sources[cfg.src]*cfg.depth,routeAlpha);}
+ }
+ const float effectiveRes=modulation[3]==0?res:std::clamp(res+std::clamp(modulation[3],-2.f,2.f)*1.9f,0.f,3.8f);
+ const float effectiveDrive=modulation[4]==0?drive:std::clamp(drive+std::clamp(modulation[4],-2.f,2.f)*1.25f,1.f,3.5f);
  const float pitchMod=std::clamp(modulation[0],-2.f,2.f)*2.f;
  const float cutoffMod=std::clamp(modulation[1],-2.f,2.f)*2.f;
  const float ampMod=std::clamp(1.f+modulation[2]*.5f,0.f,2.f);
@@ -232,10 +272,10 @@ public:
  float freq=ranges[j]==0? .7f*std::exp2((nt-60+tuning[j])/12.f):440.f*std::exp2((nt-69+master+tuning[j]+12*(ranges[j]-3)+wobble)/12.f);
  float z=osc[j].next(freq/fs,waves[j]);if(j==2)lastOsc=z;x+=z*v[j]*sourceGate[j];
  }
- x=clip(drive*(x+noiseGain*noise*sourceGate[3]+gl*last*sourceGate[4])*.45f);
+ x=clip(effectiveDrive*(x+noiseGain*noise*sourceGate[3]+gl*last*sourceGate[4])*.45f);
  float hz=std::clamp(cutoff*std::exp2(cont*fenv+tracking*(pitch-60)/12.f+(fm?m*3.f:0)+cutoffMod),20.f,fs*.18f);
  float g=1-std::exp(-2*pi*hz/fs);
- float stage=clip(x-res*filter[3]);
+ float stage=clip(x-effectiveRes*filter[3]);
  for(auto& st:filter){st+=g*(clip(stage)-clip(st));stage=st;}
  last=clip(stage*env*vca)*volume;
  if(ampMod!=1.f)last*=ampMod;
@@ -259,6 +299,8 @@ public:
  }
  }
 private:
+ std::array<ml::MatrixRoute,16> matrix{};
+ std::array<std::array<uint8_t,128>,16> velocities{};float matrixVelocity=0,matrixBend=0,matrixPressure=0;
  std::array<ml::ModEnvelope,4> extraEnv{};std::array<ml::Route,4> lfoRoute{},envRoute{};std::array<float,4> envAmount{};int heldCount=0;
  std::array<double,4> lfoPhase{};std::array<float,4> lfoOut{},lfoAmount{};
  float meterPeak=-60;double meterPower=0;
