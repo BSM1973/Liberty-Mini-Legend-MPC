@@ -55,7 +55,7 @@ def background(name,sections):
    d.line((230,y,512,y),fill="#685940")
   for label,x in (("OCTAVE",273),("FORME",369),("ACCORD",471)):
    d.text((x,124),label,font=font(11),fill="#c6a575",anchor="mm")
-  d.text((540,120),"NIVEAU  /  0 = COUPÉ",font=font(10),fill="#b69a73")
+  d.text((540,116),"NIVEAU  /  0 = COUPÉ",font=font(10),fill="#b69a73")
   d.text((740,121),"FILTRE À TRANSISTORS   ·   LP 24 dB/OCT",font=font(10),fill="#c6a575")
   d.text((740,249),"CONTOUR DU FILTRE",font=font(10),fill="#c6a575")
   d.text((740,375),"CONTOUR D’AMPLITUDE",font=font(10),fill="#c6a575")
@@ -148,7 +148,7 @@ sections=[("CONTRÔLEURS",22,196),("OSCILLATEURS",224,294),("MÉLANGEUR",524,200
 background("PRINCIPAL",sections);background("LABO",[("OSCILLATEURS",22,400),("TRAJET DU SIGNAL",428,510),("CONTRÔLES MIDI",944,314)])
 main=[
 (0,"ACCORD",58,126,126,104,"knob"),(1,"GLISSÉ",28,240,92,104,"knob"),(2,"MÉLANGE",120,240,92,104,"knob"),
-(3,"OSC. MOD.",29,368,92,51,"toggle"),(4,"FILTRE MOD.",120,368,92,51,"toggle"),(5,"LEGATO",74,443,92,51,"toggle"),(6,"PRIORITÉ",28,535,184,56,"menu"),
+(3,"OSC. MOD.",28,368,92,51,"toggle"),(4,"FILTRE MOD.",120,368,92,51,"toggle"),(5,"LEGATO",74,443,92,51,"toggle"),(6,"PRIORITÉ",28,535,184,56,"menu"),
 (7,"OCTAVE 1",229,137,90,94,"oct"),(8,"FORME 1",321,137,100,94,"wave"),
 (9,"OCTAVE 2",229,259,90,94,"oct"),(10,"FORME 2",321,259,100,94,"wave"),(11,"ACCORD 2",424,253,90,104,"knob"),
 (12,"OCTAVE 3",229,381,90,94,"oct"),(13,"FORME 3",321,381,100,94,"wave"),(14,"ACCORD 3",424,375,90,104,"knob"),(15,"SUIVI OSC. 3",288,517,168,51,"toggle"),
