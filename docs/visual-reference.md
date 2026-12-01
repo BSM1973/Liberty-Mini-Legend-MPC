@@ -53,3 +53,6 @@ Cinquième capture examinée : baie d'effets, ordre/bypass, quatre panneaux en c
 
 ## v0.1.16
 La cinquième capture montre le premier sous-onglet et le libellé 05–08 Couleur et dynamique, pas ses modules détaillés. Reprise des quatre panneaux et du routage commun, adaptation originale avec Saturation, Égaliseur, Compresseur et Limiteur. Le sous-onglet natif COULEUR utilise fnKeyIndex 4 / fnKeySubIndex 1. Pas de clavier fictif. Prévisualisations statiques au repos, contrôles de géométrie CI, validation tactile et fidélité finale encore ouvertes.
+
+## v0.1.17
+Harmonisation des cartouches des deux banques, sans modifier la géométrie des contrôles. La sixième capture PRÉRÉGLAGES a été réexaminée : bibliothèque centrale, catégories à gauche, état du son et A/B à droite, onglets Usine/Utilisateur/Favoris, recherche, écoute, initialisation, enregistrer/importer/exporter. La référence affiche 201 sons dont Init. Ces éléments constituent un cahier des charges, pas encore une interface active. Pas de clavier fictif. Validation matérielle ouverte.

@@ -46,6 +46,8 @@ jobs:
       - run: /tmp/mini-legend-fx
       - run: c++ -std=c++17 -O2 -I sdk/framework tests/colour.cpp -o /tmp/mini-legend-colour -ldl
       - run: /tmp/mini-legend-colour
+      - run: c++ -std=c++17 -O2 -I sdk/framework tests/fx_precision.cpp -o /tmp/mini-legend-fx-precision -ldl
+      - run: /tmp/mini-legend-fx-precision
       - name: Verify neutral sound against v0.1.7
         run: |
           git show 43f0a23b11d7c4319fbdcc0f0aac6ec454d8170b:plugins/MiniLegend/src/MiniLegend.cpp > /tmp/mini_legend_v017.cpp
@@ -62,6 +64,6 @@ jobs:
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.1.16-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.1.17-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error

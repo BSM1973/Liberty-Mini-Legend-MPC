@@ -107,7 +107,7 @@ inline ArpPosition arpPosition(double beats,double division,double swing){
 }
 constexpr float pi=3.14159265358979323846f;
 struct Stereo {float l,r;};
-inline float mixWet(float dry,float wet,float mix){return mix==0?dry:dry+(wet-dry)*mix;}
+inline float mixWet(float dry,float wet,float mix){return mix==0?dry:mix==1?wet:dry+(wet-dry)*mix;}
 struct DelayLine {
  std::vector<float> data;
  size_t head=0,valid=0;
@@ -122,6 +122,18 @@ struct DelayLine {
  }
  void push(float x){if(data.empty())return;data[head]=x;if(++head==data.size())head=0;valid=std::min(valid+1,data.size()-1);}
 };
+// First-order antiderivative antialiasing of tanh. Driven signal is the integration variable.
+struct Saturator {
+ double previous=0,primitive=0;bool valid=false;
+ static double integral(double x){double a=std::abs(x);return a+std::log1p(std::exp(-2*a))-.6931471805599453094;}
+ void clear(){previous=primitive=0;valid=false;}
+ float step(float x){
+  const double v=x, next=integral(v), delta=v-previous;
+  const double y=!valid?std::tanh(v):std::abs(delta)<1e-5?std::tanh((v+previous)*.5):(next-primitive)/delta;
+  previous=v;primitive=next;valid=true;
+  return float(std::clamp(y,-1.,1.));
+ }
+};
 struct FxModule {
  DelayLine lines[2];
  std::array<std::array<float,8>,2> z{};
@@ -129,7 +141,8 @@ struct FxModule {
  double phase=0,fastPhase=0;
  bool active=false;
  float wetGain=0,inputGain=0,envelope=0,dynamicsGain=1;
- void clear(){for(auto& l:lines)l.clear();z={};feedback[0]=feedback[1]=tone[0]=tone[1]=0;phase=fastPhase=0;active=false;wetGain=inputGain=envelope=0;dynamicsGain=1;}
+ Saturator saturator[2];
+ void clear(){for(auto& l:lines)l.clear();z={};feedback[0]=feedback[1]=tone[0]=tone[1]=0;phase=fastPhase=0;active=false;wetGain=inputGain=envelope=0;dynamicsGain=1;for(auto& a:saturator)a.clear();}
  void prepare(size_t size){for(auto& l:lines)l.prepare(size);clear();}
 };
 struct FxConfig {
@@ -138,20 +151,46 @@ struct FxConfig {
 };
 inline float approach(float value,float target,float step){return value+std::clamp(target-value,-step,step);}
 struct Effects {
- FxModule mod[8];double sr=48000;float globalGain=0;
+ FxModule mod[8];double sr=48000;float globalGain=0,routeGain=1;
+ int currentOrder=-1;
+ FxConfig smooth[8]{};bool initialized[8]={};
+ static void slew(float& x,float y,float a){
+  if(x==y)return;const float epsilon=std::max(1e-7f,std::abs(y)*1e-5f);
+  x+=a*(y-x);if(std::abs(x-y)<=epsilon)x=y;
+ }
+ const FxConfig& update(int id,const FxConfig& target){
+  auto& v=smooth[id];
+  if(!initialized[id]){v=target;initialized[id]=true;return v;}
+  v.on=target.on;v.mix=target.mix;
+  const float a=1.f/float(sr*.02);
+  auto s=[&](float FxConfig::* p){slew(v.*p,target.*p,a);};
+  if(id<4){s(&FxConfig::rate);s(&FxConfig::depth);s(&FxConfig::delay);s(&FxConfig::width);s(&FxConfig::feedback);s(&FxConfig::sat);s(&FxConfig::wow);s(&FxConfig::flutter);}
+  else if(id==4){s(&FxConfig::drive);s(&FxConfig::tone);s(&FxConfig::output);}
+  else if(id==5){s(&FxConfig::lowGain);s(&FxConfig::midGain);s(&FxConfig::highGain);s(&FxConfig::lowCoeff);s(&FxConfig::highCoeff);}
+  else if(id==6){s(&FxConfig::threshold);s(&FxConfig::ratio);s(&FxConfig::attackCoeff);s(&FxConfig::releaseCoeff);s(&FxConfig::makeup);}
+  else{s(&FxConfig::ceiling);s(&FxConfig::drive);s(&FxConfig::releaseCoeff);}
+  // Discrete stage changes are handled separately by a local dry transition.
+  return v;
+ }
  void prepare(double rate){sr=rate;mod[0].prepare(size_t(sr*.065)+4);mod[1].prepare(size_t(sr*2.15)+4);mod[2].clear();mod[3].prepare(size_t(sr*.04)+4);}
- void clear(){for(auto& m:mod)m.clear();globalGain=0;}
+ void clear(){for(auto& m:mod)m.clear();globalGain=0;routeGain=1;currentOrder=-1;for(auto& b:initialized)b=false;}
  bool running()const{if(globalGain>0)return true;for(const auto& m:mod)if(m.active)return true;return false;}
- Stereo step(int id,Stereo in,const FxConfig& c){
+ Stereo step(int id,Stereo in,const FxConfig& target){
   auto& m=mod[id];
-  const bool enabled=c.on&&c.mix>0;
-  if(!enabled&&!m.active)return in;
+  const bool enabled=target.on&&target.mix>0;
+  if(!enabled&&!m.active){initialized[id]=false;return in;}
+  const auto& c=update(id,target);
   const float ramp=1.f/float(sr*.02);
+  const bool stageChange=id==2&&c.stages!=target.stages;
+  if(stageChange){
+   m.wetGain=approach(m.wetGain,0.f,ramp);
+   if(m.wetGain==0){smooth[id].stages=target.stages;m.z={};m.feedback[0]=m.feedback[1]=0;return in;}
+  }
   m.inputGain=approach(m.inputGain,enabled?1.f:0.f,ramp);
   // Echo input closes quickly, while existing repeats fade out over three seconds.
   const float wetRamp=!enabled&&id==1&&!c.on?1.f/float(sr*3.):ramp;
-  m.wetGain=approach(m.wetGain,enabled?c.mix:0.f,wetRamp);
-  if(!enabled&&m.wetGain==0){m.clear();return in;}
+  if(!stageChange)m.wetGain=approach(m.wetGain,enabled?c.mix:0.f,wetRamp);
+  if(!enabled&&m.wetGain==0){m.clear();initialized[id]=false;return in;}
   m.active=true;
   const float p=float(m.phase);
   float dry[2]={in.l,in.r},wet[2]={};
@@ -166,7 +205,8 @@ struct Effects {
    }else{
     peak*=c.drive;float desired=peak>c.ceiling?c.ceiling/std::max(peak,1e-12f):1.f;
     if(desired<m.dynamicsGain)m.dynamicsGain=desired;else m.dynamicsGain+=c.releaseCoeff*(desired-m.dynamicsGain);
-    wet[0]=in.l*c.drive*m.dynamicsGain;wet[1]=in.r*c.drive*m.dynamicsGain;
+    m.dynamicsGain=std::clamp(m.dynamicsGain,0.f,desired);
+    wet[0]=std::clamp(in.l*c.drive*m.dynamicsGain,-c.ceiling,c.ceiling);wet[1]=std::clamp(in.r*c.drive*m.dynamicsGain,-c.ceiling,c.ceiling);
    }
    return {mixWet(in.l,wet[0],m.wetGain),mixWet(in.r,wet[1],m.wetGain)};
   }
@@ -193,7 +233,7 @@ struct Effects {
     float delay=(c.delay+c.depth*std::min(4.f,c.delay*.85f)*w)*float(sr*.001);
     wet[ch]=m.lines[ch].read(delay);m.lines[ch].push(std::clamp(dry[ch]+c.feedback*wet[ch],-2.f,2.f));
    }else if(id==4){
-    float driven=std::tanh(dry[ch]*c.drive)/std::tanh(c.drive);
+    float driven=m.saturator[ch].step(dry[ch]*c.drive)/std::tanh(c.drive);
     m.tone[ch]+=c.tone*(driven-m.tone[ch]);wet[ch]=m.tone[ch]*c.output;
    }else if(id==5){
     float& lo=m.z[ch][0];float& hi=m.z[ch][1];
@@ -219,8 +259,16 @@ struct Effects {
   if(!enabled){bool tail=false;for(const auto& m:mod)tail|=m.active;if(!tail){globalGain=0;return x;}}
   const Stereo dry=x;
   constexpr int orders[3][8]={{0,1,2,3,4,5,6,7},{2,3,0,4,5,6,1,7},{7,6,5,4,3,2,1,0}};
-  for(int i:orders[std::clamp(order,0,2)])x=step(i,x,c[i]);
-  return {mixWet(dry.l,x.l,globalGain),mixWet(dry.r,x.r,globalGain)};
+  const int requested=std::clamp(order,0,2);
+  if(currentOrder<0)currentOrder=requested;
+  const float routeStep=1.f/float(sr*.01);
+  if(requested!=currentOrder){
+   routeGain=approach(routeGain,0.f,routeStep);
+   if(routeGain==0)currentOrder=requested;
+  }else routeGain=approach(routeGain,1.f,routeStep);
+  for(int i:orders[currentOrder])x=step(i,x,c[i]);
+  const float blend=globalGain*routeGain;
+  return {mixWet(dry.l,x.l,blend),mixWet(dry.r,x.r,blend)};
  }
 };
 enum LfoField { Rate, Shape, Sync, Division, Retrigger, Depth, Destination, LfoStride };
@@ -310,7 +358,7 @@ struct Env {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=116;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=117;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;

@@ -172,6 +172,7 @@ def background(name,sections):
  if name in ("EFFETS","COULEUR"):
   for x in (22,332,642,952):
    d.line((x+10,309,x+296,309),fill="#685940")
+   d.text((x+153,567),"TRANSITIONS LISSÉES",font=font(10),fill="#c6a575",anchor="mm")
    d.text((x+153,588),"MÉLANGE 0 % = SIGNAL DIRECT",font=font(10),fill="#bba581",anchor="mm")
  im.save(out/(name+".png"))
 # Supersampled rotary graphics: knurled black rim, brushed metal cap, engraved markings.
