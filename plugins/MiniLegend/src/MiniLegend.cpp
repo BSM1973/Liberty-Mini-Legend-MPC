@@ -16,20 +16,20 @@ inline int matrixParam(int i,int field){return MatrixBase+i*MatrixStride+field;}
 constexpr int matrixSources=12,matrixDests=5;
 // Smooth routing coefficients, not the LFO/ADSR waveform.
 struct MatrixRoute {
- std::array<float,matrixDests> gains{};
+ std::array<double,matrixDests> gains{}; // Prevent floating-point convergence stalls.
  float value=0,previousInput=0,offset=0;
  int source=-1;
- bool tail() const {for(float v:gains)if(v!=0)return true;return false;}
+ bool tail() const {for(double v:gains)if(v!=0)return true;return false;}
  void add(float* out,int dest,float input,float depth,int src,float alpha){
   if(source!=src){offset=source<0?0.f:previousInput-input;source=src;}
   const float signal=std::clamp(input+offset,-1.f,1.f);
   previousInput=signal;offset*=1.f-alpha;if(std::abs(offset)<1e-6f)offset=0;
   value=0;
   for(int k=0;k<matrixDests;k++){
-   float target=k==dest?depth:0.f;
-   float& v=gains[k];
+   const double target=k==dest?double(depth):0.;
+   double& v=gains[k];
    if(v!=target){v+=alpha*(target-v);if(std::abs(v-target)<1e-6f)v=target;}
-   if(v!=0){float contribution=v*signal;out[k]+=contribution;value+=contribution;}
+   if(v!=0){float contribution=float(v*signal);out[k]+=contribution;value+=contribution;}
   }
   value=std::clamp(value,-1.f,1.f);
  }
@@ -76,15 +76,15 @@ inline double lfoRate(double freeHz,bool sync,int division,double bpm){
  return sync?std::clamp(bpm,20.,400.)/60./divisionBeats(division):freeHz;
 }
 struct WaveMorph {
- std::array<float,5> weights{1,0,0,0,0};
+ std::array<double,5> weights{1,0,0,0,0};
  void reset(int shape){for(int k=0;k<5;k++)weights[k]=k==shape?1.f:0.f;}
  float step(double phase,int shape,float alpha){
   if(weights[shape]==1.f)return lfoWave(phase,shape);
   float out=0;
   for(int k=0;k<5;k++){
    float target=k==shape?1.f:0.f;
-   float& w=weights[k];w+=alpha*(target-w);if(std::abs(w-target)<1e-6f)w=target;
-   if(w!=0)out+=w*lfoWave(phase,k);
+   double& w=weights[k];w+=alpha*(target-w);if(std::abs(w-target)<1e-6f)w=target;
+   if(w!=0)out+=float(w*lfoWave(phase,k));
   }
   return std::clamp(out,-1.f,1.f);
  }

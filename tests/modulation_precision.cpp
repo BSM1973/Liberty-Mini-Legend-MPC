@@ -13,14 +13,16 @@ int main(){
    float signal=std::sin(2*pi*20*i/rate),m[5]={};
    route.add(m,0,signal,1,0,alpha);error=std::max(error,double(std::abs(m[0]-signal)));
   }
-  if(error>.00001)return 1;
+  if(error>.00001){std::cerr<<"FAIL matrix precision "<<rate<<" Hz, error="<<error<<"\n";return 1;}
+  if(route.gains[0]!=1.){std::cerr<<"FAIL gain convergence "<<rate<<" Hz\n";return 11;}
   for(int i=0;i<rate;i++){float m[5]={};route.add(m,0,1,0,0,alpha);}
   if(route.tail())return 2;
   WaveMorph morph;morph.reset(0);
   float before=morph.step(.25,0,alpha),after=morph.step(.25,3,alpha);
   if(std::abs(after-before)>.01)return 3;
   for(int i=0;i<rate;i++)after=morph.step(.25,3,alpha);
-  if(std::abs(after-lfoWave(.25,3))>.00001)return 4;
+  if(std::abs(after-lfoWave(.25,3))>.00001){std::cerr<<"FAIL waveform convergence "<<rate<<" Hz\n";return 4;}
+  if(morph.weights[3]!=1.||morph.weights[0]!=0.)return 12;
   MiniLegend s;s.set(lfoParam(0,Sync),1);s.set(PhaseLockBase,1);s.set(lfoParam(0,Retrigger),1);
   s.set(matrixParam(0,MatrixOn),1);s.set(matrixParam(0,MatrixSource),8);s.set(matrixParam(0,MatrixDepth),100);
   s.prepare(rate,128);
