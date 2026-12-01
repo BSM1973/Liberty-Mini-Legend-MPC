@@ -1,4 +1,4 @@
-# LIBERTY MINI LEGEND — MPC EDITION v0.1.5-alpha
+# LIBERTY MINI LEGEND — MPC EDITION v0.1.6-alpha
 Liberty Music Software — synthétiseur analogique virtuel original pour MPC, indépendant de PluginMaker.ai. SDK inMusic épinglé à e78bad508a305a92443758eb2bc8b428e9e7a687 (même base que Infinity).
 
 ## Première étape : façade et moteur jouable
@@ -25,3 +25,6 @@ Cinq vrais interrupteurs indépendants de mélangeur (OSC 1, 2, 3, bruit, feedba
 
 ## v0.1.5 — Vintage Instrument Precision
 Vu-mètre expérimental : deux paramètres de télémétrie non automatisables (43/44), crête dBFS post-décimation et post-volume, retour de crête 24 dB/s, RMS exponentiel de 100 ms. Plage -60 à 0 dBFS, 20 segments, texte de crête natif, sans actions ni Q-Link et sans callback hôte depuis le DSP. Le SDK ne garantit pas la lecture seule absolue ni le rafraîchissement matériel : les valeurs sont réécrites par le DSP et réinitialisées lors de reset. Les deux valeurs sont incluses dans le format générique de sauvegarde du SDK mais ne pilotent pas l'audio. 43 paramètres de jeu préservés, pas de changement sonore. Tests ajoutés contre les échantillons réellement produits, et import d'un état ancien à 38 IDs sur instance neuve. Matières et relief affinés, sortie rapprochée de la référence. Le LABO, le clavier, les cinq autres onglets et la validation physique restent incomplets ; ne pas passer à v0.2.
+
+## v0.1.6 — Vintage Analog Lab Design
+Le LABO reprend l'en-tête et les trois panneaux de la référence. Douze commandes réelles, dont huit réutilisent les paramètres existants du PRINCIPAL (accord général, accords 2/3, boucle, coupure, suivi clavier, legato, déclin actif). Les deux pages sont liées aux mêmes identifiants : aucune duplication DSP ou de sauvegarde. 43 paramètres de jeu, 51 placements, 28 assignations Q-Link sur deux pages. Calibrage analogique supplémentaire non implémenté : profils de circuits, âge, dérive thermique indépendante, instabilité, tolérance, phase aléatoire, asymétrie, calibration VCF, bruit de fond et variation des contours/stéréo restent à développer en phases appropriées. La coupure n'est pas présentée comme une calibration de filtre. Ajout de tests de retombée du vu-mètre, écrasement des valeurs externes et contrôle UTF-8 des ressources. Le chiffre de crête affiche explicitement son unité dBFS dans le décor. Aucun changement audio hors numéro de version. Firmware réel, clavier, cinq autres pages et approbation visuelle restent ouverts.

@@ -1,5 +1,5 @@
 from pathlib import Path
-import sys,math,random
+import sys,math,random,unicodedata
 from PIL import ImageFilter
 from PIL import Image,ImageDraw,ImageFont
 ROOT=Path(__file__).resolve().parents[1]
@@ -37,22 +37,30 @@ def background(name,sections):
  d.text((805,22),"SYNTHÉTISEUR ANALOGIQUE VIRTUEL",font=font(11),fill="#bba581",anchor="mm")
  d.text((805,42),"L’ÂME DE LA SYNTHÈSE ANALOGIQUE",font=font(10),fill="#9c8b70",anchor="mm")
  d.text((1244,36),"MPC EDITION  /  "+name,font=font(13),fill="#d3ab6e",anchor="ra")
+ top=164 if name=="LABO" else 78
+ if name=="LABO":
+  d.rounded_rectangle((22,78,1258,153),radius=4,fill="#302b24",outline="#756652",width=2)
+  d.rectangle((35,91,77,139),outline="#a88859",width=2)
+  d.text((56,115),"02",font=font(18),fill="#d3ab6e",anchor="mm")
+  d.text((92,90),"COMPOSANTS & CALIBRATION",font=font(11),fill="#c6a575")
+  d.text((92,108),"Laboratoire analogique",font=font(26),fill="#e8d9bc")
+  d.text((1236,116),"RÉGLAGES DU CIRCUIT ACTUEL",font=font(12),fill="#c6a575",anchor="rm")
  for i,(title,x,w) in enumerate(sections):
-  d.rounded_rectangle((x,78,x+w,608),radius=4,outline="#756652",width=2)
-  d.line((x+3,79,x+w-3,79),fill="#ab9473")
-  d.line((x+w-1,83,x+w-1,604),fill="#161412",width=2)
+  d.rounded_rectangle((x,top,x+w,608),radius=4,outline="#756652",width=2)
+  d.line((x+3,top+1,x+w-3,top+1),fill="#ab9473")
+  d.line((x+w-1,top+5,x+w-1,604),fill="#161412",width=2)
   # Brushed finish inside the module. Never bake interactive controls into the panel.
-  for y in range(112,607):
-   c=37+int(2*math.sin(y*2.6))+int(4*math.cos((y-112)*.004))
+  for y in range(top+34,607):
+   c=37+int(2*math.sin(y*2.6))+int(4*math.cos((y-top-34)*.004))
    d.line((x+2,y,x+w-2,y),fill=(c+3,c+1,c-1))
-  for y in range(80,112):
-   c=54-int((y-80)*.35)
+  for y in range(top+2,top+34):
+   c=54-int((y-top-2)*.35)
    d.line((x+2,y,x+w-2,y),fill=(c+3,c,c-4))
-  d.rectangle((x+7,85,x+28,105),outline="#a88859")
-  d.text((x+17,95),f"{i+1:02d}",font=font(10),fill="#d3ab6e",anchor="mm")
-  d.text((x+35,95),title,font=font(14),fill="#e8d9bc",anchor="lm")
+  d.rectangle((x+7,top+7,x+28,top+27),outline="#a88859")
+  d.text((x+17,top+17),chr(65+i) if name=="LABO" else f"{i+1:02d}",font=font(10),fill="#d3ab6e",anchor="mm")
+  d.text((x+35,top+17),title,font=font(14),fill="#e8d9bc",anchor="lm")
   for xx in (x+5,x+w-5):
-   for yy in (116,602):
+   for yy in (top+38,602):
     d.ellipse((xx-2,yy-2,xx+2,yy+2),fill="#a8936b")
     d.line((xx-1,yy+1,xx+1,yy-1),fill="#29231b")
  if name=="PRINCIPAL":
@@ -75,23 +83,19 @@ def background(name,sections):
   d.text((1186,565),"2× DSP",font=font(10),fill="#bba581",anchor="mm")
   d.text((1187,318),"NIVEAU DE SORTIE",font=font(10),fill="#c6a575",anchor="mm")
   for x,t in [(1129,"-60"),(1167,"-40"),(1205,"-20"),(1245,"0")]:d.text((x,336),t,font=font(9),fill="#c6b99f",anchor="mm")
-  d.text((1187,407),"CRÊTE / RMS",font=font(10),fill="#bba581",anchor="mm")
+  d.text((1187,407),"CRÊTE · dBFS",font=font(10),fill="#bba581",anchor="mm")
  elif name=="LABO":
-  for title,x,w,lines in [
-   ("Tension, température et phase",22,400,["Dérive lente de l’accord des VCO."]),
-   ("Étages de gain et réaction",428,510,["Saturation du mélangeur avant le filtre.", "Saturation de l’amplificateur après le filtre."]),
-   ("Expression MIDI",944,314,["Amplitude de la molette", "de hauteur en demi-tons."])]:
-   d.text((x+16,137),title,font=font(15),fill="#c6a575")
-   d.line((x+15,166,x+w-15,166),fill="#685940")
-   for k,line in enumerate(lines):
-    assert font(14).getlength(line)<w-32
-    d.text((x+16,372+24*k),line,font=font(14),fill="#c6b99f")
-  d.line((443,346,923,346),fill="#685940")
-  for x,w,lines in [(22,400,["Dérive : 0 à 20 cents"]), (428,510,["Mixeur et VCA : 0 à 10"]), (944,314,["Course : 1 à 12 demi-tons"])]:
-   d.line((x+15,470,x+w-15,470),fill="#685940")
-   for line in lines:
-    assert font(12).getlength(line)<w-32
-    d.text((x+16,486),line,font=font(12),fill="#bba581")
+  for title,x,w,footer in [
+   ("Accord et dérive",22,440,"Accord en cents · désaccord en demi-tons"),
+   ("Étages de gain et réaction",468,440,"Saturation et boucle · échelle 0 à 10"),
+   ("Expression et contours",914,344,"Suivi clavier en % · course en demi-tons")]:
+   assert font(14).getlength(title)<w-32
+   d.text((x+16,214),title,font=font(14),fill="#c6a575")
+   d.line((x+15,233,x+w-15,233),fill="#685940")
+   d.line((x+15,392,x+w-15,392),fill="#685940")
+   d.line((x+15,566,x+w-15,566),fill="#685940")
+   assert font(11).getlength(footer)<w-32
+   d.text((x+w/2,582),footer,font=font(11),fill="#bba581",anchor="mm")
  im.save(out/(name+".png"))
 # Supersampled rotary graphics: knurled black rim, brushed metal cap, engraved markings.
 def rotary(sz,frames,filename,selector=False,wave=False):
@@ -129,6 +133,8 @@ def rotary(sz,frames,filename,selector=False,wave=False):
   if selector:
    length=r*.61;th=t
    d.line((cx-length*.5*math.cos(th),cy-length*.5*math.sin(th),cx+length*math.cos(th),cy+length*math.sin(th)),fill="#d8cbb1",width=scale*5)
+   tx=cx+r*.82*math.cos(th);ty=cy+r*.82*math.sin(th)
+   d.ellipse((tx-scale,ty-scale,tx+scale,ty+scale),fill="#f3d9a6")
   else:
    d.line((cx+r*.56*math.cos(t),cy+r*.56*math.sin(t),cx+r*.85*math.cos(t),cy+r*.85*math.sin(t)),fill="#f3d9a6",width=scale*2)
   if wave:
@@ -178,9 +184,9 @@ for filename,lit in (("meter_off.png",0),("meter_peak.png",1),("meter_rms.png",2
 defs=[];tabs=[];maps=[]
 def lab(n,t,xy,size=14,color="ffe6d7b8",mode="Text"):
  return g.entry(n,"Label",g.label_data(mode,color,size,"horizontallyCentred verticallyCentred",t),xy,"No","Show","Always")
-def control(i,title,x,y,w,h,kind):
+def control(i,title,x,y,w,h,kind,page):
  assert 0<=x<x+w<=1280 and 112<=y<y+h<=608
- name="control"+str(i)
+ name=page+"_control"+str(i)
  # Focus highlight follows native host focus, not a fabricated indicator.
  parts=[g.entry("focus","Focus",g.focus_data("ffbd955c"),rect(0,0,w,h),"No","Show","WhenFocussed")]
  if kind=="mix":
@@ -206,7 +212,7 @@ def control(i,title,x,y,w,h,kind):
  return g.entry(name,name,o(("version",1),("handleName","Data")),rect(x,y,w,h),"Yes","Hide","Always",remap=[("Data",by[i].handle)])
 # Classic five-column facade, all controls bound to original IDs.
 sections=[("CONTRÔLEURS",22,196),("OSCILLATEURS",224,294),("MÉLANGEUR",524,200),("MODIFICATEURS",730,380),("SORTIE",1116,142)]
-background("PRINCIPAL",sections);background("LABO",[("OSCILLATEURS",22,400),("TRAJET DU SIGNAL",428,510),("CONTRÔLES MIDI",944,314)])
+background("PRINCIPAL",sections);background("LABO",[("OSCILLATEURS",22,440),("TRAJET DU SIGNAL",468,440),("VOIX ET CONTOURS",914,344)])
 main=[
 (0,"ACCORD",58,126,126,104,"knob"),(1,"GLISSÉ",28,240,92,104,"knob"),(2,"MÉLANGE",120,240,92,104,"knob"),
 (3,"OSC. MOD.",28,368,92,51,"toggle"),(4,"MOD. VCF",120,368,92,51,"toggle"),(5,"LEGATO",74,443,92,51,"toggle"),(6,"PRIORITÉ",28,535,184,56,"menu"),
@@ -221,7 +227,14 @@ main=[
 # Mixer has five compact rows, with separate last selector. Avoid any intersection.
 main=[(i,t,x,y,w,h,k) if i not in (16,17,18,19,20) else (i,t,534,131+(i-16)*84,90,79,"mix") for i,t,x,y,w,h,k in main]
 main += [(38+j,"ACTIF",624,145+j*84,90,51,"toggle") for j in range(5)]
-labo=[(34,"DÉRIVE VCO",100,188,240,144,"lab"),(35,"SATURATION MIXEUR",455,188,220,144,"lab"),(36,"SATURATION VCA",690,188,220,144,"lab"),(37,"COURSE PITCH BEND",978,188,240,144,"lab")]
+# Existing DSP parameters are deliberately shared with PRINCIPAL, using distinct components per page.
+labo=[
+(34,"DÉRIVE VCO",42,243,192,144,"lab"),(0,"ACCORD GÉNÉRAL",248,243,192,144,"lab"),
+(11,"ACCORD OSC. 2",42,410,192,144,"lab"),(14,"ACCORD OSC. 3",248,410,192,144,"lab"),
+(35,"SAT. MIXEUR",488,243,192,144,"lab"),(36,"SAT. VCA",694,243,192,144,"lab"),
+(20,"BOUCLE",488,410,192,144,"lab"),(22,"COUPURE (Hz)",694,410,192,144,"lab"),
+(37,"PITCH BEND",922,243,160,144,"lab"),(31,"SUIVI CLAVIER",1088,243,160,144,"lab"),
+(5,"LEGATO",922,449,160,51,"toggle"),(32,"DÉCLIN ACTIF",1088,449,160,51,"toggle")]
 def meter_entries():
  # No focus, editing actions or Q-Link mapping. Framework cannot guarantee true read-only outside this UI.
  meter=o(("version",3),("direction","Right"),("invert",False),("inactiveImage","meter_off.png"),("peakImage","meter_peak.png"),("rmsImage","meter_rms.png"),("peakHandle",by[43].handle),("rmsHandle",by[44].handle),("peakHoldHandle","Hold/"+by[43].handle),("peakHoldSize",2),("peakHoldColour","ffe8d9bc"))
@@ -234,7 +247,7 @@ def add_page(name,idx,items,ql):
   for b in items[:j]:
    _,_,xx,yy,ww,hh,_=b
    assert not (x<xx+ww and xx<x+w and y<yy+hh and yy<y+h),(a,b)
- children=[control(*c) for c in items]
+ children=[control(*c,name) for c in items]
  if name=="PRINCIPAL":
   for x,y,w,h in ((1127,346,120,24),(1123,375,128,22)):
    assert all(not(x<xx+ww and xx<x+w and y<yy+hh and yy<y+h) for _,_,xx,yy,ww,hh,_ in items)
@@ -242,8 +255,12 @@ def add_page(name,idx,items,ql):
  tabs.append(o(("version",1),("tabName",name),("fnKeyIndex",idx),("fnKeySubIndex",0),("componentDefinition",g.component_definition([],children,"ff211e1a",bg_image=name+".png")),("qlinkBoundsData",[])))
  maps.append(o(("Tab",idx+1),("SubTab",1),("Bank Direction","Column"),("Q-Links",g.Obj(("Q-Link %d"%(j+1),ql[j] if j<len(ql) else -1) for j in range(16)))))
 ql=[22,23,24,31,16,17,18,19,25,26,27,32,28,29,30,33]
-add_page("PRINCIPAL",0,main,ql);add_page("LABO",1,labo,[34,35,36,37])
-assert sorted(c[0] for c in main+labo)==list(range(43))
+lab_ql=[34,0,11,14,35,36,20,22,37,31,5,32]
+add_page("PRINCIPAL",0,main,ql);add_page("LABO",1,labo,lab_ql)
+assert sorted(set(c[0] for c in main+labo))==list(range(43))
+assert len(set(c[0] for c in main))==len(main)
+assert len(set(c[0] for c in labo))==len(labo)
+assert len(set(lab_ql))==12 and set(lab_ql)==set(c[0] for c in labo)
 assert all(by[i].kind=="bool" for i in range(38,43))
 assert all(not by[i].is_discrete for i in (43,44))
 # Geometry and asset QA, including minimum native touch region and correct frame counts.
@@ -265,8 +282,16 @@ for n,typ,data in [("knob overlay","KnobOverlay",g.knob_overlay_data()),("menu o
 repl=[o(("key",p.handle),("value",list(p.choices))) for p in params if p.is_discrete]
 tui=o(("pageData",o(("version",1),("componentDefinitions",o(("version",2),("importFiles",[]),("localComponentDefinitions",defs))),("replacementStrings",repl),("info",o(("version",1),("type","CompleteDescription"))),("tabs",tabs))))
 q=o(("version",4),("info",o(("version",1),("type","CompleteDescription"))),("Screen Mode Q-Links",o(("version",4),("map",maps))),("Program Mode Q-Links",g.Obj(("Q-Link %d"%(i+1),ql[i]) for i in range(16))))
-for n,v in [("TUI.json",tui),("Q-Links.json",q)]: (out/n).write_text(g.dump_json(v)+"\n",encoding="utf-8")
-print("PASS: 43 bound controls, 2 pages, 20 Q-Link mappings, nonoverlapping touch rectangles, 6 filmstrips, 43 label/child-size checks")
+for n,v in [("TUI.json",tui),("Q-Links.json",q)]:
+ payload=g.dump_json(v)
+ assert "\ufffd" not in payload and "Ã©" not in payload and "Ã‰" not in payload and "Â°" not in payload
+ (out/n).write_text(payload+"\n",encoding="utf-8")
+ assert (out/n).read_text(encoding="utf-8")==payload+"\n"
+for label in [c[1] for c in main+labo]+["Laboratoire analogique","RÉGLAGES DU CIRCUIT ACTUEL","DÉRIVE VCO","RÉSONANCE","DÉCLIN ACTIF","CRÊTE · dBFS"]:
+ assert label==unicodedata.normalize("NFC",label)
+ assert "\ufffd" not in label
+print("PASS UTF-8 round trip and NFC visible labels (not firmware font validation)")
+print("PASS: 43 distinct playable parameters, 51 control placements, 2 pages, 28 Q-Link mappings, 6 filmstrips")
 
 # Static QC renders, not MPC screenshots. Use exact native parameter defaults.
 preview_dir=P/"build"/"visual-qc";preview_dir.mkdir(exist_ok=True)

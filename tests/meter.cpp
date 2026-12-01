@@ -20,6 +20,12 @@ int main(){
    if(std::abs(s.get(PeakMeter)-expectPeak)>.002||std::abs(s.get(RmsMeter)-expectedRms)>.002)return 4;
   }
   if(s.get(PeakMeter)<=-60||s.get(RmsMeter)<=-60)return 5;
+  s.set(PeakMeter,0);s.set(RmsMeter,0);s.process(c);
+  if(s.get(PeakMeter)>=-.001||s.get(RmsMeter)>=-.001)return 11;
+  // Actual note release, decay to floor without mutating the synth or meter state.
+  auto off=mpc::MidiEvent::noteOff(0,48);c.midi=&off;c.numMidiEvents=1;
+  for(int b=0;b<rate*4/128;b++){s.process(c);c.numMidiEvents=0;}
+  if(s.get(PeakMeter)>-59.9||s.get(RmsMeter)>-59.9)return 12;
   s.set(PeakMeter,0);s.set(RmsMeter,0);s.reset();
   if(s.get(PeakMeter)!=-60||s.get(RmsMeter)!=-60)return 6;
   std::cout<<"PASS meter against output samples "<<rate<<" Hz\n";
