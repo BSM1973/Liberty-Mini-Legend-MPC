@@ -35,3 +35,6 @@ Sous-page ADSR à fnKeyIndex 2 / fnKeySubIndex 1, Q-Link Tab 3 / SubTab 2. Quatr
 
 ## v0.1.10
 MATRICE 01-08 / 09-16 à fnKeyIndex 2, sub 2/3, Q-Link Tab 3 / SubTab 3/4. Deux panneaux de quatre routes, quatre vrais contrôles par route, aucun ascenseur. 16 Q-Links par sous-page (sources et intensités). Comparaison avec la référence MODULATION : quatre sous-pages maintenant présentes via navigation native, mais seules les images LFO de la référence étaient fournies ; la disposition des routes est une adaptation originale, pas une copie mesurée. Vérifier les libellés, le focus et la lisibilité physique. Aucun passage à v0.2.
+
+## v0.1.11
+Deux matrices avec sortie signée dynamique réelle, et quatre commutateurs PHASE HÔTE dans les colonnes LFO. Contrôles de géométrie des nouvelles zones, valeurs statiques au repos dans les aperçus. Les quatre sous-pages de modulation conservent leurs matériaux et leurs Q-Links. Aucune capture physique ni comparaison perceptive définitive. Les références ne montrent pas les matrices détaillées.

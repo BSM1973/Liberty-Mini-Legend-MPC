@@ -7,3 +7,6 @@ ADSR 1–4 réalisées, télémétrie réelle et sous-page native. Les huit sour
 
 ## v0.1.10
 Matrice 16 connexions réalisée, les 12 sources et 5 destinations sont réelles. Les 3 destinations directes et matricielles se cumulent ; résonance et saturation sont bornées dans leurs plages historiques. Le lissage de 10 ms filtre également les modulations rapides de la matrice, choix provisoire à qualifier. Les 16 routes sont OFF et à intensité nulle par défaut. Aucune allocation audio supplémentaire. Valider le coût sur ARM32/64 et le fonctionnement des commandes et sous-pages sur matériel. Les changements de forme LFO et phase transport restent ouverts.
+
+## v0.1.11
+Lissage des coefficients plutôt que du signal complet ; transition de source par correction temporaire de l'écart de valeur. Les contrôleurs MIDI ne reçoivent pas de filtre dédié dans cette phase. Phase hôte opt-in et morphing des formes. Les 16 valeurs de sortie de routes sont non automatisables ; le firmware doit encore prouver le rafraîchissement. Les anciens patches avec matrice active peuvent sonner différemment, ce changement corrige volontairement l'atténuation. Tests CPU physiques et validation des changements de phase lors des seeks restent ouverts.

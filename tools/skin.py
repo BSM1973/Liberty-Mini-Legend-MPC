@@ -7,7 +7,7 @@ sys.path.insert(0,str(ROOT/"sdk/tools"))
 import gen_ui as g
 P=ROOT/"plugins/MiniLegend";out=P/"skins";out.mkdir(exist_ok=True)
 params=g.load_params(str(P/"build/params.json"));by={p.index:p for p in params}
-assert len(by)==173
+assert len(by)==193
 o=g.obj
 def rect(x,y,w,h):return f"{x} {y} {w} {h}"
 fontpath="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -135,7 +135,7 @@ def background(name,sections):
     y=236+row*87
     d.text((x+10,y-15),f"CONNEXION {first+col*4+row+1:02d}",font=font(11),fill="#c6a575")
     d.line((x+10,y-3,x+602,y-3),fill="#685940")
-   d.text((x+306,589),"INTENSITÉ SIGNÉE · 0 % = NEUTRE",font=font(11),fill="#bba581",anchor="mm")
+   d.text((x+306,589),"SORTIE RÉELLE · INTENSITÉ SIGNÉE",font=font(11),fill="#bba581",anchor="mm")
  im.save(out/(name+".png"))
 # Supersampled rotary graphics: knurled black rim, brushed metal cap, engraved markings.
 def rotary(sz,frames,filename,selector=False,wave=False):
@@ -285,7 +285,7 @@ for j in range(4):
  mod.extend([(b,"CADENCE (Hz)",x+12,260,138,104,"knob"),(b+5,"PROFONDEUR (%)",x+156,260,138,104,"knob"),
  (b+2,"SYNCHRO",x+12,377,138,51,"toggle"),(b+4,"REDÉCL.",x+156,377,138,51,"toggle"),
  (b+1,"FORME",x+12,435,138,56,"menu"),(b+3,"DIVISION",x+156,435,138,56,"menu"),
- (b+6,"DESTINATION",x+12,500,282,56,"menu")])
+ (b+6,"DESTINATION",x+12,500,170,56,"menu"),(173+j,"PHASE HÔTE",x+184,500,110,51,"toggle")])
 adsr=[]
 for j in range(4):
  x=22+j*310;b=77+j*7
@@ -316,6 +316,14 @@ def lfo_read_entries():
   data=g.label_data("Value","ffe6d7b8",14,"horizontallyCentred verticallyCentred")
   result.append(g.entry("lfoRead"+str(j),"Label",data,rect(x+65,226,176,25),"No","Hide","Always",remap=[("Data",by[73+j].handle)]))
  return result
+def matrix_read_entries(bank):
+ result=[]
+ for j in range(8):
+  x=22+(j//4)*622;y=236+(j%4)*87
+  result.append(lab("routeLabel"+str(j),"SORTIE (%)",rect(x+300,y+59,130,15),11))
+  data=g.label_data("Value","ffe6b36c",12,"horizontallyCentred verticallyCentred")
+  result.append(g.entry("routeRead"+str(j),"Label",data,rect(x+452,y+59,150,15),"No","Hide","Always",remap=[("Data",by[177+bank*8+j].handle)]))
+ return result
 def meter_entries():
  # No focus, editing actions or Q-Link mapping. Framework cannot guarantee true read-only outside this UI.
  meter=o(("version",3),("direction","Right"),("invert",False),("inactiveImage","meter_off.png"),("peakImage","meter_peak.png"),("rmsImage","meter_rms.png"),("peakHandle",by[43].handle),("rmsHandle",by[44].handle),("peakHoldHandle","Hold/"+by[43].handle),("peakHoldSize",2),("peakHoldColour","ffe8d9bc"))
@@ -335,6 +343,13 @@ def add_page(name,idx,items,ql,focus_bounds=(),sub=0):
   children+=meter_entries()
  if name=="MODULATION":children+=lfo_read_entries()
  if name=="ADSR":children+=adsr_read_entries()
+ if name.startswith("MATRICE"):
+  bank=0 if name.endswith("01-08") else 1
+  for j in range(8):
+   x=22+(j//4)*622;y=236+(j%4)*87
+   for xx,yy,ww,hh in ((x+300,y+59,130,15),(x+452,y+59,150,15)):
+    assert all(not(xx<a+aw and a<xx+ww and yy<b+bh and b<yy+hh) for _,_,a,b,aw,bh,_ in items)
+  children+=matrix_read_entries(bank)
  tabs.append(o(("version",1),("tabName",name),("fnKeyIndex",idx),("fnKeySubIndex",sub),("componentDefinition",g.component_definition([],children,"ff211e1a",bg_image=name+".png")),("qlinkBoundsData",list(focus_bounds))))
  maps.append(o(("Tab",idx+1),("SubTab",sub+1),("Bank Direction","Column"),("Q-Links",g.Obj(("Q-Link %d"%(j+1),ql[j] if j<len(ql) else -1) for j in range(16)))))
 ql=[22,23,24,31,16,17,18,19,25,26,27,32,28,29,30,33]
@@ -359,9 +374,9 @@ for bank,items in enumerate(matrix_pages):
  add_page(("MATRICE 01-08","MATRICE 09-16")[bank],2,items,indices,sub=2+bank)
 all_items=main+labo+mod+adsr+matrix_pages[0]+matrix_pages[1]
 assert len(adsr)==28 and len(set(adsr_ql))==16
-assert sorted(set(c[0] for c in all_items))==list(range(43))+list(range(45,73))+list(range(77,105))+list(range(109,173))
+assert sorted(set(c[0] for c in all_items))==list(range(43))+list(range(45,73))+list(range(77,105))+list(range(109,177))
 assert all(not by[i].is_discrete for i in range(105,109))
-assert len(mod)==28 and len(set(mod_ql))==16 and set(mod_ql)<=set(c[0] for c in mod)
+assert len(mod)==32 and len(set(mod_ql))==16 and set(mod_ql)<=set(c[0] for c in mod)
 assert all(not by[i].is_discrete for i in range(73,77))
 assert len(set(c[0] for c in main))==len(main)
 assert len(set(c[0] for c in labo))==len(labo)
@@ -396,7 +411,7 @@ for label in [c[1] for c in all_items]+["Laboratoire analogique","CIRCUIT ACTUEL
  assert label==unicodedata.normalize("NFC",label)
  assert "\ufffd" not in label
 print("PASS UTF-8 round trip and NFC visible labels (not firmware font validation)")
-print("PASS: 163 playable parameters, 171 control placements, 6 pages, 92 Q-Link mappings")
+print("PASS: 167 playable parameters, 175 control placements, 6 pages, 92 Q-Link mappings")
 
 # Static QC renders, not MPC screenshots. Use exact native parameter defaults.
 preview_dir=P/"build"/"visual-qc";preview_dir.mkdir(exist_ok=True)
@@ -443,6 +458,12 @@ def preview(page,items):
   for j in range(4):center(by[73+j].display,22+j*310+65,226,176,25,14)
  if page=="ADSR":
   for j in range(4):center(by[105+j].display,22+j*310+15,270,276,14,12)
+ if page.startswith("MATRICE"):
+  bank=0 if page.endswith("01-08") else 1
+  for j in range(8):
+   x=22+(j//4)*622;y=236+(j%4)*87
+   center("SORTIE (%)",x+300,y+59,130,15,11)
+   center(by[177+bank*8+j].display,x+452,y+59,150,15,12)
  im=im.convert("RGB");im.save(preview_dir/(page+"-1280.png"))
  im.resize((800,393),Image.Resampling.LANCZOS).save(preview_dir/(page+"-800.png"))
 preview("PRINCIPAL",main);preview("LABO",labo);preview("MODULATION",mod);preview("ADSR",adsr)

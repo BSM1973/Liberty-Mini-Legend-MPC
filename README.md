@@ -1,4 +1,4 @@
-# LIBERTY MINI LEGEND — MPC EDITION v0.1.10-alpha
+# LIBERTY MINI LEGEND — MPC EDITION v0.1.11-alpha
 Liberty Music Software — synthétiseur analogique virtuel original pour MPC, indépendant de PluginMaker.ai. SDK inMusic épinglé à e78bad508a305a92443758eb2bc8b428e9e7a687 (même base que Infinity).
 
 ## Première étape : façade et moteur jouable
@@ -40,3 +40,6 @@ Quatre ADSR supplémentaires indépendantes (A/D/R 1–5000 ms, S 0–100 %, pro
 
 ## v0.1.10 — Vintage Modulation Matrix
 16 routes, chacune activable, source parmi 4 LFO, 4 ENV, molette CC1, vélocité de la note sélectionnée (maintenue après relâchement), Pitch Bend normalisé et pression de canal, destination hauteur/coupure/amplitude/résonance/saturation mixeur. Intensité ±100 %, filtrage exponentiel des contributions (tau 10 ms) et transition de cible, somme bornée avec les routes directes. Pitch et pression globaux comme le moteur mono ; pas de MPE. Les routes désactivées sont ignorées après extinction du lissage ; configuration en début de bloc, pas d'allocation dans process. 64 paramètres ajoutés après 109 historiques, 163 paramètres de jeu, 10 télémétries, 171 placements, 92 Q-Link mappings. Deux sous-pages natives supplémentaires, 12 aperçus + planche des sélecteurs dans un ZIP. Tests ajoutés, résultats en attente. Aucun benchmark ARM ou essai physique. Aucun passage à v0.2.
+
+## v0.1.11 — Vintage Modulation Perfection
+Matrice : lissage des gains de route (tau 10 ms) et transition de source, sans filtrage systématique des formes LFO/ADSR. Cela change volontairement la réponse des anciennes routes actives ; les presets neutres restent soumis au test bit à bit. 16 télémétries de contribution signée avant somme globale et limitation. Quatre options PHASE HÔTE, OFF par défaut : si synchro active, transport en lecture et PPQ/BPM valides, phase liée à la position musicale ; priorité au transport sur redéclenchement. Sinon cadence libre/synchronisée précédente ; un seek peut produire une discontinuité de phase. Morphing exponentiel des formes LFO (tau 10 ms), sans calcul des formes inutilisées en régime stable. 167 paramètres de jeu, 26 télémétries, 175 placements. Tests de précision 20 Hz, PPQ négatif/seek, télémétrie et sauvegarde ajoutés. Pas de mesure CPU ARM réelle ni validation physique. Pas de passage à v0.2.

@@ -10,20 +10,28 @@ enum P { Tune, Glide, ModMix, OscMod, FilterMod, Legato, Priority,
  R1,W1,R2,W2,T2,R3,W3,T3,Track3,
  V1,V2,V3,Noise,Feedback,NoiseType,
  Cut,Res,Contour,FA,FD,FS,AA,AD,AS,Tracking,DecayOn,Volume,
- Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, AdsrBase=LfoReadBase+4, AdsrReadBase=AdsrBase+28, MatrixBase=AdsrReadBase+4, Count=MatrixBase+64 };
+ Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, AdsrBase=LfoReadBase+4, AdsrReadBase=AdsrBase+28, MatrixBase=AdsrReadBase+4, PhaseLockBase=MatrixBase+64, MatrixReadBase=PhaseLockBase+4, Count=MatrixReadBase+16 };
 enum MatrixField { MatrixOn, MatrixSource, MatrixDest, MatrixDepth, MatrixStride };
 inline int matrixParam(int i,int field){return MatrixBase+i*MatrixStride+field;}
 constexpr int matrixSources=12,matrixDests=5;
+// Smooth routing coefficients, not the LFO/ADSR waveform.
 struct MatrixRoute {
- std::array<float,matrixDests> state{};
- bool tail() const {for(float v:state)if(v!=0)return true;return false;}
- void add(float* out,int dest,float signal,float alpha){
+ std::array<float,matrixDests> gains{};
+ float value=0,previousInput=0,offset=0;
+ int source=-1;
+ bool tail() const {for(float v:gains)if(v!=0)return true;return false;}
+ void add(float* out,int dest,float input,float depth,int src,float alpha){
+  if(source!=src){offset=source<0?0.f:previousInput-input;source=src;}
+  const float signal=std::clamp(input+offset,-1.f,1.f);
+  previousInput=signal;offset*=1.f-alpha;if(std::abs(offset)<1e-6f)offset=0;
+  value=0;
   for(int k=0;k<matrixDests;k++){
-   float target=k==dest?signal:0.f;
-   float& v=state[k];
+   float target=k==dest?depth:0.f;
+   float& v=gains[k];
    if(v!=target){v+=alpha*(target-v);if(std::abs(v-target)<1e-6f)v=target;}
-   if(v!=0)out[k]+=v;
+   if(v!=0){float contribution=v*signal;out[k]+=contribution;value+=contribution;}
   }
+  value=std::clamp(value,-1.f,1.f);
  }
 };
 constexpr float pi=3.14159265358979323846f;
@@ -62,10 +70,25 @@ inline float lfoWave(double phase,int shape){
  const float p=float(phase);
  switch(shape){case 0:return std::sin(2*pi*p);case 1:return 1.f-4.f*std::abs(p-.5f);case 2:return 2*p-1;case 3:return 1-2*p;default:return p<.5f?1.f:-1.f;}
 }
+inline double divisionBeats(int division){constexpr double beats[]={4,2,1,.5,.25,1./3.,.75};return beats[std::clamp(division,0,6)];}
+inline double wrapPhase(double p){return p-std::floor(p);}
 inline double lfoRate(double freeHz,bool sync,int division,double bpm){
- constexpr double beats[]={4,2,1,.5,.25,1./3.,.75};
- return sync?std::clamp(bpm,20.,400.)/60./beats[std::clamp(division,0,6)]:freeHz;
+ return sync?std::clamp(bpm,20.,400.)/60./divisionBeats(division):freeHz;
 }
+struct WaveMorph {
+ std::array<float,5> weights{1,0,0,0,0};
+ void reset(int shape){for(int k=0;k<5;k++)weights[k]=k==shape?1.f:0.f;}
+ float step(double phase,int shape,float alpha){
+  if(weights[shape]==1.f)return lfoWave(phase,shape);
+  float out=0;
+  for(int k=0;k<5;k++){
+   float target=k==shape?1.f:0.f;
+   float& w=weights[k];w+=alpha*(target-w);if(std::abs(w-target)<1e-6f)w=target;
+   if(w!=0)out+=w*lfoWave(phase,k);
+  }
+  return std::clamp(out,-1.f,1.f);
+ }
+};
 inline float clip(float x){return std::tanh(x);}
 inline float blep(float t,float d){
  if(t<d){float x=t/d;return x+x-x*x-1;}
@@ -99,7 +122,7 @@ struct Env {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=110;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=111;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;
@@ -165,19 +188,22 @@ public:
   addParam(mpc::choiceParam((id+"dst").c_str(),(name+"cible").c_str(),{"Hauteur","Coupure","Amplitude","Résonance","Sat. mixeur"},i%5));
   f((id+"depth").c_str(),(name+"intensité").c_str(),-100,100,0,"%");
  }
+ for(int i=0;i<4;i++){const auto id=std::string("lfo")+std::to_string(i+1)+"lock";b(id.c_str(),"Phase transport",false);}
+ for(int i=0;i<16;i++){const auto id=std::string("matrix")+std::to_string(i+1)+"out";auto p=mpc::floatParam(id.c_str(),"Sortie route",-100,100,0,"%",1);p.automatable=false;addParam(p);}
  std::vector<float> p={0,0,0,0,0,1,0,3,2,3,2,.05f,2,0,-.04f,1,7,5,4,0,0,0,2200,2,3,8,300,35,5,200,80,33,1,-12,2,2,1,2,1,1,1,1,1,-60,-60};
  for(int i=0;i<4;i++)p.insert(p.end(),{1.f,float(i),0.f,2.f,0.f,0.f,float(i==0?0:i==1?1:2)});
  p.insert(p.end(),4,0.f);
  for(int i=0;i<4;i++)p.insert(p.end(),{10.f,250.f,60.f,300.f,0.f,0.f,float(i%3)});
  p.insert(p.end(),4,0.f);
  for(int i=0;i<16;i++)p.insert(p.end(),{0.f,float(i%8),float(i%5),0.f});
+ p.insert(p.end(),20,0.f);
  addProgram("Init",p);
  p[Cut]=420;p[Contour]=5;p[FD]=160;p[FS]=5;p[AS]=70;p[R3]=1;p[Drive]=4;addProgram("01 Basement Current",p);
  p[Cut]=2800;p[Contour]=2;p[Glide]=90;p[R3]=3;p[T2]=.12f;p[T3]=-.08f;p[Res]=3;p[AS]=95;addProgram("02 Walnut Lead",p);
  p[Cut]=800;p[Res]=6;p[Contour]=7;p[FD]=240;p[W1]=3;p[W2]=4;p[Feedback]=2;p[Glide]=0;addProgram("03 Copper Funk",p);
  }
  void prepare(double rate,int)override{sr=std::clamp(rate,8000.,192000.);reset();}
- void reset()override{held={};ages={};clock=0;note=-1;key=-1;bend=wheel=0;pitch=target=60;osc={};filter={};ae={};fe={};pink=last=lastOsc=0;driftPhase=0;hist={};rng=1234567;for(int j=0;j<5;j++)sourceGate[j]=getBool(ml::On1+j)?1.f:0.f;meterPeak=-60;meterPower=0;set(ml::PeakMeter,-60);set(ml::RmsMeter,-60);lfoPhase={};lfoOut={};for(int i=0;i<4;i++){lfoAmount[i]=get(ml::lfoParam(i,ml::Depth))*.01f;set(ml::LfoReadBase+i,0);lfoRoute[i].reset(getInt(ml::lfoParam(i,ml::Destination)));envRoute[i].reset(getInt(ml::adsrParam(i,ml::EnvDest)));extraEnv[i]={};envAmount[i]=get(ml::adsrParam(i,ml::EnvDepth))*.01f;set(ml::AdsrReadBase+i,0);}heldCount=0;matrix={};velocities={};matrixVelocity=matrixBend=matrixPressure=0;}
+ void reset()override{held={};ages={};clock=0;note=-1;key=-1;bend=wheel=0;pitch=target=60;osc={};filter={};ae={};fe={};pink=last=lastOsc=0;driftPhase=0;hist={};rng=1234567;for(int j=0;j<5;j++)sourceGate[j]=getBool(ml::On1+j)?1.f:0.f;meterPeak=-60;meterPower=0;set(ml::PeakMeter,-60);set(ml::RmsMeter,-60);lfoPhase={};lfoOut={};for(int i=0;i<4;i++){lfoAmount[i]=get(ml::lfoParam(i,ml::Depth))*.01f;set(ml::LfoReadBase+i,0);lfoRoute[i].reset(getInt(ml::lfoParam(i,ml::Destination)));waveMorph[i].reset(getInt(ml::lfoParam(i,ml::Shape)));envRoute[i].reset(getInt(ml::adsrParam(i,ml::EnvDest)));extraEnv[i]={};envAmount[i]=get(ml::adsrParam(i,ml::EnvDepth))*.01f;set(ml::AdsrReadBase+i,0);}heldCount=0;matrix={};velocities={};matrixVelocity=matrixBend=matrixPressure=0;for(int j=0;j<16;j++)set(ml::MatrixReadBase+j,0);}
  void process(mpc::ProcessContext& ctx)override{
  using namespace ml; const float fs=float(sr*2);
  auto coef=[&](float ms){return 1.f-std::exp(-4.6f/(fs*.001f*std::max(ms,1.f)));};
@@ -194,10 +220,15 @@ public:
  bool track3=getBool(Track3),om=getBool(OscMod),fm=getBool(FilterMod),legato=getBool(Legato),rose=getInt(NoiseType)==1;
  float gateTarget[5];for(int j=0;j<5;j++)gateTarget[j]=getBool(On1+j)?1.f:0.f;
  const float gateStep=1.f/(fs*.005f);
- struct Config{double increment;int shape,dest;bool retrig;float amount;};
+ struct Config{double increment;int shape,dest;bool retrig;float amount;bool locked;double phaseStart;};
  Config lc[4];
  const double bpm=ctx.transport.tempoValid&&std::isfinite(ctx.transport.bpm)?ctx.transport.bpm:120.;
- for(int j=0;j<4;j++)lc[j]={lfoRate(get(lfoParam(j,Rate)),getBool(lfoParam(j,Sync)),getInt(lfoParam(j,Division)),bpm)/sr,getInt(lfoParam(j,Shape)),getInt(lfoParam(j,Destination)),getBool(lfoParam(j,Retrigger)),get(lfoParam(j,Depth))*.01f};
+ for(int j=0;j<4;j++){
+  const bool sync=getBool(lfoParam(j,Sync));const int div=getInt(lfoParam(j,Division));
+  const bool lock=sync&&getBool(PhaseLockBase+j)&&ctx.transport.playing&&ctx.transport.ppqValid&&ctx.transport.tempoValid&&std::isfinite(ctx.transport.ppqPos)&&std::isfinite(ctx.transport.bpm)&&ctx.transport.bpm>0;
+  const double inc=lock?ctx.transport.bpm/60./divisionBeats(div)/sr:lfoRate(get(lfoParam(j,Rate)),sync,div,bpm)/sr;
+  lc[j]={inc,getInt(lfoParam(j,Shape)),getInt(lfoParam(j,Destination)),getBool(lfoParam(j,Retrigger)),get(lfoParam(j,Depth))*.01f,lock,lock?wrapPhase(ctx.transport.ppqPos/divisionBeats(div)):0.};
+ }
  struct EnvConfig{float a,d,s,r,amount;int dest;bool retrig;};
  EnvConfig ec[4];
  for(int j=0;j<4;j++)ec[j]={get(adsrParam(j,Attack)),get(adsrParam(j,Decay)),get(adsrParam(j,Sustain))*.01f,get(adsrParam(j,Release)),get(adsrParam(j,EnvDepth))*.01f,getInt(adsrParam(j,EnvDest)),getBool(adsrParam(j,EnvRetrig))};
@@ -214,7 +245,7 @@ public:
  for(int i=0;i<ctx.numFrames;i++){
  while(event<ctx.numMidiEvents&&ctx.midi[event].sampleOffset<=i){
   const auto& e=ctx.midi[event++];
-  if(e.isNoteOn())for(int j=0;j<4;j++)if(lc[j].retrig)lfoPhase[j]=0.;
+  if(e.isNoteOn())for(int j=0;j<4;j++)if(lc[j].retrig&&!lc[j].locked)lfoPhase[j]=0.;
   if(e.isNoteOn()){
    velocities[e.channel()][e.note()]=uint8_t(e.velocity());
    bool fresh=heldCount==0;
@@ -234,7 +265,8 @@ public:
  for(int j=0;j<4;j++){
   const auto& cfg=lc[j];
   lfoAmount[j]+=std::clamp(cfg.amount-lfoAmount[j],-amountStep,amountStep);
-  lfoOut[j]=lfoWave(lfoPhase[j],cfg.shape);
+  if(cfg.locked)lfoPhase[j]=wrapPhase(cfg.phaseStart+i*cfg.increment);
+  lfoOut[j]=waveMorph[j].step(lfoPhase[j],std::clamp(cfg.shape,0,4),routeAlpha);
   lfoRoute[j].add(modulation,std::clamp(cfg.dest,0,2),lfoOut[j]*lfoAmount[j],routeAlpha);
   lfoPhase[j]+=cfg.increment;if(lfoPhase[j]>=1.)lfoPhase[j]-=1.;
  }
@@ -246,7 +278,7 @@ public:
  }
  if(activeCount){
   float sources[matrixSources]={lfoOut[0],lfoOut[1],lfoOut[2],lfoOut[3],extraEnv[0].value,extraEnv[1].value,extraEnv[2].value,extraEnv[3].value,wheel,matrixVelocity,matrixBend,matrixPressure};
-  for(int j=0;j<activeCount;j++){const auto& cfg=active[j];matrix[cfg.slot].add(modulation,cfg.dest,sources[cfg.src]*cfg.depth,routeAlpha);}
+  for(int j=0;j<activeCount;j++){const auto& cfg=active[j];matrix[cfg.slot].add(modulation,cfg.dest,sources[cfg.src],cfg.depth,cfg.src,routeAlpha);}
  }
  const float effectiveRes=modulation[3]==0?res:std::clamp(res+std::clamp(modulation[3],-2.f,2.f)*1.9f,0.f,3.8f);
  const float effectiveDrive=modulation[4]==0?drive:std::clamp(drive+std::clamp(modulation[4],-2.f,2.f)*1.25f,1.f,3.5f);
@@ -296,12 +328,14 @@ public:
   meterPower+=alpha*(sumSquares/ctx.numFrames-meterPower);
   set(PeakMeter,meterPeak);set(RmsMeter,float(std::clamp(10.*std::log10(std::max(1e-6,meterPower)),-60.,0.)));
   for(int j=0;j<4;j++){set(LfoReadBase+j,lfoOut[j]);set(AdsrReadBase+j,extraEnv[j].value);}
+  for(int j=0;j<16;j++)set(MatrixReadBase+j,matrix[j].tail()?matrix[j].value*100.f:0.f);
  }
  }
 private:
  std::array<ml::MatrixRoute,16> matrix{};
  std::array<std::array<uint8_t,128>,16> velocities{};float matrixVelocity=0,matrixBend=0,matrixPressure=0;
  std::array<ml::ModEnvelope,4> extraEnv{};std::array<ml::Route,4> lfoRoute{},envRoute{};std::array<float,4> envAmount{};int heldCount=0;
+ std::array<ml::WaveMorph,4> waveMorph{};
  std::array<double,4> lfoPhase{};std::array<float,4> lfoOut{},lfoAmount{};
  float meterPeak=-60;double meterPower=0;
  std::array<float,5> sourceGate{1,1,1,1,1};

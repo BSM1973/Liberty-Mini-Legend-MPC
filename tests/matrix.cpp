@@ -38,8 +38,8 @@ int main(){
   for(int j=0;j<16;j++)for(int k=0;k<4;k++)if(std::abs(restored.get(matrixParam(j,k))-all.get(matrixParam(j,k)))>.001)return 7;
   if(render(restored,rate)!=wet)return 8;
   for(int p=0;p<4;p++){restored.setProgram(p);for(int j=0;j<16;j++)if(restored.getBool(matrixParam(j,MatrixOn))||restored.get(matrixParam(j,MatrixDepth))!=0)return 9;}
-  MatrixRoute r;float m[5]={};r.add(m,0,1,.1f);if(std::abs(m[0]-.1f)>1e-6)return 10;
-  float n[5]={};r.add(n,1,1,.1f);if(std::abs(n[0]-.09f)>1e-6||std::abs(n[1]-.1f)>1e-6)return 11;
+  MatrixRoute r;float m[5]={};r.add(m,0,1,1,0,.1f);if(std::abs(m[0]-.1f)>1e-6)return 10;
+  float n[5]={};r.add(n,1,1,1,0,.1f);if(std::abs(n[0]-.09f)>1e-6||std::abs(n[1]-.1f)>1e-6)return 11;
   std::cout<<"PASS 16 slots, 12 sources, 5 destinations, signed depth, cancellation, save/restore and smoothing at "<<rate<<" Hz\n";
  }
 }
