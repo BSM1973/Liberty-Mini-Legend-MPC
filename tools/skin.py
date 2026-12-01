@@ -7,7 +7,7 @@ sys.path.insert(0,str(ROOT/"sdk/tools"))
 import gen_ui as g
 P=ROOT/"plugins/MiniLegend";out=P/"skins";out.mkdir(exist_ok=True)
 params=g.load_params(str(P/"build/params.json"));by={p.index:p for p in params}
-assert len(by)==45
+assert len(by)==77
 o=g.obj
 def rect(x,y,w,h):return f"{x} {y} {w} {h}"
 fontpath="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -37,7 +37,7 @@ def background(name,sections):
  d.text((805,22),"SYNTHÉTISEUR ANALOGIQUE VIRTUEL",font=font(11),fill="#bba581",anchor="mm")
  d.text((805,42),"L’ÂME DE LA SYNTHÈSE ANALOGIQUE",font=font(10),fill="#9c8b70",anchor="mm")
  d.text((1244,36),"MPC EDITION  /  "+name,font=font(13),fill="#d3ab6e",anchor="ra")
- top=164 if name=="LABO" else 78
+ top=164 if name in ("LABO","MODULATION") else 78
  if name=="LABO":
   d.rounded_rectangle((22,78,1258,153),radius=4,fill="#302b24",outline="#756652",width=2)
   d.rectangle((35,91,77,139),outline="#a88859",width=2)
@@ -48,6 +48,13 @@ def background(name,sections):
   d.text((912,99),"CIRCUIT ACTUEL",font=font(11),fill="#c6a575")
   d.text((912,116),"ML-01 · BASE MONOPHONIQUE",font=font(14),fill="#e8d9bc")
   # Identification only, not a selector.
+ elif name=="MODULATION":
+  d.rounded_rectangle((22,78,1258,153),radius=4,fill="#302b24",outline="#756652",width=2)
+  d.rectangle((35,91,77,139),outline="#a88859",width=2)
+  d.text((56,115),"03",font=font(18),fill="#d3ab6e",anchor="mm")
+  d.text((92,90),"OSCILLATEURS DE COMMANDE",font=font(11),fill="#c6a575")
+  d.text((92,108),"Studio de modulation",font=font(26),fill="#e8d9bc")
+  d.text((1236,116),"4 LFO INDÉPENDANTS",font=font(13),fill="#c6a575",anchor="rm")
  for i,(title,x,w) in enumerate(sections):
   d.rounded_rectangle((x,top,x+w,608),radius=4,outline="#756652",width=2)
   d.line((x+3,top+1,x+w-3,top+1),fill="#ab9473")
@@ -101,6 +108,12 @@ def background(name,sections):
    d.line((x+15,566,x+w-15,566),fill="#685940")
    assert font(11).getlength(footer)<w-32
    d.text((x+w/2,582),footer,font=font(11),fill="#bba581",anchor="mm")
+ if name=="MODULATION":
+  for x in (22,332,642,952):
+   d.text((x+154,215),"SORTIE BIPOLAIRE",font=font(11),fill="#c6a575",anchor="mm")
+   d.rounded_rectangle((x+65,226,x+241,251),radius=3,fill="#201b15",outline="#80694a")
+   d.line((x+12,367,x+294,367),fill="#685940")
+   d.text((x+154,581),"PROFONDEUR 0 % = NEUTRE",font=font(10),fill="#bba581",anchor="mm")
  im.save(out/(name+".png"))
 # Supersampled rotary graphics: knurled black rim, brushed metal cap, engraved markings.
 def rotary(sz,frames,filename,selector=False,wave=False):
@@ -218,6 +231,7 @@ def control(i,title,x,y,w,h,kind,page):
 # Classic five-column facade, all controls bound to original IDs.
 sections=[("CONTRÔLEURS",22,196),("OSCILLATEURS",224,294),("MÉLANGEUR",524,200),("MODIFICATEURS",730,380),("SORTIE",1116,142)]
 background("PRINCIPAL",sections);background("LABO",[("OSCILLATEURS",22,440),("TRAJET DU SIGNAL",468,440),("VOIX ET CONTOURS",914,344)])
+background("MODULATION",[(f"LFO {i+1}",22+i*310,306) for i in range(4)])
 main=[
 (0,"ACCORD",58,126,126,104,"knob"),(1,"GLISSÉ",28,240,92,104,"knob"),(2,"MÉLANGE",120,240,92,104,"knob"),
 (3,"OSC. MOD.",28,368,92,51,"toggle"),(4,"MOD. VCF",120,368,92,51,"toggle"),(5,"LEGATO",74,443,92,51,"toggle"),(6,"PRIORITÉ",28,535,184,56,"menu"),
@@ -240,6 +254,20 @@ labo=[
 (20,"BOUCLE",488,410,192,144,"lab"),(22,"COUPURE (Hz)",694,410,192,144,"lab"),
 (37,"HAUTEUR (st)",922,243,160,144,"lab"),(31,"SUIVI CLAVIER (%)",1088,243,160,144,"lab"),
 (5,"LEGATO",922,449,160,51,"toggle"),(32,"DÉCLIN ACTIF",1088,449,160,51,"toggle")]
+mod=[]
+for j in range(4):
+ x=22+j*310;b=45+j*7
+ mod.extend([(b,"CADENCE (Hz)",x+12,260,138,104,"knob"),(b+5,"PROFONDEUR (%)",x+156,260,138,104,"knob"),
+ (b+2,"SYNCHRO",x+12,377,138,51,"toggle"),(b+4,"REDÉCL.",x+156,377,138,51,"toggle"),
+ (b+1,"FORME",x+12,435,138,56,"menu"),(b+3,"DIVISION",x+156,435,138,56,"menu"),
+ (b+6,"DESTINATION",x+12,500,282,56,"menu")])
+def lfo_read_entries():
+ result=[]
+ for j in range(4):
+  x=22+j*310
+  data=g.label_data("Value","ffe6d7b8",14,"horizontallyCentred verticallyCentred")
+  result.append(g.entry("lfoRead"+str(j),"Label",data,rect(x+65,226,176,25),"No","Hide","Always",remap=[("Data",by[73+j].handle)]))
+ return result
 def meter_entries():
  # No focus, editing actions or Q-Link mapping. Framework cannot guarantee true read-only outside this UI.
  meter=o(("version",3),("direction","Right"),("invert",False),("inactiveImage","meter_off.png"),("peakImage","meter_peak.png"),("rmsImage","meter_rms.png"),("peakHandle",by[43].handle),("rmsHandle",by[44].handle),("peakHoldHandle","Hold/"+by[43].handle),("peakHoldSize",2),("peakHoldColour","ffe8d9bc"))
@@ -257,6 +285,7 @@ def add_page(name,idx,items,ql,focus_bounds=()):
   for x,y,w,h in ((1127,346,120,24),(1123,375,128,22)):
    assert all(not(x<xx+ww and xx<x+w and y<yy+hh and yy<y+h) for _,_,xx,yy,ww,hh,_ in items)
   children+=meter_entries()
+ if name=="MODULATION":children+=lfo_read_entries()
  tabs.append(o(("version",1),("tabName",name),("fnKeyIndex",idx),("fnKeySubIndex",0),("componentDefinition",g.component_definition([],children,"ff211e1a",bg_image=name+".png")),("qlinkBoundsData",list(focus_bounds))))
  maps.append(o(("Tab",idx+1),("SubTab",1),("Bank Direction","Column"),("Q-Links",g.Obj(("Q-Link %d"%(j+1),ql[j] if j<len(ql) else -1) for j in range(16)))))
 ql=[22,23,24,31,16,17,18,19,25,26,27,32,28,29,30,33]
@@ -269,14 +298,19 @@ for bank in range(3):
  enclosed={i for i,t,xx,yy,ww,hh,k in labo if x<=xx and y<=yy and xx+ww<=x+w and yy+hh<=y+h}
  assert ids==enclosed,(bank,ids,enclosed)
 add_page("PRINCIPAL",0,main,ql);add_page("LABO",1,labo,lab_ql,lab_bounds)
-assert sorted(set(c[0] for c in main+labo))==list(range(43))
+mod_ql=[45+j*7+field for field in (0,5,1,6) for j in range(4)]
+mod_bounds=[rect(26+j*310,256,298,304) for j in range(4)]
+add_page("MODULATION",2,mod,mod_ql,mod_bounds)
+assert sorted(set(c[0] for c in main+labo+mod))==list(range(43))+list(range(45,73))
+assert len(mod)==28 and len(set(mod_ql))==16 and set(mod_ql)<=set(c[0] for c in mod)
+assert all(not by[i].is_discrete for i in range(73,77))
 assert len(set(c[0] for c in main))==len(main)
 assert len(set(c[0] for c in labo))==len(labo)
 assert len(lab_ql)==16 and len([i for i in lab_ql if i>=0])==12 and set(i for i in lab_ql if i>=0)==set(c[0] for c in labo)
 assert all(by[i].kind=="bool" for i in range(38,43))
 assert all(not by[i].is_discrete for i in (43,44))
 # Geometry and asset QA, including minimum native touch region and correct frame counts.
-for item in main+labo:
+for item in main+labo+mod:
  i,t,x,y,w,h,k=item
  assert w>=88 and h>=51,(i,w,h)
  assert font(13).getlength(t)<=w-2,(i,t)
@@ -288,7 +322,7 @@ for file,frames in [("knob.png",127),("knob_small.png",127),("octave.png",6),("w
   assert im.height==frames*(80 if file=="wave.png" else im.width),(file,im.size)
   if file=="wave.png":assert im.width==62
 assert len(ql)==16 and len(set(ql))==16 and set(ql)<=set(c[0] for c in main)
-assert len(tabs)==len(maps)==2
+assert len(tabs)==len(maps)==3
 for n,typ,data in [("knob overlay","KnobOverlay",g.knob_overlay_data()),("menu overlay","MenuOverlay",g.menu_overlay_data())]:
  defs.append(o(("key",n),("value",g.overlay_component(typ,data,"ff211e1a"))))
 repl=[o(("key",p.handle),("value",list(p.choices))) for p in params if p.is_discrete]
@@ -299,11 +333,11 @@ for n,v in [("TUI.json",tui),("Q-Links.json",q)]:
  assert "\ufffd" not in payload and "Ã©" not in payload and "Ã‰" not in payload and "Â°" not in payload
  (out/n).write_text(payload+"\n",encoding="utf-8")
  assert (out/n).read_text(encoding="utf-8")==payload+"\n"
-for label in [c[1] for c in main+labo]+["Laboratoire analogique","CIRCUIT ACTUEL","DÉRIVE VCO","RÉSONANCE","DÉCLIN ACTIF","CRÊTE · dBFS"]:
+for label in [c[1] for c in main+labo+mod]+["Laboratoire analogique","CIRCUIT ACTUEL","DÉRIVE VCO","RÉSONANCE","DÉCLIN ACTIF","CRÊTE · dBFS"]:
  assert label==unicodedata.normalize("NFC",label)
  assert "\ufffd" not in label
 print("PASS UTF-8 round trip and NFC visible labels (not firmware font validation)")
-print("PASS: 43 distinct playable parameters, 51 control placements, 2 pages, 28 Q-Link mappings, 3 LABO focus banks, 6 filmstrips")
+print("PASS: 71 distinct playable parameters, 79 control placements, 3 pages, 44 Q-Link mappings")
 
 # Static QC renders, not MPC screenshots. Use exact native parameter defaults.
 preview_dir=P/"build"/"visual-qc";preview_dir.mkdir(exist_ok=True)
@@ -346,10 +380,12 @@ def preview(page,items):
  if page=="PRINCIPAL":
   with Image.open(out/"meter_off.png") as a:im.alpha_composite(a,(1127,346))
   center(by[43].display,1123,375,128,22,13)
+ if page=="MODULATION":
+  for j in range(4):center(by[73+j].display,22+j*310+65,226,176,25,14)
  im=im.convert("RGB");im.save(preview_dir/(page+"-1280.png"))
  im.resize((800,393),Image.Resampling.LANCZOS).save(preview_dir/(page+"-800.png"))
-preview("PRINCIPAL",main);preview("LABO",labo)
-print("PASS: four static QC previews generated from SDK defaults (1280 and 800 pixels wide)")
+preview("PRINCIPAL",main);preview("LABO",labo);preview("MODULATION",mod)
+print("PASS: six static QC previews generated from SDK defaults (1280 and 800 pixels wide)")
 
 # Inspect all discrete frames, not only the default patch. No additional artifact.
 with Image.open(out/"wave.png") as ws, Image.open(out/"octave.png") as os:

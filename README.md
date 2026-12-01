@@ -1,4 +1,4 @@
-# LIBERTY MINI LEGEND — MPC EDITION v0.1.7-alpha
+# LIBERTY MINI LEGEND — MPC EDITION v0.1.8-alpha
 Liberty Music Software — synthétiseur analogique virtuel original pour MPC, indépendant de PluginMaker.ai. SDK inMusic épinglé à e78bad508a305a92443758eb2bc8b428e9e7a687 (même base que Infinity).
 
 ## Première étape : façade et moteur jouable
@@ -31,3 +31,6 @@ Le LABO reprend l'en-tête et les trois panneaux de la référence. Douze comman
 
 ## v0.1.7 — Vintage Analog Calibration Design
 Cartouche de circuit actuel ML-01 non interactif, unités LABO, bordures et relief, trois groupes Q-Link LABO explicites et contrôles géométriques. 43 paramètres de jeu et 2 télémétries inchangés, 51 placements. Plan de calibration documenté sans nouveau DSP, profil ni commande fictive. Tests physiques MPC et validation des sept captures toujours ouverts.
+
+## v0.1.8 — Vintage Modulation Interface
+Troisième page native, quatre LFO, 7 paramètres par LFO et une télémétrie bipolaire non automatisable. Cadence libre 0,05–20 Hz ; 5 formes ; synchro de cadence au BPM (120 par défaut si absent, pas de verrouillage de phase transport) ; 7 divisions ; redéclenchement sur Note On ; profondeur signée ±100 % avec lissage de profondeur 10 ms pour un passage complet de 0 à 100 % ; destination hauteur, coupure ou amplitude. Les quatre presets historiques restent à profondeur zéro. 71 paramètres de jeu, 6 télémétries, 79 placements, 44 Q-Links. La modulation de hauteur est limitée à ±4 demi-tons, la coupure à ±4 octaves, le gain à 0–2 ; ces choix sont expérimentaux, pas des mesures Model D. Le changement de forme et destination n'est pas encore lissé. Le vu-mètre et les sorties LFO doivent être vérifiés physiquement. La matrice et les 4 ADSR supplémentaires ne sont pas implémentées. Tests de non-régression bit à bit contre v0.1.7 ajoutés au CI ; pas de certification avant résultats. Aucun passage à v0.2.

@@ -11,6 +11,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -26,6 +28,16 @@ jobs:
       - run: /tmp/mini-legend-mixer
       - run: c++ -std=c++17 -O2 -I sdk/framework tests/meter.cpp -o /tmp/mini-legend-meter -ldl
       - run: /tmp/mini-legend-meter
+      - run: c++ -std=c++17 -O2 -I sdk/framework tests/lfo.cpp -o /tmp/mini-legend-lfo -ldl
+      - run: /tmp/mini-legend-lfo
+      - name: Verify neutral sound against v0.1.7
+        run: |
+          git show 43f0a23b11d7c4319fbdcc0f0aac6ec454d8170b:plugins/MiniLegend/src/MiniLegend.cpp > /tmp/mini_legend_v017.cpp
+          c++ -std=c++17 -O2 -I sdk/framework -DBASELINE tests/neutral_render.cpp -o /tmp/ml-old -ldl
+          c++ -std=c++17 -O2 -I sdk/framework tests/neutral_render.cpp -o /tmp/ml-new -ldl
+          /tmp/ml-old > /tmp/ml-old.raw
+          /tmp/ml-new > /tmp/ml-new.raw
+          cmp /tmp/ml-old.raw /tmp/ml-new.raw
       - run: python sdk/tools/build.py plugins/MiniLegend --target native
       - run: python tools/skin.py
       - run: python sdk/tools/build.py plugins/MiniLegend --target all
@@ -34,6 +46,6 @@ jobs:
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.1.7-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.1.8-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error
