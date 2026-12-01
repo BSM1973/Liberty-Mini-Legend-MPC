@@ -38,3 +38,6 @@ MATRICE 01-08 / 09-16 à fnKeyIndex 2, sub 2/3, Q-Link Tab 3 / SubTab 3/4. Deux 
 
 ## v0.1.11
 Deux matrices avec sortie signée dynamique réelle, et quatre commutateurs PHASE HÔTE dans les colonnes LFO. Contrôles de géométrie des nouvelles zones, valeurs statiques au repos dans les aperçus. Les quatre sous-pages de modulation conservent leurs matériaux et leurs Q-Links. Aucune capture physique ni comparaison perceptive définitive. Les références ne montrent pas les matrices détaillées.
+
+## v0.1.12
+ARPÉGIATEUR / PAS 17-32, fnKeyIndex 3, sous-pages 0/1, deux panneaux de huit lignes et bloc global à gauche. Aucun défilement. Pas et note en télémétrie réelle, pas de courbe ou de voyant fictif. Disposition adaptée au format MPC, non une reproduction photographique certifiée. Les aperçus statiques sont générés par CI ; essais matériels à réaliser.

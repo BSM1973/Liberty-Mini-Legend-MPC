@@ -10,7 +10,7 @@ enum P { Tune, Glide, ModMix, OscMod, FilterMod, Legato, Priority,
  R1,W1,R2,W2,T2,R3,W3,T3,Track3,
  V1,V2,V3,Noise,Feedback,NoiseType,
  Cut,Res,Contour,FA,FD,FS,AA,AD,AS,Tracking,DecayOn,Volume,
- Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, AdsrBase=LfoReadBase+4, AdsrReadBase=AdsrBase+28, MatrixBase=AdsrReadBase+4, PhaseLockBase=MatrixBase+64, MatrixReadBase=PhaseLockBase+4, Count=MatrixReadBase+16 };
+ Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, AdsrBase=LfoReadBase+4, AdsrReadBase=AdsrBase+28, MatrixBase=AdsrReadBase+4, PhaseLockBase=MatrixBase+64, MatrixReadBase=PhaseLockBase+4, ArpBase=MatrixReadBase+16, ArpSteps=ArpBase+10, ArpReadBase=ArpSteps+160, Count=ArpReadBase+2 };
 enum MatrixField { MatrixOn, MatrixSource, MatrixDest, MatrixDepth, MatrixStride };
 inline int matrixParam(int i,int field){return MatrixBase+i*MatrixStride+field;}
 constexpr int matrixSources=12,matrixDests=5;
@@ -34,6 +34,62 @@ struct MatrixRoute {
   value=std::clamp(value,-1.f,1.f);
  }
 };
+enum ArpField { ArpOn=ArpBase, ArpMode, ArpDiv, ArpLength, ArpOct, ArpGate, ArpSwing, ArpHold, ArpTempo, ArpHost };
+enum StepField { StepOn, StepTranspose, StepVelocity, StepAccent, StepGlide, StepStride };
+inline int stepParam(int i,int f){return ArpSteps+i*StepStride+f;}
+struct ArpStep {bool on;int transpose,velocity;bool accent,glide;};
+struct ArpState {
+ std::array<std::array<uint8_t,128>,16> keys{};
+ std::array<uint8_t,128> notes{},vel{};
+ std::array<uint32_t,128> order{};
+ uint32_t serial=0,random=1981;
+ int count=0,physical=0,generated=-1,step=-1;
+ int64_t lastStep=-9223372036854775807LL;
+ double beats=0,previousEnd=0;
+ bool wasOn=false,wasLocked=false;
+ float gain=1;
+ bool glide=false;
+ void rebuild(bool hold){
+  if(hold&&physical==0)return;
+  count=0;
+  for(int n=0;n<128;n++){
+   int v=0;for(int ch=0;ch<16;ch++)v=std::max(v,int(keys[ch][n]));
+   if(v){vel[n]=uint8_t(v);notes[count++]=uint8_t(n);}
+  }
+ }
+ void input(const mpc::MidiEvent& e,bool hold){
+  if(e.isAllNotesOff()){keys={};count=physical=0;lastStep=-9223372036854775807LL;return;}
+  if(!e.isNoteOn()&&!e.isNoteOff())return;
+  auto& v=keys[e.channel()][e.note()];
+  if(e.isNoteOn()){
+   if(physical==0){beats=0;lastStep=-9223372036854775807LL;}
+   if(v==0)++physical;
+   v=uint8_t(e.velocity());order[e.note()]=++serial;
+  }else if(v){v=0;--physical;}
+  rebuild(hold);
+ }
+ int choose(int64_t index,int mode,int octaves){
+  const int total=count*octaves;if(total<1)return -1;
+  int p=int((index%total+total)%total);
+  if(mode==1)p=total-1-p;
+  else if(mode==2&&total>1){int period=2*total-2;p=int((index%period+period)%period);if(p>=total)p=period-p;}
+  else if(mode==3){random^=random<<13;random^=random>>17;random^=random<<5;p=int(random%uint32_t(total));}
+  int n=notes[p%count];
+  if(mode==4){
+   int rank=p%count;
+   for(int j=0;j<count;j++){int candidate=notes[j],r=0;for(int k=0;k<count;k++)if(order[notes[k]]<order[candidate])++r;if(r==rank){n=candidate;break;}}
+  }
+  return std::clamp(n+12*(p/count),0,127);
+ }
+};
+struct ArpPosition {int64_t index;double fraction;};
+inline ArpPosition arpPosition(double beats,double division,double swing){
+ double pair=std::floor(beats/(2*division));
+ double within=beats-pair*2*division;
+ double first=division*(1+swing);
+ if(within<first)return {int64_t(pair)*2,std::clamp(within/first,0.,1.)};
+ return {int64_t(pair)*2+1,std::clamp((within-first)/(division*(1-swing)),0.,1.)};
+}
 constexpr float pi=3.14159265358979323846f;
 enum LfoField { Rate, Shape, Sync, Division, Retrigger, Depth, Destination, LfoStride };
 inline int lfoParam(int i,int field){return LfoBase+i*LfoStride+field;}
@@ -122,7 +178,7 @@ struct Env {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=111;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=112;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;
@@ -190,6 +246,22 @@ public:
  }
  for(int i=0;i<4;i++){const auto id=std::string("lfo")+std::to_string(i+1)+"lock";b(id.c_str(),"Phase transport",false);}
  for(int i=0;i<16;i++){const auto id=std::string("matrix")+std::to_string(i+1)+"out";auto p=mpc::floatParam(id.c_str(),"Sortie route",-100,100,0,"%",1);p.automatable=false;addParam(p);}
+ b("arpon","Arpégiateur",false);
+ addParam(mpc::choiceParam("arpmode","Mode arp.",{"Montant","Descendant","Alterné","Aléatoire","Ordre joué"},0));
+ addParam(mpc::choiceParam("arpdiv","Division arp.",{"1/1","1/2","1/4","1/8","1/16","1/8 T","1/8 P"},4));
+ addParam(mpc::intParam("arplen","Longueur",1,32,16,"pas"));
+ addParam(mpc::intParam("arpoct","Octaves",1,4,1));
+ f("arpgate","Gate",5,100,60,"%");f("arpswing","Swing",0,75,0,"%");
+ b("arphold","Maintien",false);f("arptempo","Tempo libre",30,300,120,"BPM",0);b("arphost","Synchro hôte",true);
+ for(int i=0;i<32;i++){
+  const auto id=std::string("arpstep")+std::to_string(i+1);
+  b((id+"on").c_str(),"Pas actif",true);
+  addParam(mpc::intParam((id+"pitch").c_str(),"Transposition",-24,24,0,"st"));
+  addParam(mpc::intParam((id+"vel").c_str(),"Vélocité",1,127,100));
+  b((id+"accent").c_str(),"Accent",false);b((id+"glide").c_str(),"Glissé pas",false);
+ }
+ auto stepRead=mpc::intParam("arpcurrent","Pas joué",0,32,0);stepRead.automatable=false;addParam(stepRead);
+ auto noteRead=mpc::intParam("arpnote","Note jouée",0,128,0);noteRead.automatable=false;addParam(noteRead);
  std::vector<float> p={0,0,0,0,0,1,0,3,2,3,2,.05f,2,0,-.04f,1,7,5,4,0,0,0,2200,2,3,8,300,35,5,200,80,33,1,-12,2,2,1,2,1,1,1,1,1,-60,-60};
  for(int i=0;i<4;i++)p.insert(p.end(),{1.f,float(i),0.f,2.f,0.f,0.f,float(i==0?0:i==1?1:2)});
  p.insert(p.end(),4,0.f);
@@ -197,13 +269,16 @@ public:
  p.insert(p.end(),4,0.f);
  for(int i=0;i<16;i++)p.insert(p.end(),{0.f,float(i%8),float(i%5),0.f});
  p.insert(p.end(),20,0.f);
+ p.insert(p.end(),{0.f,0.f,4.f,16.f,1.f,60.f,0.f,0.f,120.f,1.f});
+ for(int i=0;i<32;i++)p.insert(p.end(),{1.f,0.f,100.f,0.f,0.f});
+ p.insert(p.end(),2,0.f);
  addProgram("Init",p);
  p[Cut]=420;p[Contour]=5;p[FD]=160;p[FS]=5;p[AS]=70;p[R3]=1;p[Drive]=4;addProgram("01 Basement Current",p);
  p[Cut]=2800;p[Contour]=2;p[Glide]=90;p[R3]=3;p[T2]=.12f;p[T3]=-.08f;p[Res]=3;p[AS]=95;addProgram("02 Walnut Lead",p);
  p[Cut]=800;p[Res]=6;p[Contour]=7;p[FD]=240;p[W1]=3;p[W2]=4;p[Feedback]=2;p[Glide]=0;addProgram("03 Copper Funk",p);
  }
  void prepare(double rate,int)override{sr=std::clamp(rate,8000.,192000.);reset();}
- void reset()override{held={};ages={};clock=0;note=-1;key=-1;bend=wheel=0;pitch=target=60;osc={};filter={};ae={};fe={};pink=last=lastOsc=0;driftPhase=0;hist={};rng=1234567;for(int j=0;j<5;j++)sourceGate[j]=getBool(ml::On1+j)?1.f:0.f;meterPeak=-60;meterPower=0;set(ml::PeakMeter,-60);set(ml::RmsMeter,-60);lfoPhase={};lfoOut={};for(int i=0;i<4;i++){lfoAmount[i]=get(ml::lfoParam(i,ml::Depth))*.01f;set(ml::LfoReadBase+i,0);lfoRoute[i].reset(getInt(ml::lfoParam(i,ml::Destination)));waveMorph[i].reset(getInt(ml::lfoParam(i,ml::Shape)));envRoute[i].reset(getInt(ml::adsrParam(i,ml::EnvDest)));extraEnv[i]={};envAmount[i]=get(ml::adsrParam(i,ml::EnvDepth))*.01f;set(ml::AdsrReadBase+i,0);}heldCount=0;matrix={};velocities={};matrixVelocity=matrixBend=matrixPressure=0;for(int j=0;j<16;j++)set(ml::MatrixReadBase+j,0);}
+ void reset()override{held={};ages={};clock=0;note=-1;key=-1;bend=wheel=0;pitch=target=60;osc={};filter={};ae={};fe={};pink=last=lastOsc=0;driftPhase=0;hist={};rng=1234567;for(int j=0;j<5;j++)sourceGate[j]=getBool(ml::On1+j)?1.f:0.f;meterPeak=-60;meterPower=0;set(ml::PeakMeter,-60);set(ml::RmsMeter,-60);lfoPhase={};lfoOut={};for(int i=0;i<4;i++){lfoAmount[i]=get(ml::lfoParam(i,ml::Depth))*.01f;set(ml::LfoReadBase+i,0);lfoRoute[i].reset(getInt(ml::lfoParam(i,ml::Destination)));waveMorph[i].reset(getInt(ml::lfoParam(i,ml::Shape)));envRoute[i].reset(getInt(ml::adsrParam(i,ml::EnvDest)));extraEnv[i]={};envAmount[i]=get(ml::adsrParam(i,ml::EnvDepth))*.01f;set(ml::AdsrReadBase+i,0);}heldCount=0;matrix={};velocities={};matrixVelocity=matrixBend=matrixPressure=0;for(int j=0;j<16;j++)set(ml::MatrixReadBase+j,0);arp={};set(ml::ArpReadBase,0);set(ml::ArpReadBase+1,0);}
  void process(mpc::ProcessContext& ctx)override{
  using namespace ml; const float fs=float(sr*2);
  auto coef=[&](float ms){return 1.f-std::exp(-4.6f/(fs*.001f*std::max(ms,1.f)));};
@@ -240,11 +315,17 @@ public:
   float depth=getBool(matrixParam(j,MatrixOn))?get(matrixParam(j,MatrixDepth))*.01f:0.f;
   if(depth!=0||matrix[j].tail())active[activeCount++]={j,std::clamp(getInt(matrixParam(j,MatrixSource)),0,matrixSources-1),std::clamp(getInt(matrixParam(j,MatrixDest)),0,matrixDests-1),depth};
  }
- float blockPeak=0;double sumSquares=0;
- int event=0;
- for(int i=0;i<ctx.numFrames;i++){
- while(event<ctx.numMidiEvents&&ctx.midi[event].sampleOffset<=i){
-  const auto& e=ctx.midi[event++];
+ const bool arpOn=getBool(ArpOn),arpHold=getBool(ArpHold),arpHost=getBool(ArpHost);
+ const bool arpLocked=arpOn&&arpHost&&ctx.transport.playing&&ctx.transport.ppqValid&&ctx.transport.tempoValid&&std::isfinite(ctx.transport.ppqPos)&&std::abs(ctx.transport.ppqPos)<1e10&&std::isfinite(ctx.transport.bpm)&&ctx.transport.bpm>0;
+ const bool arpStopped=arpHost&&ctx.transport.valid&&!ctx.transport.playing;
+ const double arpBpm=arpLocked?std::clamp(ctx.transport.bpm,1.,1000.):get(ArpTempo);
+ const double arpInc=arpBpm/(60.*sr),arpDiv=divisionBeats(getInt(ArpDiv)),swing=get(ArpSwing)*.01;
+ const int arpLength=std::clamp(getInt(ArpLength),1,32),arpMode=getInt(ArpMode),arpOct=getInt(ArpOct);
+ const double gate=get(ArpGate)*.01;
+ const float stepGlide=1-std::exp(-1.f/(fs*std::max(80.f,get(Glide))*.001f));
+ ArpStep pattern[32]{};
+ if(arpOn)for(int j=0;j<32;j++)pattern[j]={getBool(stepParam(j,StepOn)),getInt(stepParam(j,StepTranspose)),getInt(stepParam(j,StepVelocity)),getBool(stepParam(j,StepAccent)),getBool(stepParam(j,StepGlide))};
+ auto dispatch=[&](const mpc::MidiEvent& e){
   if(e.isNoteOn())for(int j=0;j<4;j++)if(lc[j].retrig&&!lc[j].locked)lfoPhase[j]=0.;
   if(e.isNoteOn()){
    velocities[e.channel()][e.note()]=uint8_t(e.velocity());
@@ -259,6 +340,54 @@ public:
   if(key>=0)matrixVelocity=velocities[key/128][key%128]/127.f;
   if(e.isPitchBend())matrixBend=e.pitchBend()/8192.f;
   if(e.isAftertouch())matrixPressure=e.data[1]/127.f;
+ };
+ auto releaseArp=[&](){if(arp.generated>=0){dispatch(mpc::MidiEvent::noteOff(0,arp.generated));arp.generated=-1;}};
+ if(arpOn!=arp.wasOn){
+  dispatch(mpc::MidiEvent::cc(0,123,0));arp={};arp.wasOn=arpOn;
+ }
+ if(arpOn){
+  arp.rebuild(arpHold);
+  if(arpLocked&&(!arp.wasLocked||std::abs(ctx.transport.ppqPos-arp.previousEnd)>std::max(arpInc*2,1e-6))){
+   releaseArp();arp.lastStep=-9223372036854775807LL;
+  }
+  arp.wasLocked=arpLocked;
+  if(arpLocked)arp.previousEnd=ctx.transport.ppqPos+ctx.numFrames*arpInc;
+ }
+ float blockPeak=0;double sumSquares=0;
+ int event=0;
+ for(int i=0;i<ctx.numFrames;i++){
+ while(event<ctx.numMidiEvents&&ctx.midi[event].sampleOffset<=i){
+  const auto& e=ctx.midi[event++];
+  if(arpOn&&(e.isNoteOn()||e.isNoteOff()||e.isAllNotesOff())){
+   if(e.isAllNotesOff()){releaseArp();dispatch(e);}
+   arp.input(e,arpHold);
+  }else dispatch(e);
+ }
+ if(arpOn){
+  if(arp.count==0||arpStopped){releaseArp();arp.step=-1;arp.lastStep=-9223372036854775807LL;}
+  else{
+   double pos=arpLocked?ctx.transport.ppqPos+i*arpInc:arp.beats;
+   auto loc=arpPosition(pos,arpDiv,swing);
+   if(loc.index!=arp.lastStep){
+    bool had=arp.generated>=0||arp.step>=0;float from=pitch;
+    releaseArp();arp.lastStep=loc.index;
+    arp.step=int((loc.index%arpLength+arpLength)%arpLength);
+    const auto& st=pattern[arp.step];
+    arp.glide=st.glide&&had;
+    if(st.on&&loc.fraction<gate){
+     int n=arp.choose(loc.index,arpMode,arpOct);
+     if(n>=0){
+      int velocity=st.velocity;
+      arp.generated=std::clamp(n+st.transpose,0,127);
+      dispatch(mpc::MidiEvent::noteOn(0,arp.generated,velocity));
+      if(arp.glide)pitch=from;
+      arp.gain=float(velocity)/100.f*(st.accent?1.25f:1.f);
+     }
+    }
+   }
+   if(loc.fraction>=gate)releaseArp();
+   if(!arpLocked)arp.beats+=arpInc;
+  }
  }
  // Independent LFOs run at the output sample rate, not at twice the rate.
  float modulation[matrixDests]={};
@@ -288,7 +417,7 @@ public:
  float output=0;
  for(int sub=0;sub<2;sub++){
  for(int j=0;j<5;j++){float delta=gateTarget[j]-sourceGate[j];sourceGate[j]+=std::clamp(delta,-gateStep,gateStep);}
- pitch+=(target-pitch)*glide;
+ pitch+=(target-pitch)*(arpOn&&arp.glide?stepGlide:glide);
  float env=ae.step(a,d,as,ar),fenv=fe.step(fa,fd,ss,fr);
  rng^=rng<<13;rng^=rng>>17;rng^=rng<<5;
  float white=float(double(rng)/4294967295.0*2.0-1.0);
@@ -315,6 +444,7 @@ public:
  for(int k=6;k>0;--k)hist[k]=hist[k-1];hist[0]=last;
  output=(-.0456359f*(hist[0]+hist[6])+.2956359f*(hist[2]+hist[4])+.5f*hist[3]);
  }
+ if(arpOn)output*=arp.gain;
  output=std::clamp(output,-1.f,1.f);
  for(int ch=0;ch<ctx.numOutputs;ch++)ctx.outputs[ch][i]=output;
  if(ctx.numOutputs>0){blockPeak=std::max(blockPeak,std::abs(output));sumSquares+=double(output)*output;}
@@ -329,9 +459,11 @@ public:
   set(PeakMeter,meterPeak);set(RmsMeter,float(std::clamp(10.*std::log10(std::max(1e-6,meterPower)),-60.,0.)));
   for(int j=0;j<4;j++){set(LfoReadBase+j,lfoOut[j]);set(AdsrReadBase+j,extraEnv[j].value);}
   for(int j=0;j<16;j++)set(MatrixReadBase+j,matrix[j].tail()?matrix[j].value*100.f:0.f);
+  set(ArpReadBase,arpOn?arp.step+1:0);set(ArpReadBase+1,arpOn?arp.generated+1:0);
  }
  }
 private:
+ ml::ArpState arp{};
  std::array<ml::MatrixRoute,16> matrix{};
  std::array<std::array<uint8_t,128>,16> velocities{};float matrixVelocity=0,matrixBend=0,matrixPressure=0;
  std::array<ml::ModEnvelope,4> extraEnv{};std::array<ml::Route,4> lfoRoute{},envRoute{};std::array<float,4> envAmount{};int heldCount=0;
