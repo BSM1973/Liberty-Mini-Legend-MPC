@@ -40,6 +40,8 @@ jobs:
       - run: /tmp/mini-legend-arp
       - run: c++ -std=c++17 -O2 -I sdk/framework tests/arp_factory.cpp -o /tmp/mini-legend-arp-factory -ldl
       - run: /tmp/mini-legend-arp-factory
+      - run: c++ -std=c++17 -O2 -I sdk/framework tests/arp_editor.cpp -o /tmp/mini-legend-arp-editor -ldl
+      - run: /tmp/mini-legend-arp-editor
       - name: Verify neutral sound against v0.1.7
         run: |
           git show 43f0a23b11d7c4319fbdcc0f0aac6ec454d8170b:plugins/MiniLegend/src/MiniLegend.cpp > /tmp/mini_legend_v017.cpp
@@ -56,6 +58,6 @@ jobs:
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.1.13-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.1.14-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error

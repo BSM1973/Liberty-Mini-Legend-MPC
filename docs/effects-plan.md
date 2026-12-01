@@ -1,2 +1,5 @@
 # EFFETS — préparation
 Étudier la cinquième capture originale avant implémentation. Conserver le signal sec strictement identique quand les effets sont désactivés. Préparer chaînes d'effets réels et contrôles natifs, buffers préalloués, lissage des paramètres, reset des queues et tests audio et état à 44,1/48/96 kHz. Aucune commande fictive, aucun effet activé dans cette phase. Ne pas engager v0.2 avant validation graphique.
+
+## Préparation v0.1.14
+Priorité à une chaîne bypass neutre bit à bit, modules réellement raccordés, état stable par ID, aucun effet activé par défaut. Séparer design et DSP ; évaluer le routage, la latence et la mémoire des effets temporels, préserver le niveau et l'anti-aliasing. La cinquième capture doit guider la disposition ; aucun module d'effet n'a été ajouté à cette étape.

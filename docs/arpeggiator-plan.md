@@ -6,3 +6,6 @@ Première implémentation du moteur interne et des 32 pas. Deux banques natives,
 
 ## v0.1.13
 Bibliothèque procédurale fixe, 10 familles et 10 variations, 32 pas chacun, sans chargement de fichier et sans mutation des paramètres personnalisés. Marqueur de lecture par pas, sélecteurs partagés et onglet MOTIFS. Le navigateur est par catégorie/variation, pas une liste de 100 noms uniques. Les paramètres de pas usine ne sont pas éditables directement. La référence comporte un éditeur du pas sélectionné, une tenue par pas et une note fondamentale ; ces éléments et le clavier tactile restent à reproduire. Le glide reste une interpolation depuis la hauteur précédente, pas un vrai tie. Test physique et écoute des 100 motifs indispensables.
+
+## v0.1.14
+Grille 2×8, éditeur conditionnel natif, tenue par pas, fondamentale fixe optionnelle, copie explicite de tous les réglages usine. Les deux banques partagent un index local de 16 choix sauvegardé, les paramètres édités restent distincts. Le navigateur MOTIFS garde la variation ; la grille édite le personnalisé seulement. Tester sur matériel les radios, IndexedEnabling, le rafraîchissement après copie et les Q-Links statiques (pas de Q-Link dynamique vers le pas choisi). Test des 100 imports et tenue/fondamentale ajouté, aucune écoute subjective ni vrai tie.

@@ -44,3 +44,6 @@ ARPÉGIATEUR / PAS 17-32, fnKeyIndex 3, sous-pages 0/1, deux panneaux de huit li
 
 ## v0.1.13
 Référence 04 examinée : commandes de jeu à gauche, grille 2x8 et éditeur de pas à droite, clavier inférieur. La version native conserve deux panneaux de huit lignes pour exposer les cinq réglages par pas, avec libellés PERSO. et indicateurs DSP réels, plus les sélecteurs de motifs et la page MOTIFS. Ce compromis tactile n'est pas la reproduction exacte de la capture. L'éditeur de pas sélectionné, tenue individuelle, fondamentale et clavier restent ouverts. Vérifier le glyphage du point, les accents et la télémétrie sur matériel.
+
+## v0.1.14
+Quatrième capture réexaminée : grille originale de deux rangées de huit, panneau de jeu à gauche, éditeur sous la grille. Reprise de cette structure, avec deux banques natives et matériaux historiques. La sélection radio et les marqueurs sont distincts et pilotés par paramètres réels. Éditeurs superposés uniquement de façon conditionnelle et mutuellement exclusive, contrôle de géométrie par groupe. Le clavier inférieur et les molettes de la référence restent absents (pas de contrôle inerte). Aperçus statiques à la sélection 01 de chaque banque. La fidélité visuelle finale et le comportement du firmware restent ouverts.

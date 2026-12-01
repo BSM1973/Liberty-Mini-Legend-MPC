@@ -10,7 +10,7 @@ enum P { Tune, Glide, ModMix, OscMod, FilterMod, Legato, Priority,
  R1,W1,R2,W2,T2,R3,W3,T3,Track3,
  V1,V2,V3,Noise,Feedback,NoiseType,
  Cut,Res,Contour,FA,FD,FS,AA,AD,AS,Tracking,DecayOn,Volume,
- Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, AdsrBase=LfoReadBase+4, AdsrReadBase=AdsrBase+28, MatrixBase=AdsrReadBase+4, PhaseLockBase=MatrixBase+64, MatrixReadBase=PhaseLockBase+4, ArpBase=MatrixReadBase+16, ArpSteps=ArpBase+10, ArpReadBase=ArpSteps+160, ArpCategory=ArpReadBase+2, ArpVariation, ArpMarkerBase, Count=ArpMarkerBase+32 };
+ Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, AdsrBase=LfoReadBase+4, AdsrReadBase=AdsrBase+28, MatrixBase=AdsrReadBase+4, PhaseLockBase=MatrixBase+64, MatrixReadBase=PhaseLockBase+4, ArpBase=MatrixReadBase+16, ArpSteps=ArpBase+10, ArpReadBase=ArpSteps+160, ArpCategory=ArpReadBase+2, ArpVariation, ArpMarkerBase, ArpHoldBase=ArpMarkerBase+32, ArpRoot=ArpHoldBase+32, ArpSelected, ArpCopy, Count };
 enum MatrixField { MatrixOn, MatrixSource, MatrixDest, MatrixDepth, MatrixStride };
 inline int matrixParam(int i,int field){return MatrixBase+i*MatrixStride+field;}
 constexpr int matrixSources=12,matrixDests=5;
@@ -37,7 +37,7 @@ struct MatrixRoute {
 enum ArpField { ArpOn=ArpBase, ArpMode, ArpDiv, ArpLength, ArpOct, ArpGate, ArpSwing, ArpHold, ArpTempo, ArpHost };
 enum StepField { StepOn, StepTranspose, StepVelocity, StepAccent, StepGlide, StepStride };
 inline int stepParam(int i,int f){return ArpSteps+i*StepStride+f;}
-struct ArpStep {bool on;int transpose,velocity;bool accent,glide;};
+struct ArpStep {bool on;int transpose,velocity;bool accent,glide;float hold=1.f;};
 // Ten distinct musical families, ten variations each; independent of the custom step buffer.
 inline ArpStep factoryStep(int category,int variation,int step){
  constexpr int melodic[10][8]={
@@ -51,7 +51,7 @@ inline ArpStep factoryStep(int category,int variation,int step){
  const bool on=(masks[category]&(1u<<j))!=0;
  const int pitch=std::clamp(melodic[category][j]+((phrase+variation)%3==2&&j==7?12:0),-24,24);
  const int vel=std::clamp(76+variation*3+((j*5+category*3)%17)+(j==0?12:0),1,127);
- return {on,pitch,vel,(j+variation)%4==0,(category==2||category==5||category==6)&&((j+variation)%4==2)};
+ return {on,pitch,vel,(j+variation)%4==0,(category==2||category==5||category==6)&&((j+variation)%4==2),float(65+(j+variation)%8*5)*.01f};
 }
 struct ArpState {
  std::array<std::array<uint8_t,128>,16> keys{};
@@ -62,10 +62,10 @@ struct ArpState {
  int64_t lastStep=-9223372036854775807LL;
  double beats=0,previousEnd=0;
  bool wasOn=false,wasLocked=false,wasHold=false,wasStopped=false;
- int previousCategory=-1,previousVariation=-1,previousMode=-1,previousLength=-1,previousOct=-1,previousDiv=-1;
+ int previousCategory=-1,previousVariation=-1,previousMode=-1,previousLength=-1,previousOct=-1,previousDiv=-1,previousRoot=-1;
  double previousSwing=-1;
  float gain=1;
- bool glide=false;
+ bool glide=false,previousSounded=false;
  void rebuild(bool hold){
   if(hold&&physical==0)return;
   count=0;
@@ -193,7 +193,7 @@ struct Env {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=113;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=114;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;
@@ -280,6 +280,11 @@ public:
  addParam(mpc::choiceParam("arpcategory","Catégorie motif",{"Personnalisé","Classique","Funk","Acid","Disco","Jazz","Séquences","Basses","Ciné","Progressif","Expérimental"},0));
  addParam(mpc::choiceParam("arpvariation","Variation",{"01","02","03","04","05","06","07","08","09","10"},0));
  for(int i=0;i<32;i++){const auto id=std::string("arpmarker")+std::to_string(i+1);auto p=mpc::choiceParam(id.c_str(),"Pas actif",{" ","●"},0);p.automatable=false;addParam(p);}
+ for(int i=0;i<32;i++){const auto id=std::string("arphold")+std::to_string(i+1);f(id.c_str(),"Tenue du pas",5,100,100,"%");}
+ addParam(mpc::intParam("arproot","Fondamentale",0,128,0));
+ std::vector<std::string> selections;for(int i=1;i<=16;i++)selections.push_back((i<10?"0":"")+std::to_string(i));
+ auto selected=mpc::choiceParam("arpselected","Pas sélectionné",selections,0);selected.automatable=false;addParam(selected);
+ auto copy=mpc::boolParam("arpcopy","Copier motif",false);copy.automatable=false;addParam(copy);
  std::vector<float> p={0,0,0,0,0,1,0,3,2,3,2,.05f,2,0,-.04f,1,7,5,4,0,0,0,2200,2,3,8,300,35,5,200,80,33,1,-12,2,2,1,2,1,1,1,1,1,-60,-60};
  for(int i=0;i<4;i++)p.insert(p.end(),{1.f,float(i),0.f,2.f,0.f,0.f,float(i==0?0:i==1?1:2)});
  p.insert(p.end(),4,0.f);
@@ -291,6 +296,7 @@ public:
  for(int i=0;i<32;i++)p.insert(p.end(),{1.f,0.f,100.f,0.f,0.f});
  p.insert(p.end(),2,0.f);
  p.insert(p.end(),34,0.f);
+ p.insert(p.end(),32,100.f);p.insert(p.end(),3,0.f);
  addProgram("Init",p);
  p[Cut]=420;p[Contour]=5;p[FD]=160;p[FS]=5;p[AS]=70;p[R3]=1;p[Drive]=4;addProgram("01 Basement Current",p);
  p[Cut]=2800;p[Contour]=2;p[Glide]=90;p[R3]=3;p[T2]=.12f;p[T3]=-.08f;p[Res]=3;p[AS]=95;addProgram("02 Walnut Lead",p);
@@ -340,11 +346,25 @@ public:
  const double arpBpm=arpLocked?std::clamp(ctx.transport.bpm,1.,1000.):get(ArpTempo);
  const double arpInc=arpBpm/(60.*sr),arpDiv=divisionBeats(getInt(ArpDiv)),swing=get(ArpSwing)*.01;
  const int arpLength=std::clamp(getInt(ArpLength),1,32),arpMode=getInt(ArpMode),arpOct=getInt(ArpOct);
- const int category=std::clamp(getInt(ArpCategory),0,10),variation=std::clamp(getInt(ArpVariation),0,9),divisionIndex=getInt(ArpDiv);
+ // Explicit import, processed on the next audio block. No host callbacks.
+ int category=std::clamp(getInt(ArpCategory),0,10);
+ const int variation=std::clamp(getInt(ArpVariation),0,9),divisionIndex=getInt(ArpDiv),root=getInt(ArpRoot);
+ if(getBool(ArpCopy)){
+  if(category){
+   for(int j=0;j<32;j++){
+    const auto st=factoryStep(category-1,variation,j);
+    set(stepParam(j,StepOn),st.on?1:0);set(stepParam(j,StepTranspose),st.transpose);
+    set(stepParam(j,StepVelocity),st.velocity);set(stepParam(j,StepAccent),st.accent?1:0);
+    set(stepParam(j,StepGlide),st.glide?1:0);set(ArpHoldBase+j,st.hold*100.f);
+   }
+   set(ArpCategory,0);category=0;
+  }
+  set(ArpCopy,0);
+ }
  const double gate=get(ArpGate)*.01;
  const float stepGlide=1-std::exp(-1.f/(fs*std::max(80.f,get(Glide))*.001f));
  ArpStep pattern[32]{};
- if(arpOn)for(int j=0;j<32;j++)pattern[j]=category?factoryStep(category-1,variation,j):ArpStep{getBool(stepParam(j,StepOn)),getInt(stepParam(j,StepTranspose)),getInt(stepParam(j,StepVelocity)),getBool(stepParam(j,StepAccent)),getBool(stepParam(j,StepGlide))};
+ if(arpOn)for(int j=0;j<32;j++)pattern[j]=category?factoryStep(category-1,variation,j):ArpStep{getBool(stepParam(j,StepOn)),getInt(stepParam(j,StepTranspose)),getInt(stepParam(j,StepVelocity)),getBool(stepParam(j,StepAccent)),getBool(stepParam(j,StepGlide)),get(ArpHoldBase+j)*.01f};
  auto dispatch=[&](const mpc::MidiEvent& e){
   if(e.isNoteOn())for(int j=0;j<4;j++)if(lc[j].retrig&&!lc[j].locked)lfoPhase[j]=0.;
   if(e.isNoteOn()){
@@ -367,13 +387,13 @@ public:
  }
  if(arpOn){
   if(arpHold!=arp.wasHold){arp.rebuild(arpHold);arp.wasHold=arpHold;}
-  const bool configChange=category!=arp.previousCategory||variation!=arp.previousVariation||arpMode!=arp.previousMode||arpLength!=arp.previousLength||arpOct!=arp.previousOct||divisionIndex!=arp.previousDiv||swing!=arp.previousSwing;
+  const bool configChange=category!=arp.previousCategory||variation!=arp.previousVariation||arpMode!=arp.previousMode||arpLength!=arp.previousLength||arpOct!=arp.previousOct||divisionIndex!=arp.previousDiv||swing!=arp.previousSwing||root!=arp.previousRoot;
   const bool seek=arpLocked&&(!arp.wasLocked||std::abs(ctx.transport.ppqPos-arp.previousEnd)>std::max(arpInc*2,1e-6));
   if(!arpLocked&&arp.wasLocked)arp.beats=arp.previousEnd;
   if(configChange||seek||arpLocked!=arp.wasLocked||arpStopped!=arp.wasStopped){
-   releaseArp();arp.lastStep=-9223372036854775807LL;arp.glide=false;
+   releaseArp();arp.lastStep=-9223372036854775807LL;arp.glide=false;arp.previousSounded=false;
   }
-  arp.previousCategory=category;arp.previousVariation=variation;arp.previousMode=arpMode;arp.previousLength=arpLength;arp.previousOct=arpOct;arp.previousDiv=divisionIndex;arp.previousSwing=swing;arp.wasStopped=arpStopped;
+  arp.previousCategory=category;arp.previousVariation=variation;arp.previousMode=arpMode;arp.previousLength=arpLength;arp.previousOct=arpOct;arp.previousDiv=divisionIndex;arp.previousSwing=swing;arp.previousRoot=root;arp.wasStopped=arpStopped;
   arp.wasLocked=arpLocked;
   if(arpLocked)arp.previousEnd=ctx.transport.ppqPos+ctx.numFrames*arpInc;
  }
@@ -388,28 +408,29 @@ public:
   }else dispatch(e);
  }
  if(arpOn){
-  if(arp.count==0||arpStopped){releaseArp();arp.step=-1;arp.lastStep=-9223372036854775807LL;}
+  if(arp.count==0||arpStopped){releaseArp();arp.step=-1;arp.previousSounded=false;arp.lastStep=-9223372036854775807LL;}
   else{
    double pos=arpLocked?ctx.transport.ppqPos+i*arpInc:arp.beats;
    auto loc=arpPosition(pos,arpDiv,swing);
    if(loc.index!=arp.lastStep){
-    bool had=arp.generated>=0||(arp.step>=0&&pattern[arp.step].on);float from=pitch;
+    bool had=arp.previousSounded;float from=pitch;arp.previousSounded=false;
     releaseArp();arp.lastStep=loc.index;
     arp.step=int((loc.index%arpLength+arpLength)%arpLength);
     const auto& st=pattern[arp.step];
     arp.glide=st.glide&&had;
-    if(st.on&&loc.fraction<gate){
+    if(st.on&&loc.fraction<gate*st.hold){
      int n=arp.choose(loc.index,arpMode,arpOct);
      if(n>=0){
       int velocity=st.velocity;
-      arp.generated=std::clamp(n+st.transpose,0,127);
+      arp.generated=std::clamp(n+st.transpose+(root?root-1-int(arp.notes[0]):0),0,127);
+      arp.previousSounded=true;
       dispatch(mpc::MidiEvent::noteOn(0,arp.generated,velocity));
       if(arp.glide)pitch=from;
       arp.gain=float(velocity)/100.f*(st.accent?1.25f:1.f);
      }
     }
    }
-   if(loc.fraction>=gate)releaseArp();
+   if(arp.step>=0&&loc.fraction>=gate*pattern[arp.step].hold)releaseArp();
    if(!arpLocked)arp.beats+=arpInc;
   }
  }

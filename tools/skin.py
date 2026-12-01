@@ -7,7 +7,7 @@ sys.path.insert(0,str(ROOT/"sdk/tools"))
 import gen_ui as g
 P=ROOT/"plugins/MiniLegend";out=P/"skins";out.mkdir(exist_ok=True)
 params=g.load_params(str(P/"build/params.json"));by={p.index:p for p in params}
-assert len(by)==399
+assert len(by)==434
 o=g.obj
 def rect(x,y,w,h):return f"{x} {y} {w} {h}"
 fontpath="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -138,18 +138,23 @@ def background(name,sections):
    d.text((x+306,589),"SORTIE RÉELLE · INTENSITÉ SIGNÉE",font=font(11),fill="#bba581",anchor="mm")
  if name in ("ARPÉGIATEUR","PAS 17-32"):
   bank=0 if name=="ARPÉGIATEUR" else 1
-  for col in range(2):
-   x=244+col*507
-   for row in range(8):
-    y=116+row*61
-    d.text((x+19,y+15),f"{bank*16+col*8+row+1:02d}",font=font(13),fill="#d3ab6e",anchor="mm")
-    if row>0:d.line((x+5,y-3,x+497,y-3),fill="#685940")
-  d.text((130,485),"BIBLIOTHÈQUE",font=font(11),fill="#c6a575",anchor="mm")
+  d.text((267,121),"MOTIF PERSONNALISÉ · "+("01–16" if bank==0 else "17–32"),font=font(15),fill="#c6a575")
+  d.text((1231,121),"ÉDITION DU PAS SÉLECTIONNÉ",font=font(12),fill="#c6a575",anchor="ra")
+  d.line((265,318,1237,318),fill="#80694a")
+  d.text((270,335),"PARAMÈTRES DU PAS · PERSONNALISÉ",font=font(13),fill="#c6a575")
+  d.text((270,567),"Les réglages s'appliquent au motif personnalisé.",font=font(13),fill="#bba581")
+  d.text((270,588),"Tenue : multiplicateur du Gate global. Fondamentale : 0 = note jouée.",font=font(12),fill="#bba581")
+  for j in range(16):
+   for on in (False,True):
+    im2=Image.new("RGBA",(116,64),"#211e19");dd=ImageDraw.Draw(im2)
+    dd.rounded_rectangle((1,1,114,62),radius=4,fill="#55402a" if on else "#26231e",outline="#d3ab6e" if on else "#70604b",width=2)
+    dd.text((58,23),f"{bank*16+j+1:02d}",font=font(17),fill="#f0d7ae",anchor="mm")
+    im2.save(out/f"step_{bank*16+j+1:02d}_{int(on)}.png")
  if name=="MOTIFS":
   d.text((38,126),"100 MOTIFS D'USINE",font=font(22),fill="#e8d9bc")
   d.text((38,160),"10 familles · 10 variations",font=font(13),fill="#c6a575")
-  d.text((38,391),"Les motifs d'usine ne modifient pas les pas personnalisés.",font=font(13),fill="#e8d9bc")
-  d.text((38,418),"Choisir Personnalisé pour retrouver les réglages éditables.",font=font(13),fill="#e8d9bc")
+  d.text((38,391),"COPIER remplace les 32 pas personnalisés par le motif choisi.",font=font(13),fill="#e8d9bc")
+  d.text((38,418),"La copie bascule automatiquement sur Personnalisé.",font=font(13),fill="#e8d9bc")
   d.text((38,445),"Longueur, Swing, Gate et Octaves restent réglables.",font=font(13),fill="#e8d9bc")
   d.text((850,126),"FAMILLES MUSICALES",font=font(16),fill="#c6a575")
   for i,t in enumerate(("Classique","Funk","Acid","Disco","Jazz","Séquences","Basses","Ciné","Progressif","Expérimental")):
@@ -245,7 +250,7 @@ for filename,lit in (("meter_off.png",0),("meter_peak.png",1),("meter_rms.png",2
 defs=[];tabs=[];maps=[]
 def lab(n,t,xy,size=14,color="ffe6d7b8",mode="Text"):
  return g.entry(n,"Label",g.label_data(mode,color,size,"horizontallyCentred verticallyCentred",t),xy,"No","Show","Always")
-def control(i,title,x,y,w,h,kind,page):
+def control(i,title,x,y,w,h,kind,page,invalidating=None):
  assert 0<=x<x+w<=1280 and 112<=y<y+h<=608
  name=page+"_control"+str(i)
  # Focus highlight follows native host focus, not a fabricated indicator.
@@ -270,7 +275,7 @@ def control(i,title,x,y,w,h,kind,page):
   parts += [lab("name",title,rect(0,0,w,18),13),g.entry("face","Image",o(("version",2),("imageType","Regular"),("colour","0"),("image","selector.png")),rect(fx,19,fw,34),"No","Show","Always"),lab("value","",rect(fx+2,19,fw-18,34),11 if w<110 else 15,mode="Value")]
   overlay="knob overlay" if kind=="field" else "menu overlay"
  defs.append(o(("key",name),("value",g.component_definition(g.control_actions(overlay,kind!="toggle"),parts,"00000000"))))
- return g.entry(name,name,o(("version",1),("handleName","Data")),rect(x,y,w,h),"Yes","Hide","Always",remap=[("Data",by[i].handle)])
+ return g.entry(name,name,o(("version",1),("handleName","Data")),rect(x,y,w,h),"Yes","Hide","Always",remap=[("Data",by[i].handle)],invalidating=invalidating)
 # Classic five-column facade, all controls bound to original IDs.
 sections=[("CONTRÔLEURS",22,196),("OSCILLATEURS",224,294),("MÉLANGEUR",524,200),("MODIFICATEURS",730,380),("SORTIE",1116,142)]
 background("PRINCIPAL",sections);background("LABO",[("OSCILLATEURS",22,440),("TRAJET DU SIGNAL",468,440),("VOIX ET CONTOURS",914,344)])
@@ -279,7 +284,7 @@ background("ADSR",[(f"ENV {i+1}",22+i*310,306) for i in range(4)])
 background("MATRICE 01-08",[("CONNEXIONS 01–04",22,612),("CONNEXIONS 05–08",644,612)])
 background("MATRICE 09-16",[("CONNEXIONS 09–12",22,612),("CONNEXIONS 13–16",644,612)])
 for bank,name in enumerate(("ARPÉGIATEUR","PAS 17-32")):
- background(name,[("JEU",22,216),(f"PERSO. {bank*16+1:02d}–{bank*16+8:02d}",244,502),(f"PERSO. {bank*16+9:02d}–{bank*16+16:02d}",751,507)])
+ background(name,[("COMMANDES DE JEU",22,216),("SÉQUENCEUR · MOTIF",244,1014)])
 background("MOTIFS",[("NAVIGATEUR",22,805),("CATÉGORIES",833,425)])
 main=[
 (0,"ACCORD",58,126,126,104,"knob"),(1,"GLISSÉ",28,240,92,104,"knob"),(2,"MÉLANGE",120,240,92,104,"knob"),
@@ -354,14 +359,13 @@ arp_globals=[
 (194,"MODE",29,182,202,56,"menu"),(195,"DIVISION",29,244,98,56,"menu"),(196,"LONGUEUR",137,244,94,56,"field"),
 (197,"OCTAVES",29,306,98,56,"field"),(198,"GATE (%)",137,306,94,56,"field"),
 (199,"SWING (%)",29,368,98,56,"field"),(201,"BPM",137,368,94,56,"field"),
-(202,"SYNCHRO HÔTE",29,430,202,51,"toggle"),(365,"CATÉGORIE",29,495,202,53,"menu"),(366,"VARIATION",29,552,202,53,"menu")]
-for bank in range(2):
- items=list(arp_globals)
- for j in range(16):
-  x=244+(j//8)*507;y=116+(j%8)*61;b=203+(bank*16+j)*5
-  items.extend([(b,"ACTIF",x+37,y,88,51,"toggle"),(b+1,"TRANSPO.",x+127,y,90,56,"field"),(b+2,"VÉLOCITÉ",x+219,y,90,56,"field"),(b+3,"ACCENT",x+311,y,88,51,"toggle"),(b+4,"GLISSÉ",x+401,y,88,51,"toggle")])
- arp_pages.append(items)
-library=[(365,"CATÉGORIE",38,204,372,56,"menu"),(366,"VARIATION",422,204,390,56,"menu"),(193,"ACTIF",38,279,180,51,"toggle"),(196,"LONGUEUR",224,279,180,56,"field"),(198,"GATE (%)",410,279,180,56,"field"),(199,"SWING (%)",596,279,216,56,"field")]
+(202,"SYNCHRO HÔTE",29,430,202,51,"toggle"),(431,"FONDAMENTALE",29,490,202,56,"field"),(365,"CATÉGORIE",29,551,202,53,"menu")]
+for bank in range(2):arp_pages.append(list(arp_globals))
+def editor_items(bank,j):
+ b=203+(bank*16+j)*5
+ return [(b,"ACTIF",270,364,145,51,"toggle"),(b+1,"TRANSPOSITION",430,364,244,56,"field"),(399+bank*16+j,"TENUE (%)",690,364,245,56,"field"),(b+2,"VÉLOCITÉ",951,364,285,56,"field"),
+ (b+3,"ACCENT",270,445,180,51,"toggle"),(b+4,"GLISSÉ",470,445,180,51,"toggle")]
+library=[(365,"CATÉGORIE",38,204,372,56,"menu"),(366,"VARIATION",422,204,390,56,"menu"),(193,"ACTIF",38,279,180,51,"toggle"),(196,"LONGUEUR",224,279,180,56,"field"),(198,"GATE (%)",410,279,180,56,"field"),(199,"SWING (%)",596,279,216,56,"field"),(433,"COPIER LE MOTIF",38,338,372,51,"toggle")]
 def arp_reads(name):
  result=[]
  if name=="MOTIFS":
@@ -372,9 +376,14 @@ def arp_reads(name):
  else:
   bank=0 if name=="ARPÉGIATEUR" else 1
   for j in range(16):
-   x=244+(j//8)*507;y=116+(j%8)*61
+   x=266+(j%8)*122;y=160+(j//8)*78;n=bank*16+j+1
+   result.append(g.entry("stepSelect"+str(j),"Button",g.button_data(f"step_{n:02d}_1.png",f"step_{n:02d}_0.png",j,16),rect(x,y,116,64),"Yes","Hide","Always",remap=[("Data",by[432].handle)]))
    data=g.label_data("Value","ffe6b36c",12,"horizontallyCentred verticallyCentred")
-   result.append(g.entry("arpMarker"+str(j),"Label",data,rect(x+5,y+29,28,21),"No","Hide","Always",remap=[("Data",by[367+bank*16+j].handle)]))
+   result.append(g.entry("arpMarker"+str(j),"Label",data,rect(x+5,y+39,106,20),"No","Hide","Always",remap=[("Data",by[367+bank*16+j].handle)]))
+   group=editor_items(bank,j)
+   for k,(_,_,xx,yy,ww,hh,_) in enumerate(group):
+    assert all(not(xx<a+aw and a<xx+ww and yy<b+bh and b<yy+hh) for _,_,a,b,aw,bh,_ in group[:k]+arp_globals)
+   for item in group:result.append(control(*item,name,invalidating=[f"IndexedEnabling/{j}/16/"+by[432].handle]))
  return result
 def meter_entries():
  # No focus, editing actions or Q-Link mapping. Framework cannot guarantee true read-only outside this UI.
@@ -426,13 +435,13 @@ for bank,items in enumerate(matrix_pages):
  assert len(set(indices))==16 and set(indices)<=set(c[0] for c in items)
  add_page(("MATRICE 01-08","MATRICE 09-16")[bank],2,items,indices,sub=2+bank)
 for bank,items in enumerate(arp_pages):
- indices=[203+(bank*16+j)*5+2 for j in range(16)]
- assert len(set(indices))==16
+ indices=[193,194,195,196,197,198,199,200,201,202,431,365,432,366,-1,-1]
+ assert len(set(i for i in indices if i>=0))==14
  add_page(("ARPÉGIATEUR","PAS 17-32")[bank],3,items,indices,sub=bank)
-add_page("MOTIFS",3,library,[365,366,193,196,198,199],sub=2)
-all_items=main+labo+mod+adsr+matrix_pages[0]+matrix_pages[1]+arp_pages[0]+arp_pages[1]+library
+add_page("MOTIFS",3,library,[365,366,193,196,198,199,433],sub=2)
+all_items=main+labo+mod+adsr+matrix_pages[0]+matrix_pages[1]+arp_pages[0]+arp_pages[1]+library+[item for bank in range(2) for j in range(16) for item in editor_items(bank,j)]
 assert len(adsr)==28 and len(set(adsr_ql))==16
-assert sorted(set(c[0] for c in all_items))==list(range(43))+list(range(45,73))+list(range(77,105))+list(range(109,177))+list(range(193,363))+list(range(365,367))
+assert sorted(set(c[0] for c in all_items))==list(range(43))+list(range(45,73))+list(range(77,105))+list(range(109,177))+list(range(193,363))+list(range(365,367))+list(range(399,432))+[433]
 assert all(not by[i].is_discrete for i in range(105,109))
 assert len(mod)==32 and len(set(mod_ql))==16 and set(mod_ql)<=set(c[0] for c in mod)
 assert all(not by[i].is_discrete for i in range(73,77))
@@ -469,7 +478,7 @@ for label in [c[1] for c in all_items]+["Laboratoire analogique","CIRCUIT ACTUEL
  assert label==unicodedata.normalize("NFC",label)
  assert "\ufffd" not in label
 print("PASS UTF-8 round trip and NFC visible labels (not firmware font validation)")
-print("PASS: 339 playable parameters, 365 control placements, 9 pages, 130 Q-Link mappings")
+print("PASS: native 2x8 grid, 32 mutually exclusive editors, 9 pages and all playable parameters bound")
 
 # Static QC renders, not MPC screenshots. Use exact native parameter defaults.
 preview_dir=P/"build"/"visual-qc";preview_dir.mkdir(exist_ok=True)
@@ -522,6 +531,11 @@ def preview(page,items):
    x=22+(j//4)*622;y=236+(j%4)*87
    center("SORTIE (%)",x+300,y+59,130,15,11)
    center(by[177+bank*8+j].display,x+452,y+59,150,15,12)
+ if page in ("ARPÉGIATEUR","PAS 17-32"):
+  bank=0 if page=="ARPÉGIATEUR" else 1
+  for j in range(16):
+   x=266+(j%8)*122;y=160+(j//8)*78
+   with Image.open(out/f"step_{bank*16+j+1:02d}_{int(j==0)}.png") as im2:im.alpha_composite(im2,(x,y))
  if page=="MOTIFS":
   for i,x in ((363,48),(364,410)):
    center("PAS JOUÉ" if i==363 else "NOTE MIDI + 1",x,492,340,20,13)
@@ -530,7 +544,7 @@ def preview(page,items):
  im.resize((800,393),Image.Resampling.LANCZOS).save(preview_dir/(page+"-800.png"))
 preview("PRINCIPAL",main);preview("LABO",labo);preview("MODULATION",mod);preview("ADSR",adsr)
 preview("MATRICE 01-08",matrix_pages[0]);preview("MATRICE 09-16",matrix_pages[1])
-preview("ARPÉGIATEUR",arp_pages[0]);preview("PAS 17-32",arp_pages[1])
+preview("ARPÉGIATEUR",arp_pages[0]+editor_items(0,0));preview("PAS 17-32",arp_pages[1]+editor_items(1,0))
 preview("MOTIFS",library)
 print("PASS: eighteen static QC previews generated from SDK defaults (1280 and 800 pixels wide)")
 
