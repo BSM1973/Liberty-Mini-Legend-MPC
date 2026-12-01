@@ -1,4 +1,4 @@
-# LIBERTY MINI LEGEND — MPC EDITION v0.1.2-alpha
+# LIBERTY MINI LEGEND — MPC EDITION v0.1.3-alpha
 Liberty Music Software — synthétiseur analogique virtuel original pour MPC, indépendant de PluginMaker.ai. SDK inMusic épinglé à e78bad508a305a92443758eb2bc8b428e9e7a687 (même base que Infinity).
 
 ## Première étape : façade et moteur jouable
@@ -16,3 +16,6 @@ Façade MPC native 1280 × 628 : textures originales déterministes bois et mét
 
 ## v0.1.2 — Vintage Premium Interface
 Nouvelles finitions bois et métal, relief des boutons, potentiomètres 96 et 112 px pour volume et labo, typographie renforcée, séparation des cinq lignes de mixage, informations statiques exactes dans le labo, regroupements Q-Link par fonction. Les quatre aperçus de contrôle sont générés à partir des assets et valeurs par défaut remontées par host_sim à 1280 et 800 px de large ; ils sont inclus dans le ZIP unique sous Documentation/ et ne sont pas des captures natives. Aucun paramètre ni DSP modifié hors version. Les sept captures utilisateur restent la référence : seules deux pages réelles sont implémentées. Clavier personnalisé non documenté dans le SDK (voir docs/visual-reference.md) ; utilisation des pads et du clavier du système. Validation sur écrans physiques et fidélité complète non acquises.
+
+## v0.1.3 — Vintage Graphical Authenticity
+Comparaison directe des aperçus statiques du ZIP v0.1.2 validé avec les sept références utilisateur : mélangeur vertical à gauche comme la façade de référence, étiquettes et valeurs à droite, séparateurs hors des commandes ; symboles des formes d'ondes sous le sélecteur au lieu de recouvrir la tête métallique ; indications de plages réelles dans LABO, identification mono et 2× DSP. Nouveau montage de contrôle des six formes et six octaves dans le même ZIP, sans artefact supplémentaire. Aucun changement de synthèse hors version, 38 paramètres inchangés. Validation physique, clavier et cinq autres pages restent ouverts. La planche des sélecteurs est statique, pas une capture MPC. Le mixeur de la référence comporte de vrais interrupteurs ON/OFF indépendants et la sortie un vu-mètre, non implémentés ici ; ne pas les simuler.

@@ -60,8 +60,8 @@ def background(name,sections):
    d.line((230,y,512,y),fill="#685940")
   for label,x in (("OCTAVE",273),("FORME",369),("ACCORD",471)):
    d.text((x,124),label,font=font(11),fill="#c6a575",anchor="mm")
-  d.text((624,119),"0 = COUPÉ",font=font(10),fill="#b69a73",anchor="mm")
-  for y in (209,293,377,461,545):d.line((535,y,713,y),fill="#554b3b")
+  d.text((624,120),"NIVEAU DES SOURCES",font=font(10),fill="#b69a73",anchor="mm")
+  for y in (211,295,379,463,547):d.line((535,y,713,y),fill="#554b3b")
   d.text((740,121),"FILTRE À TRANSISTORS   ·   LP 24 dB/OCT",font=font(11),fill="#c6a575")
   d.text((740,249),"CONTOUR DU FILTRE",font=font(11),fill="#c6a575")
   d.text((740,375),"CONTOUR D’AMPLITUDE",font=font(11),fill="#c6a575")
@@ -71,6 +71,9 @@ def background(name,sections):
   d.text((1186,494),"ML–01",font=font(19),fill="#d3ab6e",anchor="mm")
   d.text((1186,520),"3 VCO",font=font(13),fill="#d3ab6e",anchor="mm")
   d.text((1186,541),"MONO",font=font(13),fill="#d3ab6e",anchor="mm")
+  d.text((1186,565),"2× DSP",font=font(10),fill="#bba581",anchor="mm")
+  d.text((1187,329),"SORTIE MONO",font=font(11),fill="#c6a575",anchor="mm")
+  d.text((1187,350),"Double canal",font=font(10),fill="#bba581",anchor="mm")
  elif name=="LABO":
   for title,x,w,lines in [
    ("Tension, température et phase",22,400,["Dérive lente de l’accord des VCO."]),
@@ -82,6 +85,11 @@ def background(name,sections):
     assert font(14).getlength(line)<w-32
     d.text((x+16,372+24*k),line,font=font(14),fill="#c6b99f")
   d.line((443,346,923,346),fill="#685940")
+  for x,w,lines in [(22,400,["Dérive : 0 à 20 cents"]), (428,510,["Mixeur et VCA : 0 à 10"]), (944,314,["Course : 1 à 12 demi-tons"])]:
+   d.line((x+15,470,x+w-15,470),fill="#685940")
+   for line in lines:
+    assert font(12).getlength(line)<w-32
+    d.text((x+16,486),line,font=font(12),fill="#bba581")
  im.save(out/(name+".png"))
 # Supersampled rotary graphics: knurled black rim, brushed metal cap, engraved markings.
 def rotary(sz,frames,filename,selector=False,wave=False):
@@ -129,7 +137,18 @@ rotary(96,127,"knob_large.png")
 rotary(112,127,"knob_lab.png")
 rotary(52,127,"knob_small.png")
 rotary(62,6,"octave.png",True)
-rotary(62,6,"wave.png",True,True)
+# Separate the selected waveform glyph from the metal pointer, as in the reference.
+rotary(62,6,"wave_base.png",True)
+with Image.open(out/"wave_base.png") as base:
+ wave_strip=Image.new("RGBA",(62,80*6))
+ glyphs=[[(0,1),(.5,0),(1,1)],[(0,1),(.5,0),(.75,.5),(1,0)],[(0,1),(1,0),(1,1)],[(0,1),(0,0),(.5,0),(.5,1),(1,1)],[(0,1),(0,0),(.7,0),(.7,1),(1,1)],[(0,1),(0,0),(.25,0),(.25,1),(1,1)]]
+ for i,glyph in enumerate(glyphs):
+  frame=Image.new("RGBA",(62,80));frame.alpha_composite(base.crop((0,i*62,62,(i+1)*62)))
+  d=ImageDraw.Draw(frame)
+  d.line([(19+x*24,64+y*11) for x,y in glyph],fill="#e4d0a8",width=2)
+  wave_strip.paste(frame,(0,i*80))
+ wave_strip.save(out/"wave.png")
+(out/"wave_base.png").unlink()
 for state in (0,1):
  a=Image.new("RGBA",(64,32));d=ImageDraw.Draw(a)
  d.rounded_rectangle((0,0,63,31),radius=4,fill="#302a21",outline="#a18b64",width=2)
@@ -150,7 +169,13 @@ def control(i,title,x,y,w,h,kind):
  name="control"+str(i)
  # Focus highlight follows native host focus, not a fabricated indicator.
  parts=[g.entry("focus","Focus",g.focus_data("ffbd955c"),rect(0,0,w,h),"No","Show","WhenFocussed")]
- if kind in ("knob","small","oct","wave","large","lab"):
+ if kind=="mix":
+  parts += [g.entry("knob","Knob",g.knob_filmstrip_data("knob.png",127,"Vertical"),rect(0,5,72,72),"No","Show","Always"),lab("name",title,rect(76,15,w-76,20),13),lab("value","",rect(76,39,w-76,20),14,mode="Value")]
+  overlay="knob overlay"
+ elif kind=="wave":
+  parts += [g.entry("knob","Knob",g.knob_filmstrip_data("wave.png",6,"Vertical"),rect((w-62)//2,0,62,80),"No","Show","Always"),lab("name",title,rect(0,80,w,14),12)]
+  overlay="menu overlay"
+ elif kind in ("knob","small","oct","large","lab"):
   sz,frames,asset={"knob":(72,127,"knob.png"),"small":(52,127,"knob_small.png"),"oct":(62,6,"octave.png"),"wave":(62,6,"wave.png"),"large":(96,127,"knob_large.png"),"lab":(112,127,"knob_lab.png")}[kind]
   parts += [g.entry("knob","Knob",g.knob_filmstrip_data(asset,frames,"Vertical"),rect((w-sz)//2,0,sz,sz),"No","Show","Always"),lab("name",title,rect(0,sz,w,16),13)]
   # Waveform value is drawn as a glyph in the filmstrip; the native popup contains its full name.
@@ -180,7 +205,7 @@ main=[
 (28,"ATTAQUE",735,386,122,104,"knob"),(29,"DÉCLIN",859,386,122,104,"knob"),(30,"MAINTIEN",983,386,122,104,"knob"),
 (31,"SUIVI CLAVIER",748,501,152,104,"knob"),(32,"DÉCLIN ACTIF",935,519,165,51,"toggle"),(33,"VOLUME",1122,175,130,128,"large")]
 # Mixer has five compact rows, with separate last selector. Avoid any intersection.
-main=[(i,t,x,y if i not in (16,17,18,19,20) else 127+(i-16)*84,w,h,k) for i,t,x,y,w,h,k in main]
+main=[(i,t,x,y,w,h,k) if i not in (16,17,18,19,20) else (i,t,534,131+(i-16)*84,180,79,"mix") for i,t,x,y,w,h,k in main]
 labo=[(34,"DÉRIVE VCO",100,188,240,144,"lab"),(35,"SATURATION MIXEUR",455,188,220,144,"lab"),(36,"SATURATION VCA",690,188,220,144,"lab"),(37,"COURSE PITCH BEND",978,188,240,144,"lab")]
 def add_page(name,idx,items,ql):
  for j,a in enumerate(items):
@@ -199,10 +224,13 @@ for item in main+labo:
  i,t,x,y,w,h,k=item
  assert w>=88 and h>=51,(i,w,h)
  assert font(13).getlength(t)<=w-2,(i,t)
- height={"knob":104,"small":84,"oct":94,"wave":78,"toggle":51,"menu":53,"large":128,"lab":144}[k]
+ height={"knob":104,"small":84,"oct":94,"wave":94,"toggle":51,"menu":53,"large":128,"lab":144,"mix":79}[k]
+ if k=="mix":assert font(13).getlength(t)<=w-78
  assert height<=h,(i,height,h)
 for file,frames in [("knob.png",127),("knob_small.png",127),("octave.png",6),("wave.png",6),("knob_large.png",127),("knob_lab.png",127)]:
- with Image.open(out/file) as im:assert im.height==frames*im.width,(file,im.size)
+ with Image.open(out/file) as im:
+  assert im.height==frames*(80 if file=="wave.png" else im.width),(file,im.size)
+  if file=="wave.png":assert im.width==62
 assert len(ql)==16 and len(set(ql))==16 and set(ql)<=set(c[0] for c in main)
 assert len(tabs)==len(maps)==2
 for n,typ,data in [("knob overlay","KnobOverlay",g.knob_overlay_data()),("menu overlay","MenuOverlay",g.menu_overlay_data())]:
@@ -225,7 +253,18 @@ def preview(page,items):
   d.text((x+w/2,y+h/2),text,font=f,fill="#e6d7b8",anchor="mm")
  for i,t,x,y,w,h,k in items:
   p=by[i];assert p.default is not None
-  if k in ("knob","small","oct","wave","large","lab"):
+  if k=="mix":
+   idx=max(0,min(126,round(p.default*126)))
+   with Image.open(out/"knob.png") as strip:frame=strip.crop((0,idx*72,72,(idx+1)*72))
+   im.alpha_composite(frame,(x,y+5))
+   center(t,x+76,y+15,w-76,20,13)
+   center(p.display,x+76,y+39,w-76,20,14)
+  elif k=="wave":
+   idx=max(0,min(5,round(p.default*5)))
+   with Image.open(out/"wave.png") as strip:frame=strip.crop((0,idx*80,62,(idx+1)*80))
+   im.alpha_composite(frame,(x+(w-62)//2,y))
+   center(t,x,y+80,w,14,12)
+  elif k in ("knob","small","oct","large","lab"):
    sz,frames,asset={"knob":(72,127,"knob.png"),"small":(52,127,"knob_small.png"),"oct":(62,6,"octave.png"),"wave":(62,6,"wave.png"),"large":(96,127,"knob_large.png"),"lab":(112,127,"knob_lab.png")}[k]
    idx=max(0,min(frames-1,round(p.default*(frames-1))))
    with Image.open(out/asset) as strip:frame=strip.crop((0,idx*sz,sz,(idx+1)*sz))
@@ -244,3 +283,18 @@ def preview(page,items):
  im.resize((800,393),Image.Resampling.LANCZOS).save(preview_dir/(page+"-800.png"))
 preview("PRINCIPAL",main);preview("LABO",labo)
 print("PASS: four static QC previews generated from SDK defaults (1280 and 800 pixels wide)")
+
+# Inspect all discrete frames, not only the default patch. No additional artifact.
+with Image.open(out/"wave.png") as ws, Image.open(out/"octave.png") as os:
+ board=Image.new("RGBA",(768,232),"#25211c");d=ImageDraw.Draw(board)
+ d.text((12,8),"Sélecteurs : six positions réelles",font=font(17),fill="#e6d7b8")
+ for i,name in enumerate(("Triangle","Tri / Scie","Dent de scie","Carré","Imp. large","Imp. étroite")):
+  x=i*128+33
+  board.alpha_composite(ws.crop((0,i*80,62,(i+1)*80)),(x,33))
+  board.alpha_composite(os.crop((0,i*62,62,(i+1)*62)),(x,142))
+  d.text((i*128+64,123),name,font=font(12),fill="#e6d7b8",anchor="mm")
+  d.text((i*128+64,217),("LO","32'","16'","8'","4'","2'")[i],font=font(12),fill="#e6d7b8",anchor="mm")
+ assert len({ws.crop((0,i*80+62,62,(i+1)*80)).tobytes() for i in range(6)})==6
+ assert len({os.crop((0,i*62,62,(i+1)*62)).tobytes() for i in range(6)})==6
+ board.convert("RGB").save(preview_dir/"SELECTEURS-6-POSITIONS.png")
+print("PASS: six distinct waveform glyphs and six distinct octave frames")

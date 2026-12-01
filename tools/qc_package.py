@@ -8,6 +8,7 @@ folder="Liberty Music Software - VST - Liberty Mini Legend/"
 with zipfile.ZipFile(archives[0]) as z:
  assert z.testzip() is None
  names=set(z.namelist())
+ assert "Documentation/SELECTEURS-6-POSITIONS.png" in names
  for page in ("PRINCIPAL","LABO"):
   for width in (1280,800):assert f"Documentation/{page}-{width}.png" in names
  for f in (manifest["file32"],manifest["file64"],"plugin.json","version.xml","Plugin Skins/TUI.json","Plugin Skins/Q-Links.json","Plugin Skins/knob.png","Plugin Skins/octave.png","Plugin Skins/wave.png"):
