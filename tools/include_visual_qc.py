@@ -4,7 +4,7 @@ from PIL import Image
 p=Path("plugins/MiniLegend");archives=list((p/"dist").glob("*.zip"))
 assert len(archives)==1
 with zipfile.ZipFile(archives[0],"a",zipfile.ZIP_DEFLATED) as z:
- for page in ("PRINCIPAL","LABO","MODULATION"):
+ for page in ("PRINCIPAL","LABO","MODULATION","ADSR"):
   for width,height in ((1280,628),(800,393)):
    f=p/"build"/"visual-qc"/f"{page}-{width}.png"
    with Image.open(f) as im:assert im.size==(width,height)

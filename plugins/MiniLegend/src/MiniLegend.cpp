@@ -10,10 +10,39 @@ enum P { Tune, Glide, ModMix, OscMod, FilterMod, Legato, Priority,
  R1,W1,R2,W2,T2,R3,W3,T3,Track3,
  V1,V2,V3,Noise,Feedback,NoiseType,
  Cut,Res,Contour,FA,FD,FS,AA,AD,AS,Tracking,DecayOn,Volume,
- Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, Count=LfoReadBase+4 };
+ Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, AdsrBase=LfoReadBase+4, AdsrReadBase=AdsrBase+28, Count=AdsrReadBase+4 };
 constexpr float pi=3.14159265358979323846f;
 enum LfoField { Rate, Shape, Sync, Division, Retrigger, Depth, Destination, LfoStride };
 inline int lfoParam(int i,int field){return LfoBase+i*LfoStride+field;}
+enum AdsrField { Attack, Decay, Sustain, Release, EnvRetrig, EnvDepth, EnvDest, EnvStride };
+inline int adsrParam(int i,int field){return AdsrBase+i*EnvStride+field;}
+struct ModEnvelope {
+ float value=0,start=0; double progress=0; int stage=0;
+ void begin(int s){stage=s;start=value;progress=0;}
+ void on(){begin(1);}
+ void off(){if(stage!=0&&stage!=4)begin(4);}
+ float step(double sr,float a,float d,float s,float r){
+  if(stage==0)return 0;
+  if(stage==3){value=s;return value;}
+  const float ms=stage==1?a:stage==2?d:r;
+  const float target=stage==1?1.f:stage==2?s:0.f;
+  progress=std::min(1.,progress+1000./(sr*std::max(1.f,ms)));
+  value=std::clamp(start+(target-start)*float(progress),0.f,1.f);
+  if(progress>=1.-1e-10){value=target;if(stage==1)begin(2);else if(stage==2)stage=3;else stage=0;}
+  return value;
+ }
+};
+struct Route {
+ std::array<float,3> weights{1,0,0};
+ void reset(int dest){for(int k=0;k<3;k++)weights[k]=k==dest?1.f:0.f;}
+ void add(float* out,int dest,float signal,float alpha){
+  for(int k=0;k<3;k++){
+   const float target=k==dest?1.f:0.f;
+   float& w=weights[k];if(w!=target){w+=alpha*(target-w);if(std::abs(w-target)<1e-6f)w=target;}
+   if(signal!=0&&w!=0)out[k]+=signal*w;
+  }
+ }
+};
 inline float lfoWave(double phase,int shape){
  const float p=float(phase);
  switch(shape){case 0:return std::sin(2*pi*p);case 1:return 1.f-4.f*std::abs(p-.5f);case 2:return 2*p-1;case 3:return 1-2*p;default:return p<.5f?1.f:-1.f;}
@@ -55,7 +84,7 @@ struct Env {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=108;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=109;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;
@@ -98,8 +127,25 @@ public:
   auto id=std::string("lfo")+std::to_string(i+1)+"out";
   auto p=mpc::floatParam(id.c_str(),"Sortie LFO",-1,1,0,"",2);p.automatable=false;addParam(p);
  }
+ for(int i=0;i<4;i++){
+  const auto id=std::string("env")+std::to_string(i+1);
+  const auto name=std::string("ENV ")+std::to_string(i+1)+" ";
+  log((id+"a").c_str(),(name+"attaque").c_str(),1,5000,10,"ms");
+  log((id+"d").c_str(),(name+"déclin").c_str(),1,5000,250,"ms");
+  f((id+"s").c_str(),(name+"maintien").c_str(),0,100,60,"%");
+  log((id+"r").c_str(),(name+"relâch.").c_str(),1,5000,300,"ms");
+  b((id+"retrig").c_str(),(name+"redécl.").c_str(),false);
+  f((id+"depth").c_str(),(name+"prof.").c_str(),-100,100,0,"%");
+  addParam(mpc::choiceParam((id+"dest").c_str(),(name+"dest.").c_str(),{"Hauteur","Coupure","Amplitude"},i%3));
+ }
+ for(int i=0;i<4;i++){
+  auto id=std::string("env")+std::to_string(i+1)+"out";
+  auto p=mpc::floatParam(id.c_str(),"Sortie ENV",0,1,0,"",3);p.automatable=false;addParam(p);
+ }
  std::vector<float> p={0,0,0,0,0,1,0,3,2,3,2,.05f,2,0,-.04f,1,7,5,4,0,0,0,2200,2,3,8,300,35,5,200,80,33,1,-12,2,2,1,2,1,1,1,1,1,-60,-60};
  for(int i=0;i<4;i++)p.insert(p.end(),{1.f,float(i),0.f,2.f,0.f,0.f,float(i==0?0:i==1?1:2)});
+ p.insert(p.end(),4,0.f);
+ for(int i=0;i<4;i++)p.insert(p.end(),{10.f,250.f,60.f,300.f,0.f,0.f,float(i%3)});
  p.insert(p.end(),4,0.f);
  addProgram("Init",p);
  p[Cut]=420;p[Contour]=5;p[FD]=160;p[FS]=5;p[AS]=70;p[R3]=1;p[Drive]=4;addProgram("01 Basement Current",p);
@@ -107,7 +153,7 @@ public:
  p[Cut]=800;p[Res]=6;p[Contour]=7;p[FD]=240;p[W1]=3;p[W2]=4;p[Feedback]=2;p[Glide]=0;addProgram("03 Copper Funk",p);
  }
  void prepare(double rate,int)override{sr=std::clamp(rate,8000.,192000.);reset();}
- void reset()override{held={};ages={};clock=0;note=-1;key=-1;bend=wheel=0;pitch=target=60;osc={};filter={};ae={};fe={};pink=last=lastOsc=0;driftPhase=0;hist={};rng=1234567;for(int j=0;j<5;j++)sourceGate[j]=getBool(ml::On1+j)?1.f:0.f;meterPeak=-60;meterPower=0;set(ml::PeakMeter,-60);set(ml::RmsMeter,-60);lfoPhase={};lfoOut={};for(int i=0;i<4;i++){lfoAmount[i]=get(ml::lfoParam(i,ml::Depth))*.01f;set(ml::LfoReadBase+i,0);}}
+ void reset()override{held={};ages={};clock=0;note=-1;key=-1;bend=wheel=0;pitch=target=60;osc={};filter={};ae={};fe={};pink=last=lastOsc=0;driftPhase=0;hist={};rng=1234567;for(int j=0;j<5;j++)sourceGate[j]=getBool(ml::On1+j)?1.f:0.f;meterPeak=-60;meterPower=0;set(ml::PeakMeter,-60);set(ml::RmsMeter,-60);lfoPhase={};lfoOut={};for(int i=0;i<4;i++){lfoAmount[i]=get(ml::lfoParam(i,ml::Depth))*.01f;set(ml::LfoReadBase+i,0);lfoRoute[i].reset(getInt(ml::lfoParam(i,ml::Destination)));envRoute[i].reset(getInt(ml::adsrParam(i,ml::EnvDest)));extraEnv[i]={};envAmount[i]=get(ml::adsrParam(i,ml::EnvDepth))*.01f;set(ml::AdsrReadBase+i,0);}heldCount=0;}
  void process(mpc::ProcessContext& ctx)override{
  using namespace ml; const float fs=float(sr*2);
  auto coef=[&](float ms){return 1.f-std::exp(-4.6f/(fs*.001f*std::max(ms,1.f)));};
@@ -128,6 +174,10 @@ public:
  Config lc[4];
  const double bpm=ctx.transport.tempoValid&&std::isfinite(ctx.transport.bpm)?ctx.transport.bpm:120.;
  for(int j=0;j<4;j++)lc[j]={lfoRate(get(lfoParam(j,Rate)),getBool(lfoParam(j,Sync)),getInt(lfoParam(j,Division)),bpm)/sr,getInt(lfoParam(j,Shape)),getInt(lfoParam(j,Destination)),getBool(lfoParam(j,Retrigger)),get(lfoParam(j,Depth))*.01f};
+ struct EnvConfig{float a,d,s,r,amount;int dest;bool retrig;};
+ EnvConfig ec[4];
+ for(int j=0;j<4;j++)ec[j]={get(adsrParam(j,Attack)),get(adsrParam(j,Decay)),get(adsrParam(j,Sustain))*.01f,get(adsrParam(j,Release)),get(adsrParam(j,EnvDepth))*.01f,getInt(adsrParam(j,EnvDest)),getBool(adsrParam(j,EnvRetrig))};
+ const float routeAlpha=float(-std::expm1(-1./(sr*.01)));
  const float amountStep=1.f/float(sr*.01);
  float blockPeak=0;double sumSquares=0;
  int event=0;
@@ -135,6 +185,14 @@ public:
  while(event<ctx.numMidiEvents&&ctx.midi[event].sampleOffset<=i){
   const auto& e=ctx.midi[event++];
   if(e.isNoteOn())for(int j=0;j<4;j++)if(lc[j].retrig)lfoPhase[j]=0.;
+  if(e.isNoteOn()){
+   bool fresh=heldCount==0;
+   if(!held[e.channel()][e.note()])++heldCount;
+   for(int j=0;j<4;j++)if(fresh||ec[j].retrig||!legato)extraEnv[j].on();
+  }else if(e.isNoteOff()){
+   if(held[e.channel()][e.note()]&&heldCount>0)--heldCount;
+   if(heldCount==0)for(auto& env:extraEnv)env.off();
+  }else if(e.isAllNotesOff()){heldCount=0;for(auto& env:extraEnv)env.off();}
   midi(e,legato);
  }
  // Independent LFOs run at the output sample rate, not at twice the rate.
@@ -143,8 +201,14 @@ public:
   const auto& cfg=lc[j];
   lfoAmount[j]+=std::clamp(cfg.amount-lfoAmount[j],-amountStep,amountStep);
   lfoOut[j]=lfoWave(lfoPhase[j],cfg.shape);
-  modulation[std::clamp(cfg.dest,0,2)]+=lfoOut[j]*lfoAmount[j];
+  lfoRoute[j].add(modulation,std::clamp(cfg.dest,0,2),lfoOut[j]*lfoAmount[j],routeAlpha);
   lfoPhase[j]+=cfg.increment;if(lfoPhase[j]>=1.)lfoPhase[j]-=1.;
+ }
+ for(int j=0;j<4;j++){
+  const auto& cfg=ec[j];
+  envAmount[j]+=std::clamp(cfg.amount-envAmount[j],-amountStep,amountStep);
+  const float value=extraEnv[j].step(sr,cfg.a,cfg.d,cfg.s,cfg.r);
+  envRoute[j].add(modulation,std::clamp(cfg.dest,0,2),value*envAmount[j],routeAlpha);
  }
  const float pitchMod=std::clamp(modulation[0],-2.f,2.f)*2.f;
  const float cutoffMod=std::clamp(modulation[1],-2.f,2.f)*2.f;
@@ -191,10 +255,11 @@ public:
   const double alpha=-std::expm1(-double(dt)/.1);
   meterPower+=alpha*(sumSquares/ctx.numFrames-meterPower);
   set(PeakMeter,meterPeak);set(RmsMeter,float(std::clamp(10.*std::log10(std::max(1e-6,meterPower)),-60.,0.)));
-  for(int j=0;j<4;j++)set(LfoReadBase+j,lfoOut[j]);
+  for(int j=0;j<4;j++){set(LfoReadBase+j,lfoOut[j]);set(AdsrReadBase+j,extraEnv[j].value);}
  }
  }
 private:
+ std::array<ml::ModEnvelope,4> extraEnv{};std::array<ml::Route,4> lfoRoute{},envRoute{};std::array<float,4> envAmount{};int heldCount=0;
  std::array<double,4> lfoPhase{};std::array<float,4> lfoOut{},lfoAmount{};
  float meterPeak=-60;double meterPower=0;
  std::array<float,5> sourceGate{1,1,1,1,1};

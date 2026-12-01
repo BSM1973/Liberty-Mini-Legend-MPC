@@ -29,3 +29,6 @@ Aperçus PRINCIPAL/LABO extraits et examinés : le LABO montre 12 commandes fonc
 
 ## v0.1.8 — MODULATION
 Quatre colonnes LFO, entête 03, valeurs bipolaires mesurées (pas de tracé fictif), cadence, synchro, redéclenchement, forme et division. Profondeur et destination ajoutées pour que chaque LFO soit utilisable avant la matrice. Les trois sous-pages supplémentaires de la référence restent ouvertes. Navigation native MPC, pas d'ascenseur général. Six aperçus 1280/800 et planche sélecteurs dans le ZIP unique. Tester affichage et actualisation des valeurs sur appareil ; aucun essai physique réalisé. LFO supplémentaires neutres par défaut, pas de passage à v0.2.
+
+## v0.1.9
+Sous-page ADSR à fnKeyIndex 2 / fnKeySubIndex 1, Q-Link Tab 3 / SubTab 2. Quatre colonnes, traceurs de télémétrie réels (SDK Plotter moins testé), valeurs en direct et contrôles A/D/S/R. Aperçu statique au repos, aucun tracé de niveau inventé. Tester le changement de sous-page, le sens de défilement, l'affichage des accents, les 16 Q-Links ADSR, la lisibilité et les valeurs sur ARM32/ARM64. Matrice et autres interfaces restent ouvertes.

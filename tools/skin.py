@@ -7,7 +7,7 @@ sys.path.insert(0,str(ROOT/"sdk/tools"))
 import gen_ui as g
 P=ROOT/"plugins/MiniLegend";out=P/"skins";out.mkdir(exist_ok=True)
 params=g.load_params(str(P/"build/params.json"));by={p.index:p for p in params}
-assert len(by)==77
+assert len(by)==109
 o=g.obj
 def rect(x,y,w,h):return f"{x} {y} {w} {h}"
 fontpath="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -37,7 +37,7 @@ def background(name,sections):
  d.text((805,22),"SYNTHÉTISEUR ANALOGIQUE VIRTUEL",font=font(11),fill="#bba581",anchor="mm")
  d.text((805,42),"L’ÂME DE LA SYNTHÈSE ANALOGIQUE",font=font(10),fill="#9c8b70",anchor="mm")
  d.text((1244,36),"MPC EDITION  /  "+name,font=font(13),fill="#d3ab6e",anchor="ra")
- top=164 if name in ("LABO","MODULATION") else 78
+ top=164 if name in ("LABO","MODULATION","ADSR") else 78
  if name=="LABO":
   d.rounded_rectangle((22,78,1258,153),radius=4,fill="#302b24",outline="#756652",width=2)
   d.rectangle((35,91,77,139),outline="#a88859",width=2)
@@ -48,13 +48,13 @@ def background(name,sections):
   d.text((912,99),"CIRCUIT ACTUEL",font=font(11),fill="#c6a575")
   d.text((912,116),"ML-01 · BASE MONOPHONIQUE",font=font(14),fill="#e8d9bc")
   # Identification only, not a selector.
- elif name=="MODULATION":
+ elif name in ("MODULATION","ADSR"):
   d.rounded_rectangle((22,78,1258,153),radius=4,fill="#302b24",outline="#756652",width=2)
   d.rectangle((35,91,77,139),outline="#a88859",width=2)
   d.text((56,115),"03",font=font(18),fill="#d3ab6e",anchor="mm")
-  d.text((92,90),"OSCILLATEURS DE COMMANDE",font=font(11),fill="#c6a575")
-  d.text((92,108),"Studio de modulation",font=font(26),fill="#e8d9bc")
-  d.text((1236,116),"4 LFO INDÉPENDANTS",font=font(13),fill="#c6a575",anchor="rm")
+  d.text((92,90),"OSCILLATEURS DE COMMANDE" if name=="MODULATION" else "CONTOURS DE MODULATION",font=font(11),fill="#c6a575")
+  d.text((92,108),"Studio de modulation" if name=="MODULATION" else "Enveloppes ADSR",font=font(26),fill="#e8d9bc")
+  d.text((1236,116),"4 LFO INDÉPENDANTS" if name=="MODULATION" else "4 ENVELOPPES INDÉPENDANTES",font=font(13),fill="#c6a575",anchor="rm")
  for i,(title,x,w) in enumerate(sections):
   d.rounded_rectangle((x,top,x+w,608),radius=4,outline="#756652",width=2)
   d.line((x+3,top+1,x+w-3,top+1),fill="#ab9473")
@@ -114,6 +114,12 @@ def background(name,sections):
    d.rounded_rectangle((x+65,226,x+241,251),radius=3,fill="#201b15",outline="#80694a")
    d.line((x+12,367,x+294,367),fill="#685940")
    d.text((x+154,581),"PROFONDEUR 0 % = NEUTRE",font=font(10),fill="#bba581",anchor="mm")
+ if name=="ADSR":
+  for x in (22,332,642,952):
+   d.text((x+154,212),"SORTIE RÉELLE · HISTORIQUE",font=font(11),fill="#c6a575",anchor="mm")
+   d.rounded_rectangle((x+12,223,x+294,286),radius=3,fill="#201b15",outline="#80694a")
+   d.line((x+12,400,x+294,400),fill="#685940")
+   d.text((x+154,590),"PROFONDEUR 0 % = NEUTRE",font=font(10),fill="#bba581",anchor="mm")
  im.save(out/(name+".png"))
 # Supersampled rotary graphics: knurled black rim, brushed metal cap, engraved markings.
 def rotary(sz,frames,filename,selector=False,wave=False):
@@ -224,14 +230,15 @@ def control(i,title,x,y,w,h,kind,page):
   overlay="menu overlay"
  else:
   fw=min(w-6,160);fx=(w-fw)//2
-  parts += [lab("name",title,rect(0,0,w,18),13),g.entry("face","Image",o(("version",2),("imageType","Regular"),("colour","0"),("image","selector.png")),rect(fx,19,fw,34),"No","Show","Always"),lab("value","",rect(fx+2,19,fw-18,34),15,mode="Value")]
-  overlay="menu overlay"
+  parts += [lab("name",title,rect(0,0,w,18),13),g.entry("face","Image",o(("version",2),("imageType","Regular"),("colour","0"),("image","selector.png")),rect(fx,19,fw,34),"No","Show","Always"),lab("value","",rect(fx+2,19,fw-18,34),11 if w<110 else 15,mode="Value")]
+  overlay="knob overlay" if kind=="field" else "menu overlay"
  defs.append(o(("key",name),("value",g.component_definition(g.control_actions(overlay,kind!="toggle"),parts,"00000000"))))
  return g.entry(name,name,o(("version",1),("handleName","Data")),rect(x,y,w,h),"Yes","Hide","Always",remap=[("Data",by[i].handle)])
 # Classic five-column facade, all controls bound to original IDs.
 sections=[("CONTRÔLEURS",22,196),("OSCILLATEURS",224,294),("MÉLANGEUR",524,200),("MODIFICATEURS",730,380),("SORTIE",1116,142)]
 background("PRINCIPAL",sections);background("LABO",[("OSCILLATEURS",22,440),("TRAJET DU SIGNAL",468,440),("VOIX ET CONTOURS",914,344)])
 background("MODULATION",[(f"LFO {i+1}",22+i*310,306) for i in range(4)])
+background("ADSR",[(f"ENV {i+1}",22+i*310,306) for i in range(4)])
 main=[
 (0,"ACCORD",58,126,126,104,"knob"),(1,"GLISSÉ",28,240,92,104,"knob"),(2,"MÉLANGE",120,240,92,104,"knob"),
 (3,"OSC. MOD.",28,368,92,51,"toggle"),(4,"MOD. VCF",120,368,92,51,"toggle"),(5,"LEGATO",74,443,92,51,"toggle"),(6,"PRIORITÉ",28,535,184,56,"menu"),
@@ -261,6 +268,22 @@ for j in range(4):
  (b+2,"SYNCHRO",x+12,377,138,51,"toggle"),(b+4,"REDÉCL.",x+156,377,138,51,"toggle"),
  (b+1,"FORME",x+12,435,138,56,"menu"),(b+3,"DIVISION",x+156,435,138,56,"menu"),
  (b+6,"DESTINATION",x+12,500,282,56,"menu")])
+adsr=[]
+for j in range(4):
+ x=22+j*310;b=77+j*7
+ adsr.extend([(b,"ATTAQUE (ms)",x+12,292,138,104,"knob"),(b+1,"DÉCLIN (ms)",x+156,292,138,104,"knob"),
+ (b+2,"MAINTIEN (%)",x+12,406,138,104,"knob"),(b+3,"RELÂCH. (ms)",x+156,406,138,104,"knob"),
+ (b+4,"REDÉCL.",x+12,516,88,51,"toggle"),(b+5,"PROF. (%)",x+102,516,88,56,"field"),(b+6,"DEST.",x+192,516,102,56,"menu")])
+# Depth is continuous, so use the native knob overlay and value-only field with no fake menu.
+def adsr_read_entries():
+ result=[]
+ for j in range(4):
+  x=22+j*310;handle=by[105+j].handle
+  plot=o(("version",1),("backgroundColour","ff201b15"),("lineColourStart","ffe6b36c"),("lineColourEnd","ffe6b36c"),("horizLineGradient",False),("lineWidth",2.0),("fillColourStart","40e6b36c"),("fillColourEnd","00000000"),("fillZero",0.0),("dataHandle",handle),("dataMin",0.0),("dataMax",1.0),("drawHistory",True),("historyDirection","Left"),("historyTime",3.0),("historySkipFrames",1))
+  result.append(g.entry("envPlot"+str(j),"Plotter",plot,rect(x+15,226,276,44),"No","Hide","Always"))
+  data=g.label_data("Value","ffe6d7b8",12,"horizontallyCentred verticallyCentred")
+  result.append(g.entry("envRead"+str(j),"Label",data,rect(x+15,270,276,14),"No","Hide","Always",remap=[("Data",handle)]))
+ return result
 def lfo_read_entries():
  result=[]
  for j in range(4):
@@ -274,7 +297,7 @@ def meter_entries():
  data=g.label_data("Value","ffe6d7b8",13,"horizontallyCentred verticallyCentred")
  return [g.entry("outputMeter","Meter",meter,rect(1127,346,120,24),"No","Hide","Always"),
          g.entry("outputPeak","Label",data,rect(1123,375,128,22),"No","Hide","Always",remap=[("Data",by[43].handle)])]
-def add_page(name,idx,items,ql,focus_bounds=()):
+def add_page(name,idx,items,ql,focus_bounds=(),sub=0):
  for j,a in enumerate(items):
   _,_,x,y,w,h,_=a
   for b in items[:j]:
@@ -286,8 +309,9 @@ def add_page(name,idx,items,ql,focus_bounds=()):
    assert all(not(x<xx+ww and xx<x+w and y<yy+hh and yy<y+h) for _,_,xx,yy,ww,hh,_ in items)
   children+=meter_entries()
  if name=="MODULATION":children+=lfo_read_entries()
- tabs.append(o(("version",1),("tabName",name),("fnKeyIndex",idx),("fnKeySubIndex",0),("componentDefinition",g.component_definition([],children,"ff211e1a",bg_image=name+".png")),("qlinkBoundsData",list(focus_bounds))))
- maps.append(o(("Tab",idx+1),("SubTab",1),("Bank Direction","Column"),("Q-Links",g.Obj(("Q-Link %d"%(j+1),ql[j] if j<len(ql) else -1) for j in range(16)))))
+ if name=="ADSR":children+=adsr_read_entries()
+ tabs.append(o(("version",1),("tabName",name),("fnKeyIndex",idx),("fnKeySubIndex",sub),("componentDefinition",g.component_definition([],children,"ff211e1a",bg_image=name+".png")),("qlinkBoundsData",list(focus_bounds))))
+ maps.append(o(("Tab",idx+1),("SubTab",sub+1),("Bank Direction","Column"),("Q-Links",g.Obj(("Q-Link %d"%(j+1),ql[j] if j<len(ql) else -1) for j in range(16)))))
 ql=[22,23,24,31,16,17,18,19,25,26,27,32,28,29,30,33]
 lab_ql=[34,35,37,-1,0,36,31,-1,11,20,5,-1,14,22,32,-1]
 # Column-major physical bank: indexes g,g+4,g+8,g+12. Fourth column unassigned.
@@ -301,7 +325,12 @@ add_page("PRINCIPAL",0,main,ql);add_page("LABO",1,labo,lab_ql,lab_bounds)
 mod_ql=[45+j*7+field for field in (0,5,1,6) for j in range(4)]
 mod_bounds=[rect(26+j*310,256,298,304) for j in range(4)]
 add_page("MODULATION",2,mod,mod_ql,mod_bounds)
-assert sorted(set(c[0] for c in main+labo+mod))==list(range(43))+list(range(45,73))
+adsr_ql=[77+j*7+field for field in (0,1,2,3) for j in range(4)]
+adsr_bounds=[rect(26+j*310,288,298,226) for j in range(4)]
+add_page("ADSR",2,adsr,adsr_ql,adsr_bounds,sub=1)
+assert len(adsr)==28 and len(set(adsr_ql))==16
+assert sorted(set(c[0] for c in main+labo+mod+adsr))==list(range(43))+list(range(45,73))+list(range(77,105))
+assert all(not by[i].is_discrete for i in range(105,109))
 assert len(mod)==28 and len(set(mod_ql))==16 and set(mod_ql)<=set(c[0] for c in mod)
 assert all(not by[i].is_discrete for i in range(73,77))
 assert len(set(c[0] for c in main))==len(main)
@@ -310,11 +339,11 @@ assert len(lab_ql)==16 and len([i for i in lab_ql if i>=0])==12 and set(i for i 
 assert all(by[i].kind=="bool" for i in range(38,43))
 assert all(not by[i].is_discrete for i in (43,44))
 # Geometry and asset QA, including minimum native touch region and correct frame counts.
-for item in main+labo+mod:
+for item in main+labo+mod+adsr:
  i,t,x,y,w,h,k=item
  assert w>=88 and h>=51,(i,w,h)
  assert font(13).getlength(t)<=w-2,(i,t)
- height={"knob":104,"small":84,"oct":94,"wave":94,"toggle":51,"menu":53,"large":128,"lab":144,"mix":79}[k]
+ height={"knob":104,"small":84,"oct":94,"wave":94,"toggle":51,"menu":53,"field":53,"large":128,"lab":144,"mix":79}[k]
  if k=="mix":assert font(12).getlength(t)<=w-2
  assert height<=h,(i,height,h)
 for file,frames in [("knob.png",127),("knob_small.png",127),("octave.png",6),("wave.png",6),("knob_large.png",127),("knob_lab.png",127)]:
@@ -322,7 +351,7 @@ for file,frames in [("knob.png",127),("knob_small.png",127),("octave.png",6),("w
   assert im.height==frames*(80 if file=="wave.png" else im.width),(file,im.size)
   if file=="wave.png":assert im.width==62
 assert len(ql)==16 and len(set(ql))==16 and set(ql)<=set(c[0] for c in main)
-assert len(tabs)==len(maps)==3
+assert len(tabs)==len(maps)==4
 for n,typ,data in [("knob overlay","KnobOverlay",g.knob_overlay_data()),("menu overlay","MenuOverlay",g.menu_overlay_data())]:
  defs.append(o(("key",n),("value",g.overlay_component(typ,data,"ff211e1a"))))
 repl=[o(("key",p.handle),("value",list(p.choices))) for p in params if p.is_discrete]
@@ -333,11 +362,11 @@ for n,v in [("TUI.json",tui),("Q-Links.json",q)]:
  assert "\ufffd" not in payload and "Ã©" not in payload and "Ã‰" not in payload and "Â°" not in payload
  (out/n).write_text(payload+"\n",encoding="utf-8")
  assert (out/n).read_text(encoding="utf-8")==payload+"\n"
-for label in [c[1] for c in main+labo+mod]+["Laboratoire analogique","CIRCUIT ACTUEL","DÉRIVE VCO","RÉSONANCE","DÉCLIN ACTIF","CRÊTE · dBFS"]:
+for label in [c[1] for c in main+labo+mod+adsr]+["Laboratoire analogique","CIRCUIT ACTUEL","DÉRIVE VCO","RÉSONANCE","DÉCLIN ACTIF","CRÊTE · dBFS"]:
  assert label==unicodedata.normalize("NFC",label)
  assert "\ufffd" not in label
 print("PASS UTF-8 round trip and NFC visible labels (not firmware font validation)")
-print("PASS: 71 distinct playable parameters, 79 control placements, 3 pages, 44 Q-Link mappings")
+print("PASS: 99 distinct playable parameters, 107 control placements, 4 pages, 60 Q-Link mappings")
 
 # Static QC renders, not MPC screenshots. Use exact native parameter defaults.
 preview_dir=P/"build"/"visual-qc";preview_dir.mkdir(exist_ok=True)
@@ -382,10 +411,12 @@ def preview(page,items):
   center(by[43].display,1123,375,128,22,13)
  if page=="MODULATION":
   for j in range(4):center(by[73+j].display,22+j*310+65,226,176,25,14)
+ if page=="ADSR":
+  for j in range(4):center(by[105+j].display,22+j*310+15,270,276,14,12)
  im=im.convert("RGB");im.save(preview_dir/(page+"-1280.png"))
  im.resize((800,393),Image.Resampling.LANCZOS).save(preview_dir/(page+"-800.png"))
-preview("PRINCIPAL",main);preview("LABO",labo);preview("MODULATION",mod)
-print("PASS: six static QC previews generated from SDK defaults (1280 and 800 pixels wide)")
+preview("PRINCIPAL",main);preview("LABO",labo);preview("MODULATION",mod);preview("ADSR",adsr)
+print("PASS: eight static QC previews generated from SDK defaults (1280 and 800 pixels wide)")
 
 # Inspect all discrete frames, not only the default patch. No additional artifact.
 with Image.open(out/"wave.png") as ws, Image.open(out/"octave.png") as os:

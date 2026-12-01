@@ -1,4 +1,4 @@
-# LIBERTY MINI LEGEND — MPC EDITION v0.1.8-alpha
+# LIBERTY MINI LEGEND — MPC EDITION v0.1.9-alpha
 Liberty Music Software — synthétiseur analogique virtuel original pour MPC, indépendant de PluginMaker.ai. SDK inMusic épinglé à e78bad508a305a92443758eb2bc8b428e9e7a687 (même base que Infinity).
 
 ## Première étape : façade et moteur jouable
@@ -34,3 +34,6 @@ Cartouche de circuit actuel ML-01 non interactif, unités LABO, bordures et reli
 
 ## v0.1.8 — Vintage Modulation Interface
 Troisième page native, quatre LFO, 7 paramètres par LFO et une télémétrie bipolaire non automatisable. Cadence libre 0,05–20 Hz ; 5 formes ; synchro de cadence au BPM (120 par défaut si absent, pas de verrouillage de phase transport) ; 7 divisions ; redéclenchement sur Note On ; profondeur signée ±100 % avec lissage de profondeur 10 ms pour un passage complet de 0 à 100 % ; destination hauteur, coupure ou amplitude. Les quatre presets historiques restent à profondeur zéro. 71 paramètres de jeu, 6 télémétries, 79 placements, 44 Q-Links. La modulation de hauteur est limitée à ±4 demi-tons, la coupure à ±4 octaves, le gain à 0–2 ; ces choix sont expérimentaux, pas des mesures Model D. Le changement de forme et destination n'est pas encore lissé. Le vu-mètre et les sorties LFO doivent être vérifiés physiquement. La matrice et les 4 ADSR supplémentaires ne sont pas implémentées. Tests de non-régression bit à bit contre v0.1.7 ajoutés au CI ; pas de certification avant résultats. Aucun passage à v0.2.
+
+## v0.1.9 — Vintage ADSR Modulation Design
+Quatre ADSR supplémentaires indépendantes (A/D/R 1–5000 ms, S 0–100 %, profondeur bipolaire, destination hauteur/coupure/amplitude et redéclenchement). Enveloppes linéaires, redémarrage depuis la valeur courante ; en Legato sans redéclenchement, conservation du contour jusqu'au dernier relâchement. LFO et ADSR redistribuent progressivement leurs destinations (constante de temps 10 ms), accumulation bornée, pas de nouvelle allocation dans process(). Quatre télémétries ADSR et traceurs natifs expérimentaux, sous-page ADSR de MODULATION. 99 paramètres de jeu, 10 télémétries, 107 placements, 60 assignations Q-Link. Profondeurs par défaut nulles, test bit à bit historique conservé. Pas de mesure CPU ARM réelle, pas de matrice ni de synchronisation de phase transport. Tracés, commandes et navigation à vérifier sur matériel. Aucun passage à v0.2.
