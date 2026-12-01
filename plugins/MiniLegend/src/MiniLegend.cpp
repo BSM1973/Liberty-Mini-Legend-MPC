@@ -4,6 +4,10 @@
 #include <cmath>
 #include <cstdint>
 #include <vector>
+#if !defined(ML_CALIBRATION_PASS) && __has_include("preset_levels.generated.h")
+#include "preset_levels.generated.h"
+#define ML_CALIBRATED_PRESETS 1
+#endif
 
 namespace ml {
 enum P { Tune, Glide, ModMix, OscMod, FilterMod, Legato, Priority,
@@ -358,7 +362,7 @@ struct Env {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=118;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=119;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;
@@ -529,6 +533,10 @@ public:
    case 10:p[AA]=float(200+j*80);p[AD]=float(800+j*150);p[FA]=float(300+j*60);p[AS]=90;p[ChOn]=1;p[ChMix]=40;p[EcOn]=1;p[EcMix]=25;p[EcTime]=float(400+j*30);break;
    case 11:p[Noise]=float(1+j%6);p[Feedback]=float(j%5);p[Drift]=float(8+j);p[lfoParam(0,Depth)]=float(15+j*6);p[lfoParam(0,Rate)]=.5f+j*.7f;p[lfoParam(0,Destination)]=1;p[PhOn]=1;p[PhMix]=35;break;
   }
+  // Calibration is generated offline from actual deterministic renders; never on the audio thread.
+#ifdef ML_CALIBRATED_PRESETS
+  p[Volume]=std::clamp(p[Volume]+mlPresetLevelCorrection[i],-48.f,0.f);
+#endif
   registerSound(i,p);
  }
 
@@ -790,6 +798,9 @@ private:
  std::array<std::array<std::atomic<float>,ml::PresetCategory>,2> abSlots;
  std::atomic<bool> abValid[2]{},abRebase{true};
  int activeAB=0;
+ int cachedPresetCategory=-1,cachedPresetPage=-1,cachedPresetCount=0;
+ std::array<int,13> cachedFavorites{};
+ std::array<int,201> cachedPresetRows{};
  static bool soundParam(int i){
   using namespace ml;
   return i!=PeakMeter&&i!=RmsMeter&&!(i>=LfoReadBase&&i<AdsrBase)&&!(i>=AdsrReadBase&&i<MatrixBase)&&!(i>=MatrixReadBase&&i<ArpBase)&&!(i>=ArpReadBase&&i<ArpCategory)&&!(i>=ArpMarkerBase&&i<ArpHoldBase)&&i!=ArpSelected&&i!=ArpCopy;
@@ -802,7 +813,7 @@ private:
  void presetBrowser(){
   using namespace ml;
   int ab=std::clamp(getInt(PresetAB),0,1);
-  if(abRebase.exchange(false,std::memory_order_acq_rel))activeAB=ab;
+  if(abRebase.exchange(false,std::memory_order_acq_rel)){activeAB=ab;cachedPresetCategory=-1;}
   if(ab!=activeAB){
    abValid[activeAB].store(false,std::memory_order_release);
    for(int k=0;k<PresetCategory;k++)if(soundParam(k))abSlots[activeAB][k].store(getNormalised(k),std::memory_order_relaxed);
@@ -810,20 +821,33 @@ private:
    if(abValid[ab].load(std::memory_order_acquire))for(int k=0;k<PresetCategory;k++){if(soundParam(k))setNormalised(k,abSlots[ab][k].load(std::memory_order_relaxed));}
    activeAB=ab;
   }
-  int category=std::clamp(getInt(PresetCategory),0,12),rows[201],count=0;
-  auto filter=[&](){count=0;for(int j=0;j<int(factorySounds.size());j++)if(category==0||(category==12?favorite(j):presetFamilies[j]==category))rows[count++]=j;};
-  filter();
-  int pages=std::max(1,(count+7)/8),page=std::clamp(getInt(PresetPage),1,pages);
+  int category=std::clamp(getInt(PresetCategory),0,12);
+  bool changed=category!=cachedPresetCategory;
+  for(int j=0;j<13;j++){int bits=getInt(FavoriteBase+j);changed|=bits!=cachedFavorites[j];cachedFavorites[j]=bits;}
+  auto filter=[&](){
+   cachedPresetCount=0;
+   for(int j=0;j<int(factorySounds.size());j++)if(category==0||(category==12?(uint32_t(cachedFavorites[j/16])&(1u<<(j%16)))!=0:presetFamilies[j]==category))cachedPresetRows[cachedPresetCount++]=j;
+   cachedPresetCategory=category;
+  };
+  if(changed)filter();
+  int pages=std::max(1,(cachedPresetCount+7)/8),page=std::clamp(getInt(PresetPage),1,pages);
   int selected=(page-1)*8+std::clamp(getInt(PresetRow),0,7);
-  if(getBool(PresetLoad)){if(selected<count)loadFactory(rows[selected]);set(PresetLoad,0);}
+  if(getBool(PresetLoad)){if(selected<cachedPresetCount)loadFactory(cachedPresetRows[selected]);set(PresetLoad,0);}
   if(getBool(PresetInit)){loadFactory(0);set(PresetInit,0);}
   if(getBool(PresetFavorite)){
-   if(selected<count){int i=rows[selected],k=FavoriteBase+i/16;set(k,float(uint32_t(getInt(k))^(1u<<(i%16))));}
-   set(PresetFavorite,0);filter();pages=std::max(1,(count+7)/8);page=std::clamp(page,1,pages);
+   if(selected<cachedPresetCount){
+    int i=cachedPresetRows[selected],k=i/16;
+    cachedFavorites[k]=int(uint32_t(cachedFavorites[k])^(1u<<(i%16)));
+    set(FavoriteBase+k,float(cachedFavorites[k]));filter();changed=true;
+   }
+   set(PresetFavorite,0);pages=std::max(1,(cachedPresetCount+7)/8);page=std::clamp(page,1,pages);
   }
   auto write=[&](int i,int v){if(getInt(i)!=v)set(i,float(v));};
-  write(PresetPage,page);write(PresetMatches,count);write(PresetPages,pages);
-  for(int j=0;j<8;j++){int k=(page-1)*8+j;write(PresetNames+j,k<count?rows[k]:201);write(PresetStars+j,k<count&&favorite(rows[k])?1:0);}
+  write(PresetPage,page);write(PresetMatches,cachedPresetCount);write(PresetPages,pages);
+  if(changed||page!=cachedPresetPage){
+   for(int j=0;j<8;j++){int k=(page-1)*8+j;write(PresetNames+j,k<cachedPresetCount?cachedPresetRows[k]:201);write(PresetStars+j,k<cachedPresetCount&&favorite(cachedPresetRows[k])?1:0);}
+   cachedPresetPage=page;
+  }
  }
  ml::Effects effects;
  ml::ArpState arp{};

@@ -59,3 +59,6 @@ Harmonisation des cartouches des deux banques, sans modifier la géométrie des 
 
 ## v0.1.18
 PRÉRÉGLAGES : fnKeyIndex 5, panneaux catégories / bibliothèque / son courant, liste de huit noms liés à des paramètres de lecture, quatre Q-Links. Sélection de ligne et bouton Charger séparés, pas de défilement général. La liste n'est pas directement cliquable. Les commandes non documentées (recherche textuelle, préécoute, import/export) ne sont pas affichées. Adaptation de la référence 06, pas reproduction certifiée. Télémétrie et choix à vérifier sur MPC physique.
+
+## v0.1.19
+Sixième capture réexaminée : liste centrale, catégories à gauche, état du son/A-B à droite. Les huit lignes deviennent des boutons radio avec noms et favoris dynamiques ; chargement explicite. Sélection surbrillée, sans ascenseur. La recherche, écoute et import/export ne sont pas représentés par des contrôles inertes. Septième capture réexaminée : trois panneaux Moteur audio, Voix & contours avancés, Interface ; préparer les paramètres réellement disponibles et distinguer les valeurs fixes des réglages actifs. Le clavier de la référence et les contrôles de taille/langue restent à étudier. Pas de validation physique.

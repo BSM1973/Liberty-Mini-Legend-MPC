@@ -10,6 +10,10 @@ with zipfile.ZipFile(archives[0]) as z:
  names=set(z.namelist())
  for name in ("meter_off.png","meter_peak.png","meter_rms.png"):assert folder+"Plugin Skins/"+name in names
  assert "Documentation/SELECTEURS-6-POSITIONS.png" in names
+ for report,rows in (("preset-levels-before.csv",201),("preset-levels-after.csv",603)):
+  lines=z.read("Documentation/"+report).decode("utf-8").splitlines()
+  assert len(lines)==rows+1,(report,len(lines))
+  assert lines[0]=="program,name,rate_hz,rms_dbfs,peak_dbfs,correction_db"
  for page in ("PRINCIPAL","LABO","MODULATION","ADSR","MATRICE 01-08","MATRICE 09-16","ARPÉGIATEUR","PAS 17-32","MOTIFS","EFFETS","COULEUR","PRÉRÉGLAGES"):
   for width in (1280,800):assert f"Documentation/{page}-{width}.png" in names
  for f in (manifest["file32"],manifest["file64"],"plugin.json","version.xml","Plugin Skins/TUI.json","Plugin Skins/Q-Links.json","Plugin Skins/knob.png","Plugin Skins/octave.png","Plugin Skins/wave.png"):

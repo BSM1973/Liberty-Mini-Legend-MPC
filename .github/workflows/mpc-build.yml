@@ -22,6 +22,11 @@ jobs:
           ref: e78bad508a305a92443758eb2bc8b428e9e7a687
           path: sdk
       - run: pip install pillow
+      - name: Calibrate factory preset levels (native offline)
+        run: |
+          mkdir -p plugins/MiniLegend/build
+          c++ -std=c++17 -O2 -DML_CALIBRATION_PASS -I sdk/framework tests/preset_levels.cpp -o /tmp/ml-calibrate -ldl
+          /tmp/ml-calibrate plugins/MiniLegend/src/preset_levels.generated.h preset-levels-before.csv
       - run: c++ -std=c++17 -O2 -I sdk/framework tests/smoke.cpp -o /tmp/mini-legend-test -ldl
       - run: /tmp/mini-legend-test
       - run: c++ -std=c++17 -O2 -I sdk/framework tests/mixer.cpp -o /tmp/mini-legend-mixer -ldl
@@ -50,6 +55,10 @@ jobs:
       - run: /tmp/mini-legend-fx-precision
       - run: c++ -std=c++17 -O2 -I sdk/framework tests/presets.cpp -o /tmp/mini-legend-presets -ldl
       - run: /tmp/mini-legend-presets
+      - name: Qualify calibrated factory presets at three rates
+        run: |
+          c++ -std=c++17 -O2 -I sdk/framework tests/preset_levels.cpp -o /tmp/ml-levels -ldl
+          /tmp/ml-levels unused preset-levels-after.csv
       - name: Verify neutral sound against v0.1.7
         run: |
           git show 43f0a23b11d7c4319fbdcc0f0aac6ec454d8170b:plugins/MiniLegend/src/MiniLegend.cpp > /tmp/mini_legend_v017.cpp
@@ -66,6 +75,6 @@ jobs:
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.1.18-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.1.19-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error

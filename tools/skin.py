@@ -190,6 +190,11 @@ def background(name,sections):
    y=216+j*41
    d.rounded_rectangle((284,y,922,y+37),radius=3,fill="#221f19" if j%2==0 else "#2b2620",outline="#4e4537")
    d.text((300,y+18),f"{j+1:02d}",font=font(12),fill="#c6a575",anchor="mm")
+   for on in (0,1):
+    face=Image.new("RGBA",(638,37),"#25211c");dd=ImageDraw.Draw(face)
+    dd.rounded_rectangle((0,0,637,36),radius=3,fill="#59412a" if on else ("#221f19" if j%2==0 else "#2b2620"),outline="#d3ab6e" if on else "#4e4537")
+    dd.text((16,18),f"{j+1:02d}",font=font(12),fill="#e8d9bc",anchor="mm")
+    face.save(out/f"preset_row_{j}_{on}.png")
   d.text((953,194),"SON CHARGÉ",font=font(13),fill="#c6a575")
   d.text((951,563),"Favoris et A/B : propres au projet.",font=font(11),fill="#bba581")
  im.save(out/(name+".png"))
@@ -445,6 +450,11 @@ def preset_values():
  return [(486,949,212,300,42,16),(523,598,572,144,30,15),(524,757,572,164,30,15)]+[(507+j,329,218+j*41,535,32,16) for j in range(8)]+[(515+j,875,218+j*41,43,32,16) for j in range(8)]
 def preset_reads():
  result=[lab("countLabel","SONS",rect(598,553,144,18),13),lab("pageLabel","NB. PAGES",rect(757,553,164,18),13)]
+ for j in range(8):
+  x,y,w,h=284,216+j*41,638,37
+  assert all(not(x<xx+ww and xx<x+w and y<yy+hh and yy<y+h) for _,_,xx,yy,ww,hh,_ in preset_items)
+  result.append(g.entry("presetRow"+str(j),"Button",g.button_data(f"preset_row_{j}_1.png",f"preset_row_{j}_0.png",j,8),rect(x,y,w,h),"Yes","Hide","Always",remap=[("Data",by[489].handle)]))
+ # The name and star labels are intentional nonfocus overlays on each selection surface.
  for i,x,y,w,h,size in preset_values():
   data=g.label_data("Value","ffe6b36c",size,"horizontallyCentred verticallyCentred")
   result.append(g.entry("presetRead"+str(i),"Label",data,rect(x,y,w,h),"No","Hide","Always",remap=[("Data",by[i].handle)]))
@@ -613,6 +623,8 @@ def preview(page,items):
    center("PAS JOUÉ" if i==363 else "NOTE MIDI + 1",x,492,340,20,13)
    center(by[i].display,x,518,340,34,18)
  if page=="PRÉRÉGLAGES":
+  for j in range(8):
+   with Image.open(out/f"preset_row_{j}_{int(j==0)}.png") as face:im.alpha_composite(face,(284,216+j*41))
   center("SONS",598,553,144,18,13);center("NB. PAGES",757,553,164,18,13)
   for i,x,y,w,h,size in preset_values():center(by[i].display,x,y,w,h,size)
  im=im.convert("RGB");im.save(preview_dir/(page+"-1280.png"))

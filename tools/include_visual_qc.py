@@ -12,4 +12,6 @@ with zipfile.ZipFile(archives[0],"a",zipfile.ZIP_DEFLATED) as z:
  f=p/"build"/"visual-qc"/"SELECTEURS-6-POSITIONS.png"
  with Image.open(f) as im:assert im.size==(768,232)
  z.write(f,"Documentation/"+f.name)
+ for report in ("preset-levels-before.csv","preset-levels-after.csv"):
+  z.write(Path(report),"Documentation/"+report)
  z.writestr("Documentation/LISEZ-MOI.txt","Aperçus statiques basés sur les valeurs par défaut du SDK, pas des captures MPC.\nNe copier que le dossier du plugin dans VST2 Plugins.\n")
