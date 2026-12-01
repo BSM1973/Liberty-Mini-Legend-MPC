@@ -1,5 +1,6 @@
 from pathlib import Path
 import sys,math,random
+from PIL import ImageFilter
 from PIL import Image,ImageDraw,ImageFont
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"sdk/tools"))
@@ -18,34 +19,38 @@ def background(name,sections):
   for x in range(1280):
    if x<18 or x>=1262:
     xx=x if x<18 else 1279-x
-    grain=12*math.sin(xx*2.7+.23*math.sin(y*.025))+7*math.sin(xx*.9+y*.004)+3*rng.random()
-    edge=0.58+0.42*min(1,xx/5)
-    pix[x,y]=tuple(max(0,min(255,int((b+grain)*edge))) for b in (146,96,60))
+    grain=9*math.sin(xx*2.7+.23*math.sin(y*.025))+10*math.sin(xx*.9+y*.004)+4*math.sin(xx*7+y*.018)+3*rng.random()
+    edge=0.56+0.44*min(1,xx/5)
+    pix[x,y]=tuple(max(0,min(255,int((b+grain)*edge))) for b in (156,108,76))
    else:
-    c=29+3*math.sin(y*2.8)+2*math.cos(y*.11)+2*rng.random()
+    c=28+2.6*math.sin(y*2.8)+2*math.cos(y*.11)+2*rng.random()+3*math.sin(math.pi*x/1280)
     pix[x,y]=(int(c+3),int(c+1),int(c-1))
  d=ImageDraw.Draw(im)
+ d.line((18,0,18,627),fill="#0b0907",width=3)
+ d.line((1261,0,1261,627),fill="#0b0907",width=3)
  d.rounded_rectangle((20,7,1259,67),radius=6,outline="#8b7554",width=2)
  d.rounded_rectangle((28,14,68,57),radius=3,fill="#30281e",outline="#d3ab6e",width=2)
  d.line([(37,23),(37,47),(52,47)],fill="#e1be83",width=2)
  d.line([(43,23),(51,39),(62,23)],fill="#e1be83",width=2)
- d.text((82,13),"L I B E R T Y   M U S I C   S O F T W A R E",font=font(11),fill="#d3ab6e")
- d.text((80,29),"LIBERTY MINI LEGEND",font=font(28),fill="#ede2c9",stroke_width=0)
+ d.text((82,13),"L I B E R T Y   M U S I C   S O F T W A R E",font=font(12),fill="#d3ab6e")
+ d.text((80,29),"LIBERTY MINI LEGEND",font=font(30),fill="#ede2c9",stroke_width=0)
  d.text((805,22),"SYNTHÉTISEUR ANALOGIQUE VIRTUEL",font=font(11),fill="#bba581",anchor="mm")
  d.text((805,42),"L’ÂME DE LA SYNTHÈSE ANALOGIQUE",font=font(10),fill="#9c8b70",anchor="mm")
  d.text((1244,36),"MPC EDITION  /  "+name,font=font(13),fill="#d3ab6e",anchor="ra")
  for i,(title,x,w) in enumerate(sections):
   d.rounded_rectangle((x,78,x+w,608),radius=4,outline="#756652",width=2)
+  d.line((x+3,79,x+w-3,79),fill="#ab9473")
+  d.line((x+w-1,83,x+w-1,604),fill="#161412",width=2)
   # Brushed finish inside the module. Never bake interactive controls into the panel.
   for y in range(112,607):
-   c=39+int(2*math.sin(y*2.6))+int(2*math.cos(y*.009))
+   c=37+int(2*math.sin(y*2.6))+int(4*math.cos((y-112)*.004))
    d.line((x+2,y,x+w-2,y),fill=(c+3,c+1,c-1))
   for y in range(80,112):
    c=54-int((y-80)*.35)
    d.line((x+2,y,x+w-2,y),fill=(c+3,c,c-4))
   d.rectangle((x+7,85,x+28,105),outline="#a88859")
   d.text((x+17,95),f"{i+1:02d}",font=font(10),fill="#d3ab6e",anchor="mm")
-  d.text((x+35,95),title,font=font(13),fill="#e8d9bc",anchor="lm")
+  d.text((x+35,95),title,font=font(14),fill="#e8d9bc",anchor="lm")
   for xx in (x+5,x+w-5):
    for yy in (116,602):
     d.ellipse((xx-2,yy-2,xx+2,yy+2),fill="#a8936b")
@@ -55,10 +60,11 @@ def background(name,sections):
    d.line((230,y,512,y),fill="#685940")
   for label,x in (("OCTAVE",273),("FORME",369),("ACCORD",471)):
    d.text((x,124),label,font=font(11),fill="#c6a575",anchor="mm")
-  d.text((540,116),"NIVEAU  /  0 = COUPÉ",font=font(10),fill="#b69a73")
-  d.text((740,121),"FILTRE À TRANSISTORS   ·   LP 24 dB/OCT",font=font(10),fill="#c6a575")
-  d.text((740,249),"CONTOUR DU FILTRE",font=font(10),fill="#c6a575")
-  d.text((740,375),"CONTOUR D’AMPLITUDE",font=font(10),fill="#c6a575")
+  d.text((624,119),"0 = COUPÉ",font=font(10),fill="#b69a73",anchor="mm")
+  for y in (209,293,377,461,545):d.line((535,y,713,y),fill="#554b3b")
+  d.text((740,121),"FILTRE À TRANSISTORS   ·   LP 24 dB/OCT",font=font(11),fill="#c6a575")
+  d.text((740,249),"CONTOUR DU FILTRE",font=font(11),fill="#c6a575")
+  d.text((740,375),"CONTOUR D’AMPLITUDE",font=font(11),fill="#c6a575")
   for y in (243,369,495):
    d.line((738,y,1102,y),fill="#685940")
   d.rectangle((1130,477,1243,570),outline="#a58656",fill="#282218")
@@ -66,12 +72,20 @@ def background(name,sections):
   d.text((1186,520),"3 VCO",font=font(13),fill="#d3ab6e",anchor="mm")
   d.text((1186,541),"MONO",font=font(13),fill="#d3ab6e",anchor="mm")
  elif name=="LABO":
-  d.text((40,132),"DÉRIVE ET CALIBRATION",font=font(13),fill="#c6a575")
-  d.text((446,132),"ÉTAGES DE GAIN",font=font(13),fill="#c6a575")
+  for title,x,w,lines in [
+   ("Tension, température et phase",22,400,["Dérive lente de l’accord des VCO."]),
+   ("Étages de gain et réaction",428,510,["Saturation du mélangeur avant le filtre.", "Saturation de l’amplificateur après le filtre."]),
+   ("Expression MIDI",944,314,["Amplitude de la molette", "de hauteur en demi-tons."])]:
+   d.text((x+16,137),title,font=font(15),fill="#c6a575")
+   d.line((x+15,166,x+w-15,166),fill="#685940")
+   for k,line in enumerate(lines):
+    assert font(14).getlength(line)<w-32
+    d.text((x+16,372+24*k),line,font=font(14),fill="#c6b99f")
+  d.line((443,346,923,346),fill="#685940")
  im.save(out/(name+".png"))
 # Supersampled rotary graphics: knurled black rim, brushed metal cap, engraved markings.
 def rotary(sz,frames,filename,selector=False,wave=False):
- scale=3;N=sz*scale;cx=cy=(N-1)/2;r=N*.43
+ scale=4;N=sz*scale;cx=cy=(N-1)/2;r=N*.43
  sheet=Image.new("RGBA",(sz,sz*frames))
  for i in range(frames):
   a=Image.new("RGBA",(N,N));d=ImageDraw.Draw(a)
@@ -80,18 +94,24 @@ def rotary(sz,frames,filename,selector=False,wave=False):
   for n in range(11 if not selector else frames):
    th=math.radians(135+270*n/max(1,(10 if not selector else frames-1)))
    d.line((cx+r*.92*math.cos(th),cy+r*.92*math.sin(th),cx+r*1.10*math.cos(th),cy+r*1.10*math.sin(th)),fill="#ac9777",width=scale)
+  shadow=Image.new("RGBA",(N,N));sd=ImageDraw.Draw(shadow)
+  sd.ellipse((cx-r*.9,cy-r*.82+scale,cx+r*.9,cy+r*.99),fill=(0,0,0,220))
+  a=Image.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(2*scale)),a);d=ImageDraw.Draw(a)
   d.ellipse((cx-r*.89,cy-r*.80+3*scale,cx+r*.89,cy+r*.98),fill="#141210")
   d.ellipse((cx-r*.90,cy-r*.90,cx+r*.90,cy+r*.90),fill="#151514",outline="#696255",width=scale)
   for n in range(44):
    th=math.tau*n/44
    d.line((cx+r*.73*math.cos(th),cy+r*.73*math.sin(th),cx+r*.88*math.cos(th),cy+r*.88*math.sin(th)),fill=("#70695c" if n%2 else "#3d3b36"),width=scale)
   d.ellipse((cx-r*.71,cy-r*.71,cx+r*.71,cy+r*.71),fill="#20211e",outline="#35332d",width=scale)
+  d.arc((cx-r*.89,cy-r*.89,cx+r*.89,cy+r*.89),195,310,fill="#9a9180",width=scale)
+  d.arc((cx-r*.69,cy-r*.69,cx+r*.69,cy+r*.69),15,145,fill="#11110f",width=scale*2)
   cap=r*(.45 if not selector else .32)
   # metallic centre, shaded and brushed
   for yy in range(int(cy-cap),int(cy+cap)+1):
    half=math.sqrt(max(0,cap*cap-(yy-cy)**2))
-   v=int(184+29*(cy-yy)/cap+5*math.sin(yy*.7))
+   v=int(184+32*(cy-yy)/cap+6*math.sin(yy*.7)+2*math.sin(yy*2.1))
    d.line((cx-half,yy,cx+half,yy),fill=(v,v-5,v-18))
+  d.ellipse((cx-cap,cy-cap,cx+cap,cy+cap),outline="#a79a7f",width=scale)
   if selector:
    length=r*.61;th=t
    d.line((cx-length*.5*math.cos(th),cy-length*.5*math.sin(th),cx+length*math.cos(th),cy+length*math.sin(th)),fill="#d8cbb1",width=scale*5)
@@ -105,6 +125,8 @@ def rotary(sz,frames,filename,selector=False,wave=False):
   sheet.paste(a.resize((sz,sz),Image.Resampling.LANCZOS),(0,i*sz))
  sheet.save(out/filename)
 rotary(72,127,"knob.png")
+rotary(96,127,"knob_large.png")
+rotary(112,127,"knob_lab.png")
 rotary(52,127,"knob_small.png")
 rotary(62,6,"octave.png",True)
 rotary(62,6,"wave.png",True,True)
@@ -121,25 +143,25 @@ a=Image.new("RGBA",(160,34));d=ImageDraw.Draw(a)
 d.rounded_rectangle((0,0,159,33),radius=4,fill="#211b14",outline="#947c57",width=2)
 d.line((144,12,149,17,154,12),fill="#d2c2a0",width=2);a.save(out/"selector.png")
 defs=[];tabs=[];maps=[]
-def lab(n,t,xy,size=13,color="ffe6d7b8",mode="Text"):
+def lab(n,t,xy,size=14,color="ffe6d7b8",mode="Text"):
  return g.entry(n,"Label",g.label_data(mode,color,size,"horizontallyCentred verticallyCentred",t),xy,"No","Show","Always")
 def control(i,title,x,y,w,h,kind):
  assert 0<=x<x+w<=1280 and 112<=y<y+h<=608
  name="control"+str(i)
  # Focus highlight follows native host focus, not a fabricated indicator.
  parts=[g.entry("focus","Focus",g.focus_data("ffbd955c"),rect(0,0,w,h),"No","Show","WhenFocussed")]
- if kind in ("knob","small","oct","wave"):
-  sz,frames,asset={"knob":(72,127,"knob.png"),"small":(52,127,"knob_small.png"),"oct":(62,6,"octave.png"),"wave":(62,6,"wave.png")}[kind]
-  parts += [g.entry("knob","Knob",g.knob_filmstrip_data(asset,frames,"Vertical"),rect((w-sz)//2,0,sz,sz),"No","Show","Always"),lab("name",title,rect(0,sz,w,16),12)]
+ if kind in ("knob","small","oct","wave","large","lab"):
+  sz,frames,asset={"knob":(72,127,"knob.png"),"small":(52,127,"knob_small.png"),"oct":(62,6,"octave.png"),"wave":(62,6,"wave.png"),"large":(96,127,"knob_large.png"),"lab":(112,127,"knob_lab.png")}[kind]
+  parts += [g.entry("knob","Knob",g.knob_filmstrip_data(asset,frames,"Vertical"),rect((w-sz)//2,0,sz,sz),"No","Show","Always"),lab("name",title,rect(0,sz,w,16),13)]
   # Waveform value is drawn as a glyph in the filmstrip; the native popup contains its full name.
-  if kind!="wave":parts.append(lab("value","",rect(0,sz+16,w,16),13,mode="Value"))
+  if kind!="wave":parts.append(lab("value","",rect(0,sz+16,w,16),14,mode="Value"))
   overlay="menu overlay" if kind in ("oct","wave") else "knob overlay"
  elif kind=="toggle":
-  parts += [g.entry("switch","Button",g.button_data("switch_1.png","switch_0.png",1,1),rect((w-64)//2,0,64,32),"No","Show","Always"),lab("name",title,rect(0,33,w,18),12)]
+  parts += [g.entry("switch","Button",g.button_data("switch_1.png","switch_0.png",1,1),rect((w-64)//2,0,64,32),"No","Show","Always"),lab("name",title,rect(0,33,w,18),13)]
   overlay="menu overlay"
  else:
   fw=min(w-6,160);fx=(w-fw)//2
-  parts += [lab("name",title,rect(0,0,w,18),12),g.entry("face","Image",o(("version",2),("imageType","Regular"),("colour","0"),("image","selector.png")),rect(fx,19,fw,34),"No","Show","Always"),lab("value","",rect(fx+2,19,fw-18,34),15,mode="Value")]
+  parts += [lab("name",title,rect(0,0,w,18),13),g.entry("face","Image",o(("version",2),("imageType","Regular"),("colour","0"),("image","selector.png")),rect(fx,19,fw,34),"No","Show","Always"),lab("value","",rect(fx+2,19,fw-18,34),15,mode="Value")]
   overlay="menu overlay"
  defs.append(o(("key",name),("value",g.component_definition(g.control_actions(overlay,kind!="toggle"),parts,"00000000"))))
  return g.entry(name,name,o(("version",1),("handleName","Data")),rect(x,y,w,h),"Yes","Hide","Always",remap=[("Data",by[i].handle)])
@@ -156,10 +178,10 @@ main=[
 (22,"COUPURE",735,134,122,104,"knob"),(23,"RÉSONANCE",859,134,122,104,"knob"),(24,"CONTOUR",983,134,122,104,"knob"),
 (25,"ATTAQUE",735,260,122,104,"knob"),(26,"DÉCLIN",859,260,122,104,"knob"),(27,"MAINTIEN",983,260,122,104,"knob"),
 (28,"ATTAQUE",735,386,122,104,"knob"),(29,"DÉCLIN",859,386,122,104,"knob"),(30,"MAINTIEN",983,386,122,104,"knob"),
-(31,"SUIVI CLAVIER",748,501,152,104,"knob"),(32,"DÉCLIN ACTIF",935,519,165,51,"toggle"),(33,"VOLUME",1122,178,130,104,"knob")]
+(31,"SUIVI CLAVIER",748,501,152,104,"knob"),(32,"DÉCLIN ACTIF",935,519,165,51,"toggle"),(33,"VOLUME",1122,175,130,128,"large")]
 # Mixer has five compact rows, with separate last selector. Avoid any intersection.
 main=[(i,t,x,y if i not in (16,17,18,19,20) else 127+(i-16)*84,w,h,k) for i,t,x,y,w,h,k in main]
-labo=[(34,"DÉRIVE VCO",100,178,240,104,"knob"),(35,"SAT. MIXEUR",455,178,220,104,"knob"),(36,"SAT. VCA",690,178,220,104,"knob"),(37,"PITCH BEND",978,178,240,104,"knob")]
+labo=[(34,"DÉRIVE VCO",100,188,240,144,"lab"),(35,"SATURATION MIXEUR",455,188,220,144,"lab"),(36,"SATURATION VCA",690,188,220,144,"lab"),(37,"COURSE PITCH BEND",978,188,240,144,"lab")]
 def add_page(name,idx,items,ql):
  for j,a in enumerate(items):
   _,_,x,y,w,h,_=a
@@ -169,17 +191,17 @@ def add_page(name,idx,items,ql):
  children=[control(*c) for c in items]
  tabs.append(o(("version",1),("tabName",name),("fnKeyIndex",idx),("fnKeySubIndex",0),("componentDefinition",g.component_definition([],children,"ff211e1a",bg_image=name+".png")),("qlinkBoundsData",[])))
  maps.append(o(("Tab",idx+1),("SubTab",1),("Bank Direction","Column"),("Q-Links",g.Obj(("Q-Link %d"%(j+1),ql[j] if j<len(ql) else -1) for j in range(16)))))
-ql=[22,23,24,33,16,17,18,20,25,26,27,31,28,29,30,1]
+ql=[22,23,24,31,16,17,18,19,25,26,27,32,28,29,30,33]
 add_page("PRINCIPAL",0,main,ql);add_page("LABO",1,labo,[34,35,36,37])
 assert sorted(c[0] for c in main+labo)==list(range(38))
 # Geometry and asset QA, including minimum native touch region and correct frame counts.
 for item in main+labo:
  i,t,x,y,w,h,k=item
  assert w>=88 and h>=51,(i,w,h)
- assert font(12).getlength(t)<=w-2,(i,t)
- height={"knob":104,"small":84,"oct":94,"wave":78,"toggle":51,"menu":53}[k]
+ assert font(13).getlength(t)<=w-2,(i,t)
+ height={"knob":104,"small":84,"oct":94,"wave":78,"toggle":51,"menu":53,"large":128,"lab":144}[k]
  assert height<=h,(i,height,h)
-for file,frames in [("knob.png",127),("knob_small.png",127),("octave.png",6),("wave.png",6)]:
+for file,frames in [("knob.png",127),("knob_small.png",127),("octave.png",6),("wave.png",6),("knob_large.png",127),("knob_lab.png",127)]:
  with Image.open(out/file) as im:assert im.height==frames*im.width,(file,im.size)
 assert len(ql)==16 and len(set(ql))==16 and set(ql)<=set(c[0] for c in main)
 assert len(tabs)==len(maps)==2
@@ -189,4 +211,36 @@ repl=[o(("key",p.handle),("value",list(p.choices))) for p in params if p.is_disc
 tui=o(("pageData",o(("version",1),("componentDefinitions",o(("version",2),("importFiles",[]),("localComponentDefinitions",defs))),("replacementStrings",repl),("info",o(("version",1),("type","CompleteDescription"))),("tabs",tabs))))
 q=o(("version",4),("info",o(("version",1),("type","CompleteDescription"))),("Screen Mode Q-Links",o(("version",4),("map",maps))),("Program Mode Q-Links",g.Obj(("Q-Link %d"%(i+1),ql[i]) for i in range(16))))
 for n,v in [("TUI.json",tui),("Q-Links.json",q)]: (out/n).write_text(g.dump_json(v)+"\n",encoding="utf-8")
-print("PASS: 38 bound controls, 2 pages, 20 Q-Link mappings, nonoverlapping touch rectangles, 4 filmstrips, 38 label/child-size checks")
+print("PASS: 38 bound controls, 2 pages, 20 Q-Link mappings, nonoverlapping touch rectangles, 6 filmstrips, 38 label/child-size checks")
+
+# Static QC renders, not MPC screenshots. Use exact native parameter defaults.
+preview_dir=P/"build"/"visual-qc";preview_dir.mkdir(exist_ok=True)
+def preview(page,items):
+ im=Image.open(out/(page+".png")).convert("RGBA");d=ImageDraw.Draw(im)
+ def center(text,x,y,w,h,size=13):
+  f=font(size)
+  while f.getlength(text)>w-2 and size>9:
+   size-=1;f=font(size)
+  assert f.getlength(text)<=w-2,(page,text,w)
+  d.text((x+w/2,y+h/2),text,font=f,fill="#e6d7b8",anchor="mm")
+ for i,t,x,y,w,h,k in items:
+  p=by[i];assert p.default is not None
+  if k in ("knob","small","oct","wave","large","lab"):
+   sz,frames,asset={"knob":(72,127,"knob.png"),"small":(52,127,"knob_small.png"),"oct":(62,6,"octave.png"),"wave":(62,6,"wave.png"),"large":(96,127,"knob_large.png"),"lab":(112,127,"knob_lab.png")}[k]
+   idx=max(0,min(frames-1,round(p.default*(frames-1))))
+   with Image.open(out/asset) as strip:frame=strip.crop((0,idx*sz,sz,(idx+1)*sz))
+   im.alpha_composite(frame,(x+(w-sz)//2,y))
+   center(t,x,y+sz,w,16,13)
+   if k!="wave":center(p.display,x,y+sz+16,w,16,14)
+  elif k=="toggle":
+   with Image.open(out/("switch_"+str(int(p.default>=.5))+".png")) as a:im.alpha_composite(a,(x+(w-64)//2,y))
+   center(t,x,y+33,w,18)
+  else:
+   fw=min(w-6,160);fx=(w-fw)//2
+   with Image.open(out/"selector.png") as a:im.alpha_composite(a.resize((fw,34)),(x+fx,y+19))
+   center(t,x,y,w,18)
+   center(p.display,x+fx+2,y+19,fw-18,34,15)
+ im=im.convert("RGB");im.save(preview_dir/(page+"-1280.png"))
+ im.resize((800,393),Image.Resampling.LANCZOS).save(preview_dir/(page+"-800.png"))
+preview("PRINCIPAL",main);preview("LABO",labo)
+print("PASS: four static QC previews generated from SDK defaults (1280 and 800 pixels wide)")

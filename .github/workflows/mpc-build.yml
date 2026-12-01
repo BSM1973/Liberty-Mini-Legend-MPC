@@ -26,9 +26,10 @@ jobs:
       - run: python tools/skin.py
       - run: python sdk/tools/build.py plugins/MiniLegend --target all
       - run: python sdk/tools/package.py plugins/MiniLegend
+      - run: python tools/include_visual_qc.py
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.1.1-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.1.2-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error

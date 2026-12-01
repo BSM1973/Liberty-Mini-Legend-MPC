@@ -1,4 +1,4 @@
-# LIBERTY MINI LEGEND — MPC EDITION v0.1.1-alpha
+# LIBERTY MINI LEGEND — MPC EDITION v0.1.2-alpha
 Liberty Music Software — synthétiseur analogique virtuel original pour MPC, indépendant de PluginMaker.ai. SDK inMusic épinglé à e78bad508a305a92443758eb2bc8b428e9e7a687 (même base que Infinity).
 
 ## Première étape : façade et moteur jouable
@@ -13,3 +13,6 @@ MPC OS 3.10.1+ External Plugin Support (bêta), ARM32 et ARM64, un seul ZIP dans
 
 ## v0.1.1 — Vintage Visual Perfection (first refinement)
 Façade MPC native 1280 × 628 : textures originales déterministes bois et métal brossé, logo graphique Liberty, cadres numérotés et contours séparés, potentiomètres haute résolution avec 127 images, sélecteurs rotatifs discrets d'octave et de forme (6 images liées au même paramètre et menu natif), mélangeur vertical, commandes de filtre et ampli en rangées. Surfaces tactiles mesurées (minimum 88 × 51 dans le layout), focus natif, contrôles de géométrie et correspondance des Q-Links. Aucun changement de synthèse, de paramètres, de programmes ou de valeurs par défaut ; seul le numéro de version interne change. Pas de clavier personnalisé : le SDK épinglé ne documente pas de widget générant les notes MIDI. Utiliser les pads/clavier natifs. Seuls PRINCIPAL et LABO sont exposés, les cinq autres onglets restent à implémenter avec leurs fonctions réelles. La reproduction des sept captures n'est donc pas terminée. Validation visuelle/tactile physique et comparatif acoustique toujours nécessaires. Les sélecteurs graphiques à six images doivent notamment être vérifiés sur l'écran réel.
+
+## v0.1.2 — Vintage Premium Interface
+Nouvelles finitions bois et métal, relief des boutons, potentiomètres 96 et 112 px pour volume et labo, typographie renforcée, séparation des cinq lignes de mixage, informations statiques exactes dans le labo, regroupements Q-Link par fonction. Les quatre aperçus de contrôle sont générés à partir des assets et valeurs par défaut remontées par host_sim à 1280 et 800 px de large ; ils sont inclus dans le ZIP unique sous Documentation/ et ne sont pas des captures natives. Aucun paramètre ni DSP modifié hors version. Les sept captures utilisateur restent la référence : seules deux pages réelles sont implémentées. Clavier personnalisé non documenté dans le SDK (voir docs/visual-reference.md) ; utilisation des pads et du clavier du système. Validation sur écrans physiques et fidélité complète non acquises.
