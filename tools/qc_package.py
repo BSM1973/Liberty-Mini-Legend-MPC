@@ -1,0 +1,16 @@
+from pathlib import Path
+import zipfile,json
+p=Path("plugins/MiniLegend")
+manifest=json.loads((p/"plugin.json").read_text())
+archives=list((p/"dist").glob("*.zip"))
+assert len(archives)==1,archives
+folder="Liberty Music Software - VST - Liberty Mini Legend/"
+with zipfile.ZipFile(archives[0]) as z:
+ assert z.testzip() is None
+ names=set(z.namelist())
+ for f in (manifest["file32"],manifest["file64"],"plugin.json","version.xml","Plugin Skins/TUI.json","Plugin Skins/Q-Links.json","Plugin Skins/knob.png","Plugin Skins/octave.png","Plugin Skins/wave.png"):
+  assert folder+f in names,f
+ for arch,elfclass,machine in [(manifest["file32"],1,40),(manifest["file64"],2,183)]:
+  header=z.read(folder+arch)[:64]
+  assert header[:4]==b"\x7fELF" and header[4]==elfclass and header[5]==1 and int.from_bytes(header[18:20],"little")==machine,arch
+ print("PASS: one ZIP, ARM32/ARM64 ELF headers, native TUI and Q-Links")

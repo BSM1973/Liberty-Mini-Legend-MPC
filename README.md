@@ -1,4 +1,4 @@
-# LIBERTY MINI LEGEND — MPC EDITION v0.1.0-alpha
+# LIBERTY MINI LEGEND — MPC EDITION v0.1.1-alpha
 Liberty Music Software — synthétiseur analogique virtuel original pour MPC, indépendant de PluginMaker.ai. SDK inMusic épinglé à e78bad508a305a92443758eb2bc8b428e9e7a687 (même base que Infinity).
 
 ## Première étape : façade et moteur jouable
@@ -10,3 +10,6 @@ Trois programmes natifs de démonstration + Init ; pas encore 200 sons. Pas enco
 
 ## Cible
 MPC OS 3.10.1+ External Plugin Support (bêta), ARM32 et ARM64, un seul ZIP dans Actions. Sauvegarder les projets avant essai. Aucun test sur MPC physique à ce stade. Validation statique et tests audio natifs distincts de l'écoute et des performances sur matériel.
+
+## v0.1.1 — Vintage Visual Perfection (first refinement)
+Façade MPC native 1280 × 628 : textures originales déterministes bois et métal brossé, logo graphique Liberty, cadres numérotés et contours séparés, potentiomètres haute résolution avec 127 images, sélecteurs rotatifs discrets d'octave et de forme (6 images liées au même paramètre et menu natif), mélangeur vertical, commandes de filtre et ampli en rangées. Surfaces tactiles mesurées (minimum 88 × 51 dans le layout), focus natif, contrôles de géométrie et correspondance des Q-Links. Aucun changement de synthèse, de paramètres, de programmes ou de valeurs par défaut ; seul le numéro de version interne change. Pas de clavier personnalisé : le SDK épinglé ne documente pas de widget générant les notes MIDI. Utiliser les pads/clavier natifs. Seuls PRINCIPAL et LABO sont exposés, les cinq autres onglets restent à implémenter avec leurs fonctions réelles. La reproduction des sept captures n'est donc pas terminée. Validation visuelle/tactile physique et comparatif acoustique toujours nécessaires. Les sélecteurs graphiques à six images doivent notamment être vérifiés sur l'écran réel.
