@@ -1,0 +1,15 @@
+# Qualification graphique — v0.1.21
+
+Comparaison visuelle des sept captures originales (2048×1351) avec les sept rendus statiques 1280×628 effectivement extraits du ZIP v0.1.20, build 46672370831, artefact 15502550919. La géométrie est adaptée à la zone native MPC, pas un redimensionnement pixel à pixel.
+
+| Interface | Éléments correspondants | Différences restant à traiter |
+|---|---|---|
+| PRINCIPAL | Cinq sections, trois VCO, mixeur à interrupteurs, contours, mesure de sortie | Clavier et molettes absents, proportions, boutons et sélecteurs différents |
+| LABO | Trois sections et paramètres analogiques disponibles | Profils de circuit et calibration avancée non disponibles |
+| MODULATION | Quatre colonnes LFO, sélecteurs, télémétrie | Référence plus compacte, affichage de phase différent, clavier absent |
+| ARPÉGIATEUR | Commandes de jeu, grille 2×8, éditeur par pas | Deux banques natives, éditeur sous la grille, pas de clavier ni de vraie liaison de notes |
+| EFFETS | Quatre modules visibles, bypass et ordre | Potentiomètres plus denses, deuxième banque adaptée, pas de clavier |
+| PRÉRÉGLAGES | Catégories, bibliothèque centrale, son chargé, favoris et A/B | Pagination de huit, recherche/écoute/utilisateur/import/export absents |
+| RÉGLAGES | Trois panneaux A/B/C et réglages MIDI/contours existants | Unisson, qualité variable, release indépendant, anglais et taille dynamique absents |
+
+v0.1.21 : cartouche SON CHARGÉ réel sur 13 pages, contraste métal et finition des potentiomètres harmonisés, deux Q-Links vers une commande non visible supprimés des banques arpège. Contrôle exhaustif des rectangles racine, enfants, liaisons, assets, NFC/UTF-8, Q-Links locaux, sous-pages et dimensions des PNG. Superpositions autorisées uniquement pour les éditeurs mutuellement exclusifs et les labels à l'intérieur de leurs propres boutons. Rapport CSV dans ZIP. Les tests de géométrie ne prouvent pas le comportement du firmware ni l'absence de débordement de toutes les valeurs dynamiques. La planche comparative reste un outil de revue, pas une certification. Ne pas clôturer la phase graphique avant approbation du propriétaire, tests physiques et décision sur les fonctions manquantes. Aucun passage à v0.2.

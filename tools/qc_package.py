@@ -11,6 +11,8 @@ with zipfile.ZipFile(archives[0]) as z:
  for name in ("meter_off.png","meter_peak.png","meter_rms.png"):assert folder+"Plugin Skins/"+name in names
  assert "Documentation/SELECTEURS-6-POSITIONS.png" in names
  assert "Documentation/7-INTERFACES-QC.png" in names
+ visual=z.read("Documentation/visual-qualification.csv").decode("utf-8").splitlines()
+ assert len(visual)==14 and all(line.endswith(",0") for line in visual[1:])
  for report,rows in (("preset-levels-before.csv",201),("preset-levels-after.csv",603)):
   lines=z.read("Documentation/"+report).decode("utf-8").splitlines()
   assert len(lines)==rows+1,(report,len(lines))

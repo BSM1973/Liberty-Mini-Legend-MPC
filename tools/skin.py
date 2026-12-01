@@ -34,9 +34,11 @@ def background(name,sections):
  d.line([(43,23),(51,39),(62,23)],fill="#e1be83",width=2)
  d.text((82,13),"L I B E R T Y   M U S I C   S O F T W A R E",font=font(12),fill="#d3ab6e")
  d.text((80,29),"LIBERTY MINI LEGEND",font=font(30),fill="#ede2c9",stroke_width=0)
- d.text((805,22),"SYNTHÉTISEUR ANALOGIQUE VIRTUEL",font=font(11),fill="#bba581",anchor="mm")
- d.text((805,42),"L’ÂME DE LA SYNTHÈSE ANALOGIQUE",font=font(10),fill="#9c8b70",anchor="mm")
- d.text((1244,36),"MPC EDITION  /  "+name,font=font(13),fill="#d3ab6e",anchor="ra")
+ d.text((781,22),"MPC EDITION · "+name,font=font(12),fill="#d3ab6e",anchor="mm")
+ d.text((781,42),"L’ÂME DE LA SYNTHÈSE ANALOGIQUE",font=font(10),fill="#bba581",anchor="mm")
+ # The reference's patch cartouche uses the actual preset-name parameter, not baked text.
+ d.rounded_rectangle((965,14,1249,59),radius=4,fill="#191611",outline="#927951",width=1)
+ d.text((979,18),"SON CHARGÉ",font=font(10),fill="#c6a575")
  top=164 if name in ("LABO","MODULATION","ADSR","MATRICE 01-08","MATRICE 09-16") else 210 if name in ("EFFETS","COULEUR") else 164 if name=="RÉGLAGES" else 150 if name=="PRÉRÉGLAGES" else 78
  if name=="RÉGLAGES":
   d.rounded_rectangle((22,78,1258,153),radius=4,fill="#302b24",outline="#756652",width=2)
@@ -88,10 +90,10 @@ def background(name,sections):
   d.line((x+3,605,x+w-3,605),fill="#161412",width=2)
   # Brushed finish inside the module. Never bake interactive controls into the panel.
   for y in range(top+34,607):
-   c=37+int(2*math.sin(y*2.6))+int(4*math.cos((y-top-34)*.004))
+   c=31+int(2*math.sin(y*2.6))+int(5*math.cos((y-top-34)*.004))
    d.line((x+2,y,x+w-2,y),fill=(c+3,c+1,c-1))
   for y in range(top+2,top+34):
-   c=54-int((y-top-2)*.35)
+   c=49-int((y-top-2)*.35)
    d.line((x+2,y,x+w-2,y),fill=(c+3,c,c-4))
   d.rectangle((x+7,top+7,x+28,top+27),outline="#a88859")
   d.text((x+17,top+17),chr(65+i) if name in ("LABO","RÉGLAGES") else f"{i+1:02d}",font=font(10),fill="#d3ab6e",anchor="mm")
@@ -227,7 +229,7 @@ def background(name,sections):
   d.text((891,447),"de PRÉRÉGLAGES.",font=font(12),fill="#bba581")
   d.line((891,476,1240,476),fill="#685940")
   d.text((891,493),"Langue et dimensions fixes dans cette version.",font=font(11),fill="#bba581")
-  d.text((891,524),"Version 0.1.20 · ALPHA",font=font(14),fill="#e8d9bc")
+  d.text((891,524),"Version 0.1.21 · ALPHA",font=font(14),fill="#e8d9bc")
   d.text((891,553),"ARM32 / ARM64",font=font(12),fill="#c6a575")
  im.save(out/(name+".png"))
 # Supersampled rotary graphics: knurled black rim, brushed metal cap, engraved markings.
@@ -260,9 +262,10 @@ def rotary(sz,frames,filename,selector=False,wave=False):
   # metallic centre, shaded and brushed
   for yy in range(int(cy-cap),int(cy+cap)+1):
    half=math.sqrt(max(0,cap*cap-(yy-cy)**2))
-   v=int(184+32*(cy-yy)/cap+6*math.sin(yy*.7)+2*math.sin(yy*2.1))
+   v=int(166+32*(cy-yy)/cap+6*math.sin(yy*.7)+2*math.sin(yy*2.1))
    d.line((cx-half,yy,cx+half,yy),fill=(v,v-5,v-18))
   d.ellipse((cx-cap,cy-cap,cx+cap,cy+cap),outline="#a79a7f",width=scale)
+  d.arc((cx-cap*.86,cy-cap*.86,cx+cap*.86,cy+cap*.86),205,315,fill="#e1d3b8",width=scale)
   if selector:
    length=r*.61;th=t
    d.line((cx-length*.5*math.cos(th),cy-length*.5*math.sin(th),cx+length*math.cos(th),cy+length*math.sin(th)),fill="#d8cbb1",width=scale*5)
@@ -301,6 +304,7 @@ for state in (0,1):
  for y in range(7,25):
   v=50-int((y-7)*1.5);d.line((8,y,55,y),fill=(v+4,v,v-4))
  d.rounded_rectangle((26,13,39,19),radius=2,fill="#ffb05a" if state else "#4b3425")
+ if state:d.line((28,14,37,14),fill="#ffe2a6")
  a.save(out/("switch_"+str(state)+".png"))
 # A visible menu frame is paired with actual native menu overlays.
 a=Image.new("RGBA",(160,34));d=ImageDraw.Draw(a)
@@ -510,6 +514,7 @@ def add_page(name,idx,items,ql,focus_bounds=(),sub=0):
    _,_,xx,yy,ww,hh,_=b
    assert not (x<xx+ww and xx<x+w and y<yy+hh and yy<y+h),(a,b)
  children=[control(*c,name) for c in items]
+ children.append(g.entry("headerPatch","Label",g.label_data("Value","ffe6d7b8",15,"horizontallyCentred verticallyCentred"),rect(972,32,270,24),"No","Hide","Always",remap=[("Data",by[486].handle)]))
  if name=="PRINCIPAL":
   for x,y,w,h in ((1127,346,120,24),(1123,375,128,22)):
    assert all(not(x<xx+ww and xx<x+w and y<yy+hh and yy<y+h) for _,_,xx,yy,ww,hh,_ in items)
@@ -548,8 +553,8 @@ for bank,items in enumerate(matrix_pages):
  assert len(set(indices))==16 and set(indices)<=set(c[0] for c in items)
  add_page(("MATRICE 01-08","MATRICE 09-16")[bank],2,items,indices,sub=2+bank)
 for bank,items in enumerate(arp_pages):
- indices=[193,194,195,196,197,198,199,200,201,202,431,365,432,366,-1,-1]
- assert len(set(i for i in indices if i>=0))==14
+ indices=[193,194,195,196,197,198,199,200,201,202,431,365,432,-1,-1,-1]
+ assert len(set(i for i in indices if i>=0))==13
  add_page(("ARPÉGIATEUR","PAS 17-32")[bank],3,items,indices,sub=bank)
 add_page("MOTIFS",3,library,[365,366,193,196,198,199,433],sub=2)
 fx_ql=[437,443,452,457,438,444,453,458,439,445,454,459,441,449,455,461]
@@ -613,6 +618,7 @@ def preview(page,items):
    size-=1;f=font(size)
   assert f.getlength(text)<=w-2,(page,text,w)
   d.text((x+w/2,y+h/2),text,font=f,fill="#e6d7b8",anchor="mm")
+ center(by[486].display,972,32,270,24,15)
  for i,t,x,y,w,h,k in items:
   p=by[i];assert p.default is not None
   if k=="mix":

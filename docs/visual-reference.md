@@ -65,3 +65,6 @@ Sixième capture réexaminée : liste centrale, catégories à gauche, état du 
 
 ## v0.1.20
 Capture 07 ouverte et comparée : trois panneaux A/B/C, mode de jeu et oversampling en A, unisson et contours en B, langue et taille en C. Reprise des trois panneaux et des cartouches vintage, avec adaptation aux fonctions disponibles ; les neuf commandes utilisent des paramètres existants et les informations fixes ne ressemblent pas à des boutons. Les réglages de la référence non implémentés et le clavier inférieur ne sont pas simulés. Le septième écran est le deuxième sous-onglet de PRÉRÉGLAGES (sixième touche). Planche QC des sept écrans à partir des aperçus réels générés par skin.py. Aucune certification photographique ou tactile avant essais matériels.
+
+## v0.1.21
+Revue des sept captures et des sept rendus réels du ZIP v0.1.20. Voir docs/visual-qualification.md pour les écarts par interface. Cartouche de preset réel, finition et Q-Links corrigés. Contrôle de la géométrie complète par CI et rapport CSV. Validation finale non prononcée.
