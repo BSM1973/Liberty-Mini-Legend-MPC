@@ -44,11 +44,16 @@ def background(name,sections):
   d.text((56,115),"02",font=font(18),fill="#d3ab6e",anchor="mm")
   d.text((92,90),"COMPOSANTS & CALIBRATION",font=font(11),fill="#c6a575")
   d.text((92,108),"Laboratoire analogique",font=font(26),fill="#e8d9bc")
-  d.text((1236,116),"RÉGLAGES DU CIRCUIT ACTUEL",font=font(12),fill="#c6a575",anchor="rm")
+  d.rounded_rectangle((895,88,1244,143),radius=3,fill="#201b15",outline="#80694a")
+  d.text((912,99),"CIRCUIT ACTUEL",font=font(11),fill="#c6a575")
+  d.text((912,116),"ML-01 · BASE MONOPHONIQUE",font=font(14),fill="#e8d9bc")
+  # Identification only, not a selector.
  for i,(title,x,w) in enumerate(sections):
   d.rounded_rectangle((x,top,x+w,608),radius=4,outline="#756652",width=2)
   d.line((x+3,top+1,x+w-3,top+1),fill="#ab9473")
   d.line((x+w-1,top+5,x+w-1,604),fill="#161412",width=2)
+  d.line((x+3,top+35,x+3,604),fill="#554b3b")
+  d.line((x+3,605,x+w-3,605),fill="#161412",width=2)
   # Brushed finish inside the module. Never bake interactive controls into the panel.
   for y in range(top+34,607):
    c=37+int(2*math.sin(y*2.6))+int(4*math.cos((y-top-34)*.004))
@@ -86,9 +91,9 @@ def background(name,sections):
   d.text((1187,407),"CRÊTE · dBFS",font=font(10),fill="#bba581",anchor="mm")
  elif name=="LABO":
   for title,x,w,footer in [
-   ("Accord et dérive",22,440,"Accord en cents · désaccord en demi-tons"),
-   ("Étages de gain et réaction",468,440,"Saturation et boucle · échelle 0 à 10"),
-   ("Expression et contours",914,344,"Suivi clavier en % · course en demi-tons")]:
+   ("Accord et dérive",22,440,"Dérive : 0–20 cents · accords OSC : ±7 st"),
+   ("Étages de gain et réaction",468,440,"Gain et boucle : 0–10 · coupure : Hz"),
+   ("Expression et contours",914,344,"Suivi : 0–100 % · hauteur : 1–12 st")]:
    assert font(14).getlength(title)<w-32
    d.text((x+16,214),title,font=font(14),fill="#c6a575")
    d.line((x+15,233,x+w-15,233),fill="#685940")
@@ -229,11 +234,11 @@ main=[(i,t,x,y,w,h,k) if i not in (16,17,18,19,20) else (i,t,534,131+(i-16)*84,9
 main += [(38+j,"ACTIF",624,145+j*84,90,51,"toggle") for j in range(5)]
 # Existing DSP parameters are deliberately shared with PRINCIPAL, using distinct components per page.
 labo=[
-(34,"DÉRIVE VCO",42,243,192,144,"lab"),(0,"ACCORD GÉNÉRAL",248,243,192,144,"lab"),
-(11,"ACCORD OSC. 2",42,410,192,144,"lab"),(14,"ACCORD OSC. 3",248,410,192,144,"lab"),
+(34,"DÉRIVE VCO (ct)",42,243,192,144,"lab"),(0,"ACCORD (ct)",248,243,192,144,"lab"),
+(11,"ACCORD OSC. 2 (st)",42,410,192,144,"lab"),(14,"ACCORD OSC. 3 (st)",248,410,192,144,"lab"),
 (35,"SAT. MIXEUR",488,243,192,144,"lab"),(36,"SAT. VCA",694,243,192,144,"lab"),
 (20,"BOUCLE",488,410,192,144,"lab"),(22,"COUPURE (Hz)",694,410,192,144,"lab"),
-(37,"PITCH BEND",922,243,160,144,"lab"),(31,"SUIVI CLAVIER",1088,243,160,144,"lab"),
+(37,"HAUTEUR (st)",922,243,160,144,"lab"),(31,"SUIVI CLAVIER (%)",1088,243,160,144,"lab"),
 (5,"LEGATO",922,449,160,51,"toggle"),(32,"DÉCLIN ACTIF",1088,449,160,51,"toggle")]
 def meter_entries():
  # No focus, editing actions or Q-Link mapping. Framework cannot guarantee true read-only outside this UI.
@@ -241,7 +246,7 @@ def meter_entries():
  data=g.label_data("Value","ffe6d7b8",13,"horizontallyCentred verticallyCentred")
  return [g.entry("outputMeter","Meter",meter,rect(1127,346,120,24),"No","Hide","Always"),
          g.entry("outputPeak","Label",data,rect(1123,375,128,22),"No","Hide","Always",remap=[("Data",by[43].handle)])]
-def add_page(name,idx,items,ql):
+def add_page(name,idx,items,ql,focus_bounds=()):
  for j,a in enumerate(items):
   _,_,x,y,w,h,_=a
   for b in items[:j]:
@@ -252,15 +257,22 @@ def add_page(name,idx,items,ql):
   for x,y,w,h in ((1127,346,120,24),(1123,375,128,22)):
    assert all(not(x<xx+ww and xx<x+w and y<yy+hh and yy<y+h) for _,_,xx,yy,ww,hh,_ in items)
   children+=meter_entries()
- tabs.append(o(("version",1),("tabName",name),("fnKeyIndex",idx),("fnKeySubIndex",0),("componentDefinition",g.component_definition([],children,"ff211e1a",bg_image=name+".png")),("qlinkBoundsData",[])))
+ tabs.append(o(("version",1),("tabName",name),("fnKeyIndex",idx),("fnKeySubIndex",0),("componentDefinition",g.component_definition([],children,"ff211e1a",bg_image=name+".png")),("qlinkBoundsData",list(focus_bounds))))
  maps.append(o(("Tab",idx+1),("SubTab",1),("Bank Direction","Column"),("Q-Links",g.Obj(("Q-Link %d"%(j+1),ql[j] if j<len(ql) else -1) for j in range(16)))))
 ql=[22,23,24,31,16,17,18,19,25,26,27,32,28,29,30,33]
-lab_ql=[34,0,11,14,35,36,20,22,37,31,5,32]
-add_page("PRINCIPAL",0,main,ql);add_page("LABO",1,labo,lab_ql)
+lab_ql=[34,35,37,-1,0,36,31,-1,11,20,5,-1,14,22,32,-1]
+# Column-major physical bank: indexes g,g+4,g+8,g+12. Fourth column unassigned.
+lab_bounds=[rect(36,239,410,319),rect(482,239,410,319),rect(918,239,334,319),rect(0,0,0,0)]
+for bank in range(3):
+ ids={lab_ql[bank+4*j] for j in range(4)}
+ x,y,w,h=map(int,lab_bounds[bank].split())
+ enclosed={i for i,t,xx,yy,ww,hh,k in labo if x<=xx and y<=yy and xx+ww<=x+w and yy+hh<=y+h}
+ assert ids==enclosed,(bank,ids,enclosed)
+add_page("PRINCIPAL",0,main,ql);add_page("LABO",1,labo,lab_ql,lab_bounds)
 assert sorted(set(c[0] for c in main+labo))==list(range(43))
 assert len(set(c[0] for c in main))==len(main)
 assert len(set(c[0] for c in labo))==len(labo)
-assert len(set(lab_ql))==12 and set(lab_ql)==set(c[0] for c in labo)
+assert len(lab_ql)==16 and len([i for i in lab_ql if i>=0])==12 and set(i for i in lab_ql if i>=0)==set(c[0] for c in labo)
 assert all(by[i].kind=="bool" for i in range(38,43))
 assert all(not by[i].is_discrete for i in (43,44))
 # Geometry and asset QA, including minimum native touch region and correct frame counts.
@@ -287,11 +299,11 @@ for n,v in [("TUI.json",tui),("Q-Links.json",q)]:
  assert "\ufffd" not in payload and "Ã©" not in payload and "Ã‰" not in payload and "Â°" not in payload
  (out/n).write_text(payload+"\n",encoding="utf-8")
  assert (out/n).read_text(encoding="utf-8")==payload+"\n"
-for label in [c[1] for c in main+labo]+["Laboratoire analogique","RÉGLAGES DU CIRCUIT ACTUEL","DÉRIVE VCO","RÉSONANCE","DÉCLIN ACTIF","CRÊTE · dBFS"]:
+for label in [c[1] for c in main+labo]+["Laboratoire analogique","CIRCUIT ACTUEL","DÉRIVE VCO","RÉSONANCE","DÉCLIN ACTIF","CRÊTE · dBFS"]:
  assert label==unicodedata.normalize("NFC",label)
  assert "\ufffd" not in label
 print("PASS UTF-8 round trip and NFC visible labels (not firmware font validation)")
-print("PASS: 43 distinct playable parameters, 51 control placements, 2 pages, 28 Q-Link mappings, 6 filmstrips")
+print("PASS: 43 distinct playable parameters, 51 control placements, 2 pages, 28 Q-Link mappings, 3 LABO focus banks, 6 filmstrips")
 
 # Static QC renders, not MPC screenshots. Use exact native parameter defaults.
 preview_dir=P/"build"/"visual-qc";preview_dir.mkdir(exist_ok=True)
