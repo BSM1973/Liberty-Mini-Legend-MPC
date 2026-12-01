@@ -76,3 +76,6 @@ Septième interface RÉGLAGES, trois panneaux de la référence 07, deuxième so
 
 ## v0.1.21 — Vintage Graphical Final Qualification (en cours)
 Comparaison des sept références originales aux sept rendus du ZIP v0.1.20. Cartouche dynamique du son chargé sur toutes les pages, finition métal et potentiomètres harmonisée, correction des deux Q-Links de variation non visibles en arpégiateur. Nouveau contrôle de géométrie et intégrité des 13 pages, y compris les superpositions conditionnelles et les labels intentionnels, liaisons et assets, UTF-8/NFC, 26 PNG. Rapport visual-qualification.csv et revue docs/visual-qualification.md. Le moteur et les 525 paramètres sont conservés. Le clavier et les fonctionnalités manquantes restent ouverts ; aucun test MPC physique, aucune certification à 100 %, aucune transition à v0.2.
+
+## v0.1.22 — Vintage Visual Authenticity
+Refined panel bevels, rotary rim shadows, selector pointer contrast and menu framing. Existing native geometry, bindings and DSP retained. Added filmstrip size and adjacent-state pixel checks. No new comparison with original captures or physical MPC validation performed in this iteration. Visual approval remains mandatory before v0.2.

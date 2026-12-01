@@ -95,6 +95,10 @@ def background(name,sections):
   for y in range(top+2,top+34):
    c=49-int((y-top-2)*.35)
    d.line((x+2,y,x+w-2,y),fill=(c+3,c,c-4))
+  d.line((x+3,top+34,x+w-3,top+34),fill="#8b7658")
+  d.line((x+3,top+35,x+w-3,top+35),fill="#171411")
+  d.line((x+2,top+39,x+2,604),fill="#665945")
+  d.line((x+w-2,top+39,x+w-2,604),fill="#171411")
   d.rectangle((x+7,top+7,x+28,top+27),outline="#a88859")
   d.text((x+17,top+17),chr(65+i) if name in ("LABO","RÉGLAGES") else f"{i+1:02d}",font=font(10),fill="#d3ab6e",anchor="mm")
   d.text((x+35,top+17),title,font=font(14),fill="#e8d9bc",anchor="lm")
@@ -229,7 +233,7 @@ def background(name,sections):
   d.text((891,447),"de PRÉRÉGLAGES.",font=font(12),fill="#bba581")
   d.line((891,476,1240,476),fill="#685940")
   d.text((891,493),"Langue et dimensions fixes dans cette version.",font=font(11),fill="#bba581")
-  d.text((891,524),"Version 0.1.21 · ALPHA",font=font(14),fill="#e8d9bc")
+  d.text((891,524),"Version 0.1.22 · ALPHA",font=font(14),fill="#e8d9bc")
   d.text((891,553),"ARM32 / ARM64",font=font(12),fill="#c6a575")
  im.save(out/(name+".png"))
 # Supersampled rotary graphics: knurled black rim, brushed metal cap, engraved markings.
@@ -256,6 +260,7 @@ def rotary(sz,frames,filename,selector=False,wave=False):
    th=math.tau*n/44
    d.line((cx+r*.76*math.cos(th),cy+r*.76*math.sin(th),cx+r*.86*math.cos(th),cy+r*.86*math.sin(th)),fill="#918779" if math.sin(th)<-.3 else "#242320",width=scale)
   d.arc((cx-r*.89,cy-r*.89,cx+r*.89,cy+r*.89),195,310,fill="#9a9180",width=scale)
+  d.arc((cx-r*.82,cy-r*.82,cx+r*.82,cy+r*.82),20,150,fill="#100f0d",width=scale)
   d.arc((cx-r*.69,cy-r*.69,cx+r*.69,cy+r*.69),15,145,fill="#11110f",width=scale*2)
   d.arc((cx-r*.58,cy-r*.58,cx+r*.58,cy+r*.58),195,315,fill="#49443a",width=scale)
   cap=r*(.45 if not selector else .32)
@@ -268,7 +273,8 @@ def rotary(sz,frames,filename,selector=False,wave=False):
   d.arc((cx-cap*.86,cy-cap*.86,cx+cap*.86,cy+cap*.86),205,315,fill="#e1d3b8",width=scale)
   if selector:
    length=r*.61;th=t
-   d.line((cx-length*.5*math.cos(th),cy-length*.5*math.sin(th),cx+length*math.cos(th),cy+length*math.sin(th)),fill="#d8cbb1",width=scale*5)
+   d.line((cx-length*.5*math.cos(th),cy-length*.5*math.sin(th),cx+length*math.cos(th),cy+length*math.sin(th)),fill="#151310",width=scale*7)
+   d.line((cx-length*.5*math.cos(th),cy-length*.5*math.sin(th),cx+length*math.cos(th),cy+length*math.sin(th)),fill="#d8cbb1",width=scale*4)
    tx=cx+r*.82*math.cos(th);ty=cy+r*.82*math.sin(th)
    d.ellipse((tx-scale,ty-scale,tx+scale,ty+scale),fill="#f3d9a6")
   else:
@@ -309,6 +315,9 @@ for state in (0,1):
 # A visible menu frame is paired with actual native menu overlays.
 a=Image.new("RGBA",(160,34));d=ImageDraw.Draw(a)
 d.rounded_rectangle((0,0,159,33),radius=4,fill="#211b14",outline="#947c57",width=2)
+d.line((4,3,155,3),fill="#b39a70")
+d.line((4,30,155,30),fill="#100e0b")
+d.line((138,5,138,28),fill="#66543c")
 d.line((144,12,149,17,154,12),fill="#d2c2a0",width=2);a.save(out/"selector.png")
 # Meter: 20 segments spanning -60 to 0 dBFS; actual signal handles only.
 for filename,lit in (("meter_off.png",0),("meter_peak.png",1),("meter_rms.png",2)):

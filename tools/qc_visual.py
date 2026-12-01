@@ -62,6 +62,16 @@ for r in tui["replacementStrings"]:
  m=re.fullmatch(r"Parameter (\d+)",r["key"])
  assert m and 0<=int(m[1])<525,r["key"]
  assert r["value"],r["key"]
+# Verify actual filmstrip dimensions and that each adjacent state changes pixels.
+from PIL import ImageChops
+for asset,w,h,n in (("knob.png",72,72,127),("knob_large.png",96,96,127),("knob_lab.png",112,112,127),("knob_small.png",52,52,127),("octave.png",62,62,6),("wave.png",62,80,6)):
+ with Image.open(skin/asset) as im:
+  assert im.size==(w,h*n),asset
+  prev=None
+  for i in range(n):
+   frame=im.crop((0,i*h,w,(i+1)*h)).convert("RGB")
+   if prev is not None:assert ImageChops.difference(prev,frame).getbbox() is not None,(asset,i)
+   prev=frame
 report=[]
 for tab in tabs:
  page=tab["tabName"];entries=tab["componentDefinition"]["componentsData"]
