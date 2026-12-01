@@ -7,7 +7,7 @@ sys.path.insert(0,str(ROOT/"sdk/tools"))
 import gen_ui as g
 P=ROOT/"plugins/MiniLegend";out=P/"skins";out.mkdir(exist_ok=True)
 params=g.load_params(str(P/"build/params.json"));by={p.index:p for p in params}
-assert len(by)==38
+assert len(by)==43
 o=g.obj
 def rect(x,y,w,h):return f"{x} {y} {w} {h}"
 fontpath="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -60,7 +60,8 @@ def background(name,sections):
    d.line((230,y,512,y),fill="#685940")
   for label,x in (("OCTAVE",273),("FORME",369),("ACCORD",471)):
    d.text((x,124),label,font=font(11),fill="#c6a575",anchor="mm")
-  d.text((624,120),"NIVEAU DES SOURCES",font=font(10),fill="#b69a73",anchor="mm")
+  d.text((578,120),"NIVEAU",font=font(10),fill="#b69a73",anchor="mm")
+  d.text((670,120),"CIRCUIT",font=font(10),fill="#b69a73",anchor="mm")
   for y in (211,295,379,463,547):d.line((535,y,713,y),fill="#554b3b")
   d.text((740,121),"FILTRE À TRANSISTORS   ·   LP 24 dB/OCT",font=font(11),fill="#c6a575")
   d.text((740,249),"CONTOUR DU FILTRE",font=font(11),fill="#c6a575")
@@ -111,6 +112,9 @@ def rotary(sz,frames,filename,selector=False,wave=False):
    th=math.tau*n/44
    d.line((cx+r*.73*math.cos(th),cy+r*.73*math.sin(th),cx+r*.88*math.cos(th),cy+r*.88*math.sin(th)),fill=("#70695c" if n%2 else "#3d3b36"),width=scale)
   d.ellipse((cx-r*.71,cy-r*.71,cx+r*.71,cy+r*.71),fill="#20211e",outline="#35332d",width=scale)
+  for n in range(44):
+   th=math.tau*n/44
+   d.line((cx+r*.76*math.cos(th),cy+r*.76*math.sin(th),cx+r*.86*math.cos(th),cy+r*.86*math.sin(th)),fill="#918779" if math.sin(th)<-.3 else "#242320",width=scale)
   d.arc((cx-r*.89,cy-r*.89,cx+r*.89,cy+r*.89),195,310,fill="#9a9180",width=scale)
   d.arc((cx-r*.69,cy-r*.69,cx+r*.69,cy+r*.69),15,145,fill="#11110f",width=scale*2)
   cap=r*(.45 if not selector else .32)
@@ -170,7 +174,7 @@ def control(i,title,x,y,w,h,kind):
  # Focus highlight follows native host focus, not a fabricated indicator.
  parts=[g.entry("focus","Focus",g.focus_data("ffbd955c"),rect(0,0,w,h),"No","Show","WhenFocussed")]
  if kind=="mix":
-  parts += [g.entry("knob","Knob",g.knob_filmstrip_data("knob.png",127,"Vertical"),rect(0,5,72,72),"No","Show","Always"),lab("name",title,rect(76,15,w-76,20),13),lab("value","",rect(76,39,w-76,20),14,mode="Value")]
+  parts += [g.entry("knob","Knob",g.knob_filmstrip_data("knob_small.png",127,"Vertical"),rect((w-52)//2,0,52,52),"No","Show","Always"),lab("name",title,rect(0,52,w,13),12),lab("value","",rect(0,65,w,14),12,mode="Value")]
   overlay="knob overlay"
  elif kind=="wave":
   parts += [g.entry("knob","Knob",g.knob_filmstrip_data("wave.png",6,"Vertical"),rect((w-62)//2,0,62,80),"No","Show","Always"),lab("name",title,rect(0,80,w,14),12)]
@@ -205,7 +209,8 @@ main=[
 (28,"ATTAQUE",735,386,122,104,"knob"),(29,"DÉCLIN",859,386,122,104,"knob"),(30,"MAINTIEN",983,386,122,104,"knob"),
 (31,"SUIVI CLAVIER",748,501,152,104,"knob"),(32,"DÉCLIN ACTIF",935,519,165,51,"toggle"),(33,"VOLUME",1122,175,130,128,"large")]
 # Mixer has five compact rows, with separate last selector. Avoid any intersection.
-main=[(i,t,x,y,w,h,k) if i not in (16,17,18,19,20) else (i,t,534,131+(i-16)*84,180,79,"mix") for i,t,x,y,w,h,k in main]
+main=[(i,t,x,y,w,h,k) if i not in (16,17,18,19,20) else (i,t,534,131+(i-16)*84,90,79,"mix") for i,t,x,y,w,h,k in main]
+main += [(38+j,"ACTIF",624,145+j*84,90,51,"toggle") for j in range(5)]
 labo=[(34,"DÉRIVE VCO",100,188,240,144,"lab"),(35,"SATURATION MIXEUR",455,188,220,144,"lab"),(36,"SATURATION VCA",690,188,220,144,"lab"),(37,"COURSE PITCH BEND",978,188,240,144,"lab")]
 def add_page(name,idx,items,ql):
  for j,a in enumerate(items):
@@ -218,14 +223,15 @@ def add_page(name,idx,items,ql):
  maps.append(o(("Tab",idx+1),("SubTab",1),("Bank Direction","Column"),("Q-Links",g.Obj(("Q-Link %d"%(j+1),ql[j] if j<len(ql) else -1) for j in range(16)))))
 ql=[22,23,24,31,16,17,18,19,25,26,27,32,28,29,30,33]
 add_page("PRINCIPAL",0,main,ql);add_page("LABO",1,labo,[34,35,36,37])
-assert sorted(c[0] for c in main+labo)==list(range(38))
+assert sorted(c[0] for c in main+labo)==list(range(43))
+assert all(by[i].kind=="bool" for i in range(38,43))
 # Geometry and asset QA, including minimum native touch region and correct frame counts.
 for item in main+labo:
  i,t,x,y,w,h,k=item
  assert w>=88 and h>=51,(i,w,h)
  assert font(13).getlength(t)<=w-2,(i,t)
  height={"knob":104,"small":84,"oct":94,"wave":94,"toggle":51,"menu":53,"large":128,"lab":144,"mix":79}[k]
- if k=="mix":assert font(13).getlength(t)<=w-78
+ if k=="mix":assert font(12).getlength(t)<=w-2
  assert height<=h,(i,height,h)
 for file,frames in [("knob.png",127),("knob_small.png",127),("octave.png",6),("wave.png",6),("knob_large.png",127),("knob_lab.png",127)]:
  with Image.open(out/file) as im:
@@ -239,7 +245,7 @@ repl=[o(("key",p.handle),("value",list(p.choices))) for p in params if p.is_disc
 tui=o(("pageData",o(("version",1),("componentDefinitions",o(("version",2),("importFiles",[]),("localComponentDefinitions",defs))),("replacementStrings",repl),("info",o(("version",1),("type","CompleteDescription"))),("tabs",tabs))))
 q=o(("version",4),("info",o(("version",1),("type","CompleteDescription"))),("Screen Mode Q-Links",o(("version",4),("map",maps))),("Program Mode Q-Links",g.Obj(("Q-Link %d"%(i+1),ql[i]) for i in range(16))))
 for n,v in [("TUI.json",tui),("Q-Links.json",q)]: (out/n).write_text(g.dump_json(v)+"\n",encoding="utf-8")
-print("PASS: 38 bound controls, 2 pages, 20 Q-Link mappings, nonoverlapping touch rectangles, 6 filmstrips, 38 label/child-size checks")
+print("PASS: 43 bound controls, 2 pages, 20 Q-Link mappings, nonoverlapping touch rectangles, 6 filmstrips, 43 label/child-size checks")
 
 # Static QC renders, not MPC screenshots. Use exact native parameter defaults.
 preview_dir=P/"build"/"visual-qc";preview_dir.mkdir(exist_ok=True)
@@ -255,10 +261,10 @@ def preview(page,items):
   p=by[i];assert p.default is not None
   if k=="mix":
    idx=max(0,min(126,round(p.default*126)))
-   with Image.open(out/"knob.png") as strip:frame=strip.crop((0,idx*72,72,(idx+1)*72))
-   im.alpha_composite(frame,(x,y+5))
-   center(t,x+76,y+15,w-76,20,13)
-   center(p.display,x+76,y+39,w-76,20,14)
+   with Image.open(out/"knob_small.png") as strip:frame=strip.crop((0,idx*52,52,(idx+1)*52))
+   im.alpha_composite(frame,(x+(w-52)//2,y))
+   center(t,x,y+52,w,13,12)
+   center(p.display,x,y+65,w,14,12)
   elif k=="wave":
    idx=max(0,min(5,round(p.default*5)))
    with Image.open(out/"wave.png") as strip:frame=strip.crop((0,idx*80,62,(idx+1)*80))

@@ -1,4 +1,4 @@
-# LIBERTY MINI LEGEND — MPC EDITION v0.1.3-alpha
+# LIBERTY MINI LEGEND — MPC EDITION v0.1.4-alpha
 Liberty Music Software — synthétiseur analogique virtuel original pour MPC, indépendant de PluginMaker.ai. SDK inMusic épinglé à e78bad508a305a92443758eb2bc8b428e9e7a687 (même base que Infinity).
 
 ## Première étape : façade et moteur jouable
@@ -19,3 +19,6 @@ Nouvelles finitions bois et métal, relief des boutons, potentiomètres 96 et 11
 
 ## v0.1.3 — Vintage Graphical Authenticity
 Comparaison directe des aperçus statiques du ZIP v0.1.2 validé avec les sept références utilisateur : mélangeur vertical à gauche comme la façade de référence, étiquettes et valeurs à droite, séparateurs hors des commandes ; symboles des formes d'ondes sous le sélecteur au lieu de recouvrir la tête métallique ; indications de plages réelles dans LABO, identification mono et 2× DSP. Nouveau montage de contrôle des six formes et six octaves dans le même ZIP, sans artefact supplémentaire. Aucun changement de synthèse hors version, 38 paramètres inchangés. Validation physique, clavier et cinq autres pages restent ouverts. La planche des sélecteurs est statique, pas une capture MPC. Le mixeur de la référence comporte de vrais interrupteurs ON/OFF indépendants et la sortie un vu-mètre, non implémentés ici ; ne pas les simuler.
+
+## v0.1.4 — Vintage Hardware Design
+Cinq vrais interrupteurs indépendants de mélangeur (OSC 1, 2, 3, bruit, feedback), avec fondu de commutation de 5 ms, niveaux mémorisés et oscillateur 3 toujours disponible comme source de modulation. 38 identifiants historiques inchangés, cinq nouveaux identifiants en fin de liste, tous activés par défaut pour préserver le son d'origine ; les quatre programmes initialisent les cinq à ON. Le SDK restaure par identifiant : un projet ancien chargé sur une instance neuve conserve les défauts ON ; si réutilisation d'une instance déjà modifiée sans réinitialisation, les paramètres absents d'un ancien état peuvent conserver leur valeur précédente. À vérifier sur MPC. Nouveaux tests de silence, isolation, feedback et sauvegarde. Algorithmes VCO, filtre, enveloppes, saturation, oversampling inchangés. Le vu-mètre est documenté par le SDK mais exige un paramètre DSP ; mise à jour et lecture seule non garanties, aucun faux vu-mètre ajouté. Clavier et cinq onglets toujours ouverts. Pas de validation matérielle ou acoustique définitive.
