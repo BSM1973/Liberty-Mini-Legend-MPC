@@ -37,8 +37,15 @@ def background(name,sections):
  d.text((805,22),"SYNTHÉTISEUR ANALOGIQUE VIRTUEL",font=font(11),fill="#bba581",anchor="mm")
  d.text((805,42),"L’ÂME DE LA SYNTHÈSE ANALOGIQUE",font=font(10),fill="#9c8b70",anchor="mm")
  d.text((1244,36),"MPC EDITION  /  "+name,font=font(13),fill="#d3ab6e",anchor="ra")
- top=164 if name in ("LABO","MODULATION","ADSR","MATRICE 01-08","MATRICE 09-16") else 210 if name in ("EFFETS","COULEUR") else 150 if name=="PRÉRÉGLAGES" else 78
- if name=="PRÉRÉGLAGES":
+ top=164 if name in ("LABO","MODULATION","ADSR","MATRICE 01-08","MATRICE 09-16") else 210 if name in ("EFFETS","COULEUR") else 164 if name=="RÉGLAGES" else 150 if name=="PRÉRÉGLAGES" else 78
+ if name=="RÉGLAGES":
+  d.rounded_rectangle((22,78,1258,153),radius=4,fill="#302b24",outline="#756652",width=2)
+  d.rectangle((35,91,77,139),outline="#a88859",width=2)
+  d.text((56,115),"07",font=font(18),fill="#d3ab6e",anchor="mm")
+  d.text((92,90),"MOTEUR AUDIO & PRÉFÉRENCES",font=font(11),fill="#c6a575")
+  d.text((92,108),"Réglages",font=font(26),fill="#e8d9bc")
+  d.text((1236,116),"SERVICE TECHNIQUE",font=font(13),fill="#c6a575",anchor="rm")
+ elif name=="PRÉRÉGLAGES":
   d.rounded_rectangle((22,78,1258,140),radius=4,fill="#302b24",outline="#756652",width=2)
   d.text((40,90),"06 · BIBLIOTHÈQUE DE SONS",font=font(22),fill="#e8d9bc")
   d.text((1236,111),"INIT + 200 SONS D’USINE",font=font(14),fill="#c6a575",anchor="rm")
@@ -87,7 +94,7 @@ def background(name,sections):
    c=54-int((y-top-2)*.35)
    d.line((x+2,y,x+w-2,y),fill=(c+3,c,c-4))
   d.rectangle((x+7,top+7,x+28,top+27),outline="#a88859")
-  d.text((x+17,top+17),chr(65+i) if name=="LABO" else f"{i+1:02d}",font=font(10),fill="#d3ab6e",anchor="mm")
+  d.text((x+17,top+17),chr(65+i) if name in ("LABO","RÉGLAGES") else f"{i+1:02d}",font=font(10),fill="#d3ab6e",anchor="mm")
   d.text((x+35,top+17),title,font=font(14),fill="#e8d9bc",anchor="lm")
   for xx in (x+5,x+w-5):
    for yy in (top+38,602):
@@ -197,6 +204,31 @@ def background(name,sections):
     face.save(out/f"preset_row_{j}_{on}.png")
   d.text((953,194),"SON CHARGÉ",font=font(13),fill="#c6a575")
   d.text((951,563),"Favoris et A/B : propres au projet.",font=font(11),fill="#bba581")
+ if name=="RÉGLAGES":
+  def info(x,y,w,title,value):
+   d.text((x,y),title,font=font(11),fill="#c6a575")
+   d.text((x,y+19),value,font=font(15),fill="#e8d9bc")
+   d.line((x,y+43,x+w,y+43),fill="#685940")
+  info(39,218,360,"MODE DE JEU · FIXE","Mono classique")
+  info(39,273,360,"SURÉCHANTILLONNAGE · FIXE","2× interne")
+  d.text((39,340),"CONTRÔLE MIDI",font=font(12),fill="#d3ab6e")
+  d.text((39,543),"DSP : architecture analogique ML-01.",font=font(12),fill="#bba581")
+  d.text((39,566),"Pas de sélecteur de qualité variable.",font=font(12),fill="#bba581")
+  info(446,218,404,"VOIX DU MOTEUR · FIXE","1 voix · pas d’unisson")
+  info(446,273,404,"STÉRÉO","Synthèse mono · effets stéréo")
+  d.text((446,340),"CONTOURS ET CALIBRATION",font=font(12),fill="#d3ab6e")
+  d.text((446,543),"DECAY actif : relâchement lié au déclin.",font=font(12),fill="#bba581")
+  d.text((446,566),"DECAY inactif : relâchement rapide.",font=font(12),fill="#bba581")
+  info(891,218,349,"LANGUE DE L’INTERFACE","Français")
+  info(891,273,349,"SURFACE NATIVE MPC","1280 × 628")
+  info(891,328,349,"APERÇU DOCUMENTAIRE","800 × 393")
+  d.text((891,402),"Navigation par onglets natifs MPC.",font=font(12),fill="#bba581")
+  d.text((891,426),"RÉGLAGES : deuxième sous-onglet",font=font(12),fill="#bba581")
+  d.text((891,447),"de PRÉRÉGLAGES.",font=font(12),fill="#bba581")
+  d.line((891,476,1240,476),fill="#685940")
+  d.text((891,493),"Langue et dimensions fixes dans cette version.",font=font(11),fill="#bba581")
+  d.text((891,524),"Version 0.1.20 · ALPHA",font=font(14),fill="#e8d9bc")
+  d.text((891,553),"ARM32 / ARM64",font=font(12),fill="#c6a575")
  im.save(out/(name+".png"))
 # Supersampled rotary graphics: knurled black rim, brushed metal cap, engraved markings.
 def rotary(sz,frames,filename,selector=False,wave=False):
@@ -324,6 +356,7 @@ background("MOTIFS",[("NAVIGATEUR",22,805),("CATÉGORIES",833,425)])
 background("EFFETS",[("CHORUS ANALOGIQUE",22,306),("ÉCHO À BANDE",332,306),("PHASER ANALOGIQUE",642,306),("FLANGER VINTAGE",952,306)])
 background("COULEUR",[("SATURATION",22,306),("ÉGALISEUR",332,306),("COMPRESSEUR",642,306),("LIMITEUR",952,306)])
 background("PRÉRÉGLAGES",[("CATÉGORIES",22,246),("BIBLIOTHÈQUE",274,660),("SON COURANT",940,318)])
+background("RÉGLAGES",[("MOTEUR AUDIO",22,400),("VOIX & CONTOURS AVANCÉS",428,440),("INTERFACE",874,384)])
 main=[
 (0,"ACCORD",58,126,126,104,"knob"),(1,"GLISSÉ",28,240,92,104,"knob"),(2,"MÉLANGE",120,240,92,104,"knob"),
 (3,"OSC. MOD.",28,368,92,51,"toggle"),(4,"MOD. VCF",120,368,92,51,"toggle"),(5,"LEGATO",74,443,92,51,"toggle"),(6,"PRIORITÉ",28,535,184,56,"menu"),
@@ -459,6 +492,11 @@ def preset_reads():
   data=g.label_data("Value","ffe6b36c",size,"horizontallyCentred verticallyCentred")
   result.append(g.entry("presetRead"+str(i),"Label",data,rect(x,y,w,h),"No","Hide","Always",remap=[("Data",by[i].handle)]))
  return result
+settings_items=[
+ (6,"PRIORITÉ DES NOTES",38,365,178,56,"menu"),(37,"PITCH BEND (st)",224,365,182,56,"field"),
+ (5,"LEGATO",38,442,178,51,"toggle"),(1,"GLISSÉ (ms)",224,442,182,56,"field"),
+ (26,"DÉCLIN FILTRE (ms)",444,365,202,56,"field"),(29,"DÉCLIN AMPLI (ms)",654,365,198,56,"field"),
+ (32,"DÉCLIN ACTIF",444,442,132,51,"toggle"),(34,"DÉRIVE (ct)",582,442,128,56,"field"),(31,"SUIVI (%)",716,442,136,56,"field")]
 def meter_entries():
  # No focus, editing actions or Q-Link mapping. Framework cannot guarantee true read-only outside this UI.
  meter=o(("version",3),("direction","Right"),("invert",False),("inactiveImage","meter_off.png"),("peakImage","meter_peak.png"),("rmsImage","meter_rms.png"),("peakHandle",by[43].handle),("rmsHandle",by[44].handle),("peakHoldHandle","Hold/"+by[43].handle),("peakHoldSize",2),("peakHoldColour","ffe8d9bc"))
@@ -521,7 +559,10 @@ colour_ql=[463,468,475,482,464,469,476,483,465,470,477,484,466,473,480,485]
 add_page("COULEUR",4,colour_items,colour_ql,[rect(26+j*310,314,298,246) for j in range(4)],sub=1)
 assert len(colour_items)==26 and len(set(colour_ql))==16
 add_page("PRÉRÉGLAGES",5,preset_items,[487,488,489,493])
-all_items=main+labo+mod+adsr+matrix_pages[0]+matrix_pages[1]+arp_pages[0]+arp_pages[1]+library+[item for bank in range(2) for j in range(16) for item in editor_items(bank,j)]+effects_items+colour_items+preset_items
+# Preserve the existing six function-key banks; settings is the second native subtab of key 6.
+add_page("RÉGLAGES",5,settings_items,[6,26,29,37,5,32,34,1,31],sub=1)
+assert len(set(i for i,_,_,_,_,_,_ in settings_items))==9
+all_items=main+labo+mod+adsr+matrix_pages[0]+matrix_pages[1]+arp_pages[0]+arp_pages[1]+library+[item for bank in range(2) for j in range(16) for item in editor_items(bank,j)]+effects_items+colour_items+preset_items+settings_items
 assert len(adsr)==28 and len(set(adsr_ql))==16
 assert sorted(set(c[0] for c in all_items))==list(range(43))+list(range(45,73))+list(range(77,105))+list(range(109,177))+list(range(193,363))+list(range(365,367))+list(range(399,432))+[433]+list(range(434,486))+list(range(487,494))
 assert all(not by[i].is_discrete for i in range(105,109))
@@ -545,7 +586,7 @@ for file,frames in [("knob.png",127),("knob_small.png",127),("octave.png",6),("w
   assert im.height==frames*(80 if file=="wave.png" else im.width),(file,im.size)
   if file=="wave.png":assert im.width==62
 assert len(ql)==16 and len(set(ql))==16 and set(ql)<=set(c[0] for c in main)
-assert len(tabs)==len(maps)==12
+assert len(tabs)==len(maps)==13
 for n,typ,data in [("knob overlay","KnobOverlay",g.knob_overlay_data()),("menu overlay","MenuOverlay",g.menu_overlay_data())]:
  defs.append(o(("key",n),("value",g.overlay_component(typ,data,"ff211e1a"))))
 repl=[o(("key",p.handle),("value",list(p.choices))) for p in params if p.is_discrete]
@@ -560,7 +601,7 @@ for label in [c[1] for c in all_items]+["Laboratoire analogique","CIRCUIT ACTUEL
  assert label==unicodedata.normalize("NFC",label)
  assert "\ufffd" not in label
 print("PASS UTF-8 round trip and NFC visible labels (not firmware font validation)")
-print("PASS: native 2x8 grid, 32 mutually exclusive editors, 12 pages and all playable parameters bound")
+print("PASS: native 2x8 grid, 32 mutually exclusive editors, 13 pages and all playable parameters bound")
 
 # Static QC renders, not MPC screenshots. Use exact native parameter defaults.
 preview_dir=P/"build"/"visual-qc";preview_dir.mkdir(exist_ok=True)
@@ -634,8 +675,8 @@ preview("MATRICE 01-08",matrix_pages[0]);preview("MATRICE 09-16",matrix_pages[1]
 preview("ARPÉGIATEUR",arp_pages[0]+editor_items(0,0));preview("PAS 17-32",arp_pages[1]+editor_items(1,0))
 preview("MOTIFS",library)
 preview("EFFETS",effects_items);preview("COULEUR",colour_items)
-preview("PRÉRÉGLAGES",preset_items)
-print("PASS: twenty-four static QC previews generated from SDK defaults (1280 and 800 pixels wide)")
+preview("PRÉRÉGLAGES",preset_items);preview("RÉGLAGES",settings_items)
+print("PASS: twenty-six static QC previews generated from SDK defaults (1280 and 800 pixels wide)")
 
 # Inspect all discrete frames, not only the default patch. No additional artifact.
 with Image.open(out/"wave.png") as ws, Image.open(out/"octave.png") as os:

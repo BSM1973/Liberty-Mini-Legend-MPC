@@ -4,7 +4,7 @@ from PIL import Image
 p=Path("plugins/MiniLegend");archives=list((p/"dist").glob("*.zip"))
 assert len(archives)==1
 with zipfile.ZipFile(archives[0],"a",zipfile.ZIP_DEFLATED) as z:
- for page in ("PRINCIPAL","LABO","MODULATION","ADSR","MATRICE 01-08","MATRICE 09-16","ARPÉGIATEUR","PAS 17-32","MOTIFS","EFFETS","COULEUR","PRÉRÉGLAGES"):
+ for page in ("PRINCIPAL","LABO","MODULATION","ADSR","MATRICE 01-08","MATRICE 09-16","ARPÉGIATEUR","PAS 17-32","MOTIFS","EFFETS","COULEUR","PRÉRÉGLAGES","RÉGLAGES"):
   for width,height in ((1280,628),(800,393)):
    f=p/"build"/"visual-qc"/f"{page}-{width}.png"
    with Image.open(f) as im:assert im.size==(width,height)
@@ -12,6 +12,19 @@ with zipfile.ZipFile(archives[0],"a",zipfile.ZIP_DEFLATED) as z:
  f=p/"build"/"visual-qc"/"SELECTEURS-6-POSITIONS.png"
  with Image.open(f) as im:assert im.size==(768,232)
  z.write(f,"Documentation/"+f.name)
+ # Contact sheet uses the actual generated static QC previews, without synthetic controls.
+ from PIL import ImageDraw
+ pages=("PRINCIPAL","LABO","MODULATION","ARPÉGIATEUR","EFFETS","PRÉRÉGLAGES","RÉGLAGES")
+ sheet=Image.new("RGB",(1640,1720),"#211e1a")
+ draw=ImageDraw.Draw(sheet)
+ for i,page in enumerate(pages):
+  x=10+(i%2)*820;y=10+(i//2)*425
+  draw.text((x+4,y),page,fill="#e8d9bc")
+  with Image.open(p/"build"/"visual-qc"/f"{page}-800.png") as im:
+   sheet.paste(im.convert("RGB"),(x,y+22))
+ import io
+ buffer=io.BytesIO();sheet.save(buffer,format="PNG")
+ z.writestr("Documentation/7-INTERFACES-QC.png",buffer.getvalue())
  for report in ("preset-levels-before.csv","preset-levels-after.csv"):
   z.write(Path(report),"Documentation/"+report)
  z.writestr("Documentation/LISEZ-MOI.txt","Aperçus statiques basés sur les valeurs par défaut du SDK, pas des captures MPC.\nNe copier que le dossier du plugin dans VST2 Plugins.\n")
