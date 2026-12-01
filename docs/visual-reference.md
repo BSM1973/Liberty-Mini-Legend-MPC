@@ -41,3 +41,6 @@ Deux matrices avec sortie signée dynamique réelle, et quatre commutateurs PHAS
 
 ## v0.1.12
 ARPÉGIATEUR / PAS 17-32, fnKeyIndex 3, sous-pages 0/1, deux panneaux de huit lignes et bloc global à gauche. Aucun défilement. Pas et note en télémétrie réelle, pas de courbe ou de voyant fictif. Disposition adaptée au format MPC, non une reproduction photographique certifiée. Les aperçus statiques sont générés par CI ; essais matériels à réaliser.
+
+## v0.1.13
+Référence 04 examinée : commandes de jeu à gauche, grille 2x8 et éditeur de pas à droite, clavier inférieur. La version native conserve deux panneaux de huit lignes pour exposer les cinq réglages par pas, avec libellés PERSO. et indicateurs DSP réels, plus les sélecteurs de motifs et la page MOTIFS. Ce compromis tactile n'est pas la reproduction exacte de la capture. L'éditeur de pas sélectionné, tenue individuelle, fondamentale et clavier restent ouverts. Vérifier le glyphage du point, les accents et la télémétrie sur matériel.

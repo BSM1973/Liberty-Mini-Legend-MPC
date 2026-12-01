@@ -3,3 +3,6 @@ Référence utilisateur 04 : commandes de jeu à gauche, motif à 32 pas avec de
 
 ## v0.1.12
 Première implémentation du moteur interne et des 32 pas. Deux banques natives, commandes globales partagées. Les 100 motifs d'usine ne sont pas encore disponibles. Prévoir tests plus exhaustifs de maintien, changements de mode, seeks, boucle, note-off, vitesse et glissé, et affiner le rendu de référence. Le changement ON/OFF exige une nouvelle note, choix de sécurité temporaire.
+
+## v0.1.13
+Bibliothèque procédurale fixe, 10 familles et 10 variations, 32 pas chacun, sans chargement de fichier et sans mutation des paramètres personnalisés. Marqueur de lecture par pas, sélecteurs partagés et onglet MOTIFS. Le navigateur est par catégorie/variation, pas une liste de 100 noms uniques. Les paramètres de pas usine ne sont pas éditables directement. La référence comporte un éditeur du pas sélectionné, une tenue par pas et une note fondamentale ; ces éléments et le clavier tactile restent à reproduire. Le glide reste une interpolation depuis la hauteur précédente, pas un vrai tie. Test physique et écoute des 100 motifs indispensables.

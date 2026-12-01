@@ -1,0 +1,2 @@
+# EFFETS — préparation
+Étudier la cinquième capture originale avant implémentation. Conserver le signal sec strictement identique quand les effets sont désactivés. Préparer chaînes d'effets réels et contrôles natifs, buffers préalloués, lissage des paramètres, reset des queues et tests audio et état à 44,1/48/96 kHz. Aucune commande fictive, aucun effet activé dans cette phase. Ne pas engager v0.2 avant validation graphique.
