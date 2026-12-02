@@ -14,7 +14,7 @@ enum P { Tune, Glide, ModMix, OscMod, FilterMod, Legato, Priority,
  R1,W1,R2,W2,T2,R3,W3,T3,Track3,
  V1,V2,V3,Noise,Feedback,NoiseType,
  Cut,Res,Contour,FA,FD,FS,AA,AD,AS,Tracking,DecayOn,Volume,
- Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, AdsrBase=LfoReadBase+4, AdsrReadBase=AdsrBase+28, MatrixBase=AdsrReadBase+4, PhaseLockBase=MatrixBase+64, MatrixReadBase=PhaseLockBase+4, ArpBase=MatrixReadBase+16, ArpSteps=ArpBase+10, ArpReadBase=ArpSteps+160, ArpCategory=ArpReadBase+2, ArpVariation, ArpMarkerBase, ArpHoldBase=ArpMarkerBase+32, ArpRoot=ArpHoldBase+32, ArpSelected, ArpCopy, FxBypass, FxOrder, ChOn,ChRate,ChDepth,ChDelay,ChWidth,ChMix, EcOn,EcTime,EcFeedback,EcSat,EcWow,EcFlutter,EcSync,EcMix, PhOn,PhStages,PhRate,PhDepth,PhFeedback,PhMix, FlOn,FlRate,FlDepth,FlFeedback,FlDelay,FlMix, SatOn,SatDrive,SatTone,SatOutput,SatMix, EqOn,EqLow,EqMid,EqHigh,EqLowFreq,EqHighFreq,EqMix, CoOn,CoThreshold,CoRatio,CoAttack,CoRelease,CoMakeup,CoMix, LiOn,LiCeiling,LiRelease,LiInput,LiMix, PresetCurrent, PresetCategory, PresetPage, PresetRow, PresetLoad, PresetFavorite, PresetInit, PresetAB, FavoriteBase, PresetNames=FavoriteBase+13, PresetStars=PresetNames+8, PresetMatches=PresetStars+8, PresetPages, VcoEngine, VcoBehaviour, VcoCharacter, FilterEngine, LadderCompensation, LadderSaturation, MixerEngine, MixerCalibration, Count };
+ Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, AdsrBase=LfoReadBase+4, AdsrReadBase=AdsrBase+28, MatrixBase=AdsrReadBase+4, PhaseLockBase=MatrixBase+64, MatrixReadBase=PhaseLockBase+4, ArpBase=MatrixReadBase+16, ArpSteps=ArpBase+10, ArpReadBase=ArpSteps+160, ArpCategory=ArpReadBase+2, ArpVariation, ArpMarkerBase, ArpHoldBase=ArpMarkerBase+32, ArpRoot=ArpHoldBase+32, ArpSelected, ArpCopy, FxBypass, FxOrder, ChOn,ChRate,ChDepth,ChDelay,ChWidth,ChMix, EcOn,EcTime,EcFeedback,EcSat,EcWow,EcFlutter,EcSync,EcMix, PhOn,PhStages,PhRate,PhDepth,PhFeedback,PhMix, FlOn,FlRate,FlDepth,FlFeedback,FlDelay,FlMix, SatOn,SatDrive,SatTone,SatOutput,SatMix, EqOn,EqLow,EqMid,EqHigh,EqLowFreq,EqHighFreq,EqMix, CoOn,CoThreshold,CoRatio,CoAttack,CoRelease,CoMakeup,CoMix, LiOn,LiCeiling,LiRelease,LiInput,LiMix, PresetCurrent, PresetCategory, PresetPage, PresetRow, PresetLoad, PresetFavorite, PresetInit, PresetAB, FavoriteBase, PresetNames=FavoriteBase+13, PresetStars=PresetNames+8, PresetMatches=PresetStars+8, PresetPages, VcoEngine, VcoBehaviour, VcoCharacter, FilterEngine, LadderCompensation, LadderSaturation, MixerEngine, MixerCalibration, FeedbackEngine, Count };
 enum MatrixField { MatrixOn, MatrixSource, MatrixDest, MatrixDepth, MatrixStride };
 inline int matrixParam(int i,int field){return MatrixBase+i*MatrixStride+field;}
 constexpr int matrixSources=12,matrixDests=5;
@@ -632,6 +632,26 @@ struct MixerGain {
  }
  double headroom()const{return 1.-.25*double(blend);}
 };
+// Experimental AC-coupled pre-FX feedback return. No additional gain
+// beyond the existing feedback knob; the soft limiter bounds the return.
+struct FeedbackCircuit {
+ double dc=0,low=0,gain=0;
+ bool initialized=false;
+ uint64_t recoveries=0;
+ double step(double input,double target,double dcAlpha,double lowAlpha,double gainAlpha){
+  if(!std::isfinite(input)){dc=low=0;++recoveries;return 0.;}
+  input=std::clamp(input,-2.,2.);
+  target=std::clamp(target,0.,.9);
+  if(!initialized){gain=target;initialized=true;}
+  gain+=gainAlpha*(target-gain);
+  if(std::abs(target-gain)<1e-8)gain=target;
+  dc+=dcAlpha*(input-dc);
+  low+=lowAlpha*(input-dc-low);
+  const double v=1.6*low;
+  if(!std::isfinite(dc)||!std::isfinite(low)||!std::isfinite(gain)){dc=low=gain=0;initialized=false;++recoveries;return 0.;}
+  return gain*low/std::sqrt(1.+v*v);
+ }
+};
 struct Env {
  float val=0; int stage=0;
  void on(){stage=1;} void off(){if(stage)stage=4;}
@@ -645,7 +665,7 @@ struct Env {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=401;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=402;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;
@@ -778,6 +798,7 @@ public:
  auto saturation=mpc::choiceParam("laddersat","Sat. Ladder",{"Linéaire","Analogique"},0);saturation.automatable=false;addParam(saturation);
  auto mixerEngine=mpc::choiceParam("mixerengine","Moteur mixage",{"Historique","Vintage"},0);mixerEngine.automatable=false;addParam(mixerEngine);
  auto mixerCalibration=mpc::choiceParam("mixercalibration","Gain Vintage",{"Original","Calibré"},0);mixerCalibration.automatable=false;addParam(mixerCalibration);
+ auto feedbackEngine=mpc::choiceParam("feedbackengine","Circuit retour",{"Historique","Analogique"},0);feedbackEngine.automatable=false;addParam(feedbackEngine);
  for(auto& slot:abSlots)for(auto& x:slot)x.store(0,std::memory_order_relaxed);for(auto& v:abValid)v.store(false,std::memory_order_relaxed);
  std::vector<float> p={0,0,0,0,0,1,0,3,2,3,2,.05f,2,0,-.04f,1,7,5,4,0,0,0,2200,2,3,8,300,35,5,200,80,33,1,-12,2,2,1,2,1,1,1,1,1,-60,-60};
  for(int i=0;i<4;i++)p.insert(p.end(),{1.f,float(i),0.f,2.f,0.f,0.f,float(i==0?0:i==1?1:2)});
@@ -834,7 +855,7 @@ public:
 
  }
  void prepare(double rate,int)override{sr=std::clamp(rate,8000.,192000.);effects.prepare(sr);reset();}
- void reset()override{held={};ages={};clock=0;note=-1;key=-1;bend=wheel=0;pitch=target=60;osc={};thermalVco={};thermalCorrection={};vintageMix=0;mixerBlend=0;mixerGain={};filter={};ladder={};nonlinearLadder={};saturationMix=0;ladderControls={};ladderMix=0;ae={};fe={};pink=last=lastOsc=0;driftPhase=0;hist={};rng=1234567;for(int j=0;j<5;j++)sourceGate[j]=getBool(ml::On1+j)?1.f:0.f;meterPeak=-60;meterPower=0;set(ml::PeakMeter,-60);set(ml::RmsMeter,-60);lfoPhase={};lfoOut={};for(int i=0;i<4;i++){lfoAmount[i]=get(ml::lfoParam(i,ml::Depth))*.01f;set(ml::LfoReadBase+i,0);lfoRoute[i].reset(getInt(ml::lfoParam(i,ml::Destination)));waveMorph[i].reset(getInt(ml::lfoParam(i,ml::Shape)));envRoute[i].reset(getInt(ml::adsrParam(i,ml::EnvDest)));extraEnv[i]={};envAmount[i]=get(ml::adsrParam(i,ml::EnvDepth))*.01f;set(ml::AdsrReadBase+i,0);}heldCount=0;matrix={};velocities={};matrixVelocity=matrixBend=matrixPressure=0;for(int j=0;j<16;j++)set(ml::MatrixReadBase+j,0);arp={};set(ml::ArpReadBase,0);set(ml::ArpReadBase+1,0);for(int j=0;j<32;j++)set(ml::ArpMarkerBase+j,0);effects.clear();}
+ void reset()override{held={};ages={};clock=0;note=-1;key=-1;bend=wheel=0;pitch=target=60;osc={};thermalVco={};thermalCorrection={};vintageMix=0;mixerBlend=0;mixerGain={};feedbackCircuit={};feedbackBlend=0;filter={};ladder={};nonlinearLadder={};saturationMix=0;ladderControls={};ladderMix=0;ae={};fe={};pink=last=lastOsc=0;driftPhase=0;hist={};rng=1234567;for(int j=0;j<5;j++)sourceGate[j]=getBool(ml::On1+j)?1.f:0.f;meterPeak=-60;meterPower=0;set(ml::PeakMeter,-60);set(ml::RmsMeter,-60);lfoPhase={};lfoOut={};for(int i=0;i<4;i++){lfoAmount[i]=get(ml::lfoParam(i,ml::Depth))*.01f;set(ml::LfoReadBase+i,0);lfoRoute[i].reset(getInt(ml::lfoParam(i,ml::Destination)));waveMorph[i].reset(getInt(ml::lfoParam(i,ml::Shape)));envRoute[i].reset(getInt(ml::adsrParam(i,ml::EnvDest)));extraEnv[i]={};envAmount[i]=get(ml::adsrParam(i,ml::EnvDepth))*.01f;set(ml::AdsrReadBase+i,0);}heldCount=0;matrix={};velocities={};matrixVelocity=matrixBend=matrixPressure=0;for(int j=0;j<16;j++)set(ml::MatrixReadBase+j,0);arp={};set(ml::ArpReadBase,0);set(ml::ArpReadBase+1,0);for(int j=0;j<32;j++)set(ml::ArpMarkerBase+j,0);effects.clear();}
  void process(mpc::ProcessContext& ctx)override{
  using namespace ml; presetBrowser();const float fs=float(sr*2);
  auto coef=[&](float ms){return 1.f-std::exp(-4.6f/(fs*.001f*std::max(ms,1.f)));};
@@ -858,6 +879,10 @@ public:
  const bool saturateLadder=getInt(LadderSaturation)==1;
  const bool vintageMixer=getInt(MixerEngine)==1;
  const bool calibratedMixer=getInt(MixerCalibration)==1;
+ const bool analogFeedback=getInt(FeedbackEngine)==1;
+ const double feedbackDcAlpha=-std::expm1(-2.*3.14159265358979323846*15./fs);
+ const double feedbackLowAlpha=-std::expm1(-2.*3.14159265358979323846*6000./fs);
+ const double feedbackGainAlpha=-std::expm1(-1./(fs*.005));
  const float mixerAlpha=1.f-std::exp(-1.f/(fs*.005f));
  const std::array<double,4> mixerTargets{MixerGain::taper(v[0]),MixerGain::taper(v[1]),MixerGain::taper(v[2]),MixerGain::taper(noiseGain)};
  const float ladderAlpha=1.f-std::exp(-1.f/(fs*.005f));
@@ -1060,10 +1085,22 @@ public:
  float z=osc[j].next(oldD,waves[j],precisionVco,vcoRamp,preciseD,vintageMix);if(j==2)lastOsc=z;x+=z*v[j]*sourceGate[j];
  if(mixerActive)analogSum+=AnalogMixer::channel(double(z)*mixerGain.gain(v[j],j)*sourceGate[j],j);
  }
- x=clip(effectiveDrive*(x+noiseGain*noise*sourceGate[3]+gl*last*sourceGate[4])*.45f);
+ // Keep the old float and double arithmetic when the new return is off.
+ float returnFloat=gl*last;
+ double returnDouble=double(gl)*last;
+ if(analogFeedback||feedbackBlend!=0.f){
+  if(analogFeedback&&feedbackBlend==0.f)feedbackCircuit={};
+  const double coloredReturn=feedbackCircuit.step(last,gl,feedbackDcAlpha,feedbackLowAlpha,feedbackGainAlpha);
+  feedbackBlend=approach(feedbackBlend,analogFeedback?1.f:0.f,ladderRamp);
+  if(feedbackBlend!=0.f){
+   returnFloat=feedbackBlend==1.f?float(coloredReturn):returnFloat+(float(coloredReturn)-returnFloat)*feedbackBlend;
+   returnDouble=feedbackBlend==1.f?coloredReturn:returnDouble+(coloredReturn-returnDouble)*feedbackBlend;
+  }
+ }
+ x=clip(effectiveDrive*(x+noiseGain*noise*sourceGate[3]+returnFloat*sourceGate[4])*.45f);
  if(mixerActive){
   analogSum+=AnalogMixer::channel(mixerGain.gain(noiseGain,3)*noise*sourceGate[3],3);
-  analogSum+=AnalogMixer::channel(double(gl)*last*sourceGate[4],4);
+  analogSum+=AnalogMixer::channel(returnDouble*sourceGate[4],4);
   const float colored=AnalogMixer::bus(analogSum*mixerGain.headroom(),effectiveDrive);
   mixerBlend=approach(mixerBlend,vintageMixer?1.f:0.f,ladderRamp);
   if(mixerBlend!=0.f)x=mixerBlend==1.f?colored:x+(colored-x)*mixerBlend;
@@ -1130,6 +1167,7 @@ public:
  double testLadderK()const{return ladder.lastK;}
  uint64_t testLadderRecoveries()const{return ladder.recoveries;}
  uint64_t testNonlinearRecoveries()const{return nonlinearLadder.recoveries;}
+ uint64_t testFeedbackRecoveries()const{return feedbackCircuit.recoveries;}
 #endif
  void saveExtraState(std::vector<uint8_t>& out)override{
   out.insert(out.end(),{'M','L','A','B',1});
@@ -1215,7 +1253,7 @@ private:
  std::array<double,4> lfoPhase{};std::array<float,4> lfoOut{},lfoAmount{};
  float meterPeak=-60;double meterPower=0;
  std::array<float,5> sourceGate{1,1,1,1,1};
- double sr=48000;std::array<ml::VcoPair,3> osc{};ml::ThermalVco thermalVco{};std::array<float,3> thermalCorrection{};float vintageMix=0,mixerBlend=0;ml::MixerGain mixerGain{};std::array<float,4> filter{};ml::Ladder ladder{};ml::NonlinearLadder nonlinearLadder{};float saturationMix=0;ml::LadderControls ladderControls{};float ladderMix=0;std::array<float,7> hist{};
+ double sr=48000;std::array<ml::VcoPair,3> osc{};ml::ThermalVco thermalVco{};std::array<float,3> thermalCorrection{};float vintageMix=0,mixerBlend=0;ml::MixerGain mixerGain{};ml::FeedbackCircuit feedbackCircuit{};float feedbackBlend=0;std::array<float,4> filter{};ml::Ladder ladder{};ml::NonlinearLadder nonlinearLadder{};float saturationMix=0;ml::LadderControls ladderControls{};float ladderMix=0;std::array<float,7> hist{};
  std::array<std::array<bool,128>,16> held{};std::array<std::array<uint32_t,128>,16> ages{};uint32_t clock=0,rng=1234567;
  int note=-1,key=-1;float pitch=60,target=60,bend=0,wheel=0,pink=0,last=0,lastOsc=0,driftPhase=0;ml::Env ae{},fe{};
  void select(bool legato){

@@ -43,7 +43,7 @@ int main(){
  out<<std::setprecision(12)<<"host_rate,program,mode,rms_dbfs,peak_dbfs,relative_rms_db,ns_per_host_sample\n";
  stress<<std::setprecision(12)<<"host_rate,block_size,blocks,peak,energy\n";
  for(int rate:{44100,48000,96000}){
-  MiniLegend s;check(s.numParams()==533&&s.numPrograms()==201,"factory count");
+  MiniLegend s;check(s.numParams()==534&&s.numPrograms()==201,"factory count");
   for(int program=0;program<201;program++){
    double ref=0;
    for(int mode=0;mode<3;mode++){

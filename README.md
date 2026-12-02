@@ -136,3 +136,6 @@ Mélangeur Vintage optionnel : cinq entrées à compression statique indépendan
 
 ## v0.4.1 — Vintage Gain Staging
 Calibration Vintage optionnelle, courbe de quatre potentiomètres et réserve de 2,50 dB avant saturation du bus, lissage et fondu. Original/Historique conservés. 533 paramètres, 201 presets. Rapports de courbes, harmoniques, routage, timings et 10 WAV comparatifs si CI verte. Pas de modification du trajet feedback ; écoute et mesures MPC à qualifier.
+
+## v0.4.2 — Analog Feedback Circuit
+Retour analogique optionnel pré-effets, suppression DC, passe-bas, saturation douce bornée, lissage et fondu. Historique par défaut, 534 paramètres et 201 presets. 60 réponses, 9 stress et 54 rendus prévus. Aucun gain CPU ou authenticité matérielle revendiqués. Voir docs/analog-mixer-engine.md.
