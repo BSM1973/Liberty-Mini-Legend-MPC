@@ -72,6 +72,18 @@ for asset,w,h,n in (("knob.png",72,72,127),("knob_large.png",96,96,127),("knob_l
    frame=im.crop((0,i*h,w,(i+1)*h)).convert("RGB")
    if prev is not None:assert ImageChops.difference(prev,frame).getbbox() is not None,(asset,i)
    prev=frame
+# Qualify every actual graphic state used by the vintage selector and switch skins.
+for asset,n,w,h in (("switch_0.png",1,64,32),("switch_1.png",1,64,32)):
+ with Image.open(skin/asset) as im:assert im.size==(w,h),asset
+with Image.open(skin/"switch_0.png") as off, Image.open(skin/"switch_1.png") as on:
+ a,b=off.convert("RGB"),on.convert("RGB")
+ bbox=ImageChops.difference(a,b).getbbox()
+ assert bbox is not None and contained((bbox[0],bbox[1],bbox[2]-bbox[0],bbox[3]-bbox[1]),(24,11,18,11)),bbox
+# Each generated selector face must preserve its true size, not scale an arrow.
+for asset in skin.glob("selector_*_*.png"):
+ m=re.fullmatch(r"selector_(menu|field)_(\d+)\.png",asset.name)
+ assert m,asset.name
+ with Image.open(asset) as im:assert im.size==(int(m[2]),34),asset.name
 report=[]
 for tab in tabs:
  page=tab["tabName"];entries=tab["componentDefinition"]["componentsData"]
@@ -101,6 +113,18 @@ for tab in tabs:
   if allowed_overlay(a,b):
    overlays+=1;continue
   raise AssertionError((page,"overlap",name(a),name(b)))
+ if page=="PRINCIPAL":
+  for j in range(5):
+   channel=next(e for e in entries if name(e)=="PRINCIPAL_control"+str(16+j))
+   switch=next(e for e in entries if name(e)=="PRINCIPAL_control"+str(38+j))
+   assert rect(channel)==(534,131+j*84,112,79)
+   assert rect(switch)==(646,145+j*84,68,51)
+   assert ids(channel)=={16+j} and ids(switch)=={38+j}
+   parts=defs[channel["componentData"]["type"]]["componentsData"]
+   dial,label,value=(next(e for e in parts if name(e)==n) for n in ("knob","name","value"))
+   assert rect(dial)==(1,12,52,52)
+   assert rect(label)==(56,16,56,20) and rect(value)==(56,38,56,22)
+   assert not any(overlap(rect(a),rect(b)) for a,b in itertools.combinations((dial,label,value),2))
  if page in ("ARPÉGIATEUR","PAS 17-32"):
   assert sorted(conditional(e) for e in focus if conditional(e) is not None)==[j for j in range(16) for _ in range(6)]
   assert overlays==16

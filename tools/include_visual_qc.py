@@ -27,4 +27,5 @@ with zipfile.ZipFile(archives[0],"a",zipfile.ZIP_DEFLATED) as z:
  z.writestr("Documentation/7-INTERFACES-QC.png",buffer.getvalue())
  for report in ("preset-levels-before.csv","preset-levels-after.csv","visual-qualification.csv","text-qualification.csv","numeric-values.tsv"):
   z.write(Path(report),"Documentation/"+report)
+ z.write(Path("docs/mpc-hardware-qualification.md"),"Documentation/RECETTE-MPC.md")
  z.writestr("Documentation/LISEZ-MOI.txt","Aperçus statiques basés sur les valeurs par défaut du SDK, pas des captures MPC.\nNe copier que le dossier du plugin dans VST2 Plugins.\n")

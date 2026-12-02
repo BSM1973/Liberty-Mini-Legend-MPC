@@ -118,10 +118,12 @@ def background(name,sections):
   d.line((x+3,605,x+w-3,605),fill="#161412",width=2)
   # Brushed finish inside the module. Never bake interactive controls into the panel.
   for y in range(top+34,607):
-   c=31+int(2*math.sin(y*2.6))+int(5*math.cos((y-top-34)*.004))
+   # Layered anodized-metal face with subtle horizontal grain and vertical light falloff.
+   v=(y-top-34)/max(1,607-top-34)
+   c=30+int(2*math.sin(y*2.6))+int(5*(1-v))+int(1.5*math.sin(y*.19))
    d.line((x+2,y,x+w-2,y),fill=(c+3,c+1,c-1))
   for y in range(top+2,top+34):
-   c=49-int((y-top-2)*.35)
+   c=47-int((y-top-2)*.29)+int(3*math.sin((y-top-2)*.11))
    d.line((x+2,y,x+w-2,y),fill=(c+3,c,c-4))
   d.line((x+3,top+34,x+w-3,top+34),fill="#8b7658")
   d.line((x+3,top+35,x+w-3,top+35),fill="#171411")
@@ -129,7 +131,10 @@ def background(name,sections):
   d.line((x+w-2,top+39,x+w-2,604),fill="#171411")
   d.rectangle((x+7,top+7,x+28,top+27),outline="#a88859")
   d.text((x+17,top+17),chr(65+i) if name in ("LABO","RÉGLAGES") else f"{i+1:02d}",font=font(10),fill="#d3ab6e",anchor="mm")
-  d.text((x+35,top+17),title,font=font(14),fill="#f0e2c7",anchor="lm")
+  title_size=14
+  while title_size>10 and font(title_size).getlength(title)>w-43:title_size-=1
+  assert font(title_size).getlength(title)<=w-43,(name,title,w)
+  d.text((x+35,top+17),title,font=font(title_size),fill="#f0e2c7",anchor="lm")
   for xx in (x+5,x+w-5):
    for yy in (top+38,602):
     d.ellipse((xx-2,yy-2,xx+2,yy+2),fill="#a8936b")
@@ -139,8 +144,8 @@ def background(name,sections):
    d.line((230,y,512,y),fill="#685940")
   for label,x in (("OCTAVE",273),("FORME",369),("ACCORD",471)):
    d.text((x,124),label,font=font(11),fill="#d8bb8b",anchor="mm")
-  d.text((578,120),"NIVEAU",font=font(10),fill="#b69a73",anchor="mm")
-  d.text((670,120),"CIRCUIT",font=font(10),fill="#b69a73",anchor="mm")
+  d.text((590,120),"NIVEAU",font=font(10),fill="#b69a73",anchor="mm")
+  d.text((680,120),"CIRCUIT",font=font(10),fill="#b69a73",anchor="mm")
   for y in (211,295,379,463,547):d.line((535,y,713,y),fill="#554b3b")
   d.text((740,121),"FILTRE À TRANSISTORS   ·   LP 24 dB/OCT",font=font(11),fill="#d8bb8b")
   d.text((740,249),"CONTOUR DU FILTRE",font=font(11),fill="#d8bb8b")
@@ -261,7 +266,7 @@ def background(name,sections):
   d.text((891,447),"de PRÉRÉGLAGES.",font=font(12),fill="#d0bc99")
   d.line((891,476,1240,476),fill="#685940")
   d.text((891,493),"Langue et dimensions fixes dans cette version.",font=font(11),fill="#d0bc99")
-  d.text((891,524),"Version 0.1.25 · ALPHA",font=font(14),fill="#f0e2c7")
+  d.text((891,524),"Version 0.1.26 · ALPHA",font=font(14),fill="#f0e2c7")
   d.text((891,553),"ARM32 / ARM64",font=font(12),fill="#d8bb8b")
  im.save(out/(name+".png"))
 # Supersampled rotary graphics: knurled black rim, brushed metal cap, engraved markings.
@@ -400,7 +405,10 @@ def control(i,title,x,y,w,h,kind,page,invalidating=None):
  # Focus highlight follows native host focus, not a fabricated indicator.
  parts=[g.entry("focus","Focus",g.focus_data("ffbd955c"),rect(0,0,w,h),"No","Show","WhenFocussed")]
  if kind=="mix":
-  parts += [g.entry("knob","Knob",g.knob_filmstrip_data("knob_small.png",127,"Vertical"),rect((w-52)//2,0,52,52),"No","Show","Always"),lab("name",title,rect(0,52,w,13),12),lab("value","",rect(0,65,w,14),choice_size(i,w,12,page),mode="Value")]
+  # Hardware-style channel: rotary on the left, its two real labels on the right.
+  assert w==112 and h==79
+  assert font(11).getlength(title)<=w-56-4,(i,title)
+  parts += [g.entry("knob","Knob",g.knob_filmstrip_data("knob_small.png",127,"Vertical"),rect(1,12,52,52),"No","Show","Always"),lab("name",title,rect(56,16,w-56,20),11),lab("value","",rect(56,38,w-56,22),choice_size(i,w-56,12,page),mode="Value")]
   overlay="knob overlay"
  elif kind=="wave":
   parts += [g.entry("knob","Knob",g.knob_filmstrip_data("wave.png",6,"Vertical"),rect((w-62)//2,0,62,80),"No","Show","Always"),lab("name",title,rect(0,80,w,14),12)]
@@ -446,8 +454,8 @@ main=[
 (28,"ATTAQUE",735,386,122,104,"knob"),(29,"DÉCLIN",859,386,122,104,"knob"),(30,"MAINTIEN",983,386,122,104,"knob"),
 (31,"SUIVI CLAVIER",748,501,152,104,"knob"),(32,"DÉCLIN ACTIF",935,519,165,51,"toggle"),(33,"VOLUME",1122,175,130,128,"large")]
 # Mixer has five compact rows, with separate last selector. Avoid any intersection.
-main=[(i,t,x,y,w,h,k) if i not in (16,17,18,19,20) else (i,t,534,131+(i-16)*84,90,79,"mix") for i,t,x,y,w,h,k in main]
-main += [(38+j,"ACTIF",624,145+j*84,90,51,"toggle") for j in range(5)]
+main=[(i,t,x,y,w,h,k) if i not in (16,17,18,19,20) else (i,t,534,131+(i-16)*84,112,79,"mix") for i,t,x,y,w,h,k in main]
+main += [(38+j,"ACTIF",646,145+j*84,68,51,"toggle") for j in range(5)]
 # Existing DSP parameters are deliberately shared with PRINCIPAL, using distinct components per page.
 labo=[
 (34,"DÉRIVE VCO (ct)",42,243,192,144,"lab"),(0,"ACCORD (ct)",248,243,192,144,"lab"),
@@ -658,7 +666,7 @@ for item in all_items:
  assert w>=88 and h>=51,(i,w,h)
  assert font(13).getlength(t)<=w-2,(i,t)
  height={"knob":104,"small":84,"oct":94,"wave":94,"toggle":51,"menu":53,"field":53,"large":128,"lab":144,"mix":79}[k]
- if k=="mix":assert font(12).getlength(t)<=w-2
+ if k=="mix":assert font(11).getlength(t)<=w-60
  assert height<=h,(i,height,h)
 for file,frames in [("knob.png",127),("knob_small.png",127),("octave.png",6),("wave.png",6),("knob_large.png",127),("knob_lab.png",127)]:
  with Image.open(out/file) as im:
@@ -698,9 +706,9 @@ def preview(page,items):
   if k=="mix":
    idx=max(0,min(126,round(p.default*126)))
    with Image.open(out/"knob_small.png") as strip:frame=strip.crop((0,idx*52,52,(idx+1)*52))
-   im.alpha_composite(frame,(x+(w-52)//2,y))
-   center(t,x,y+52,w,13,12)
-   center(p.display,x,y+65,w,14,choice_size(i,w,12,page,False))
+   im.alpha_composite(frame,(x+1,y+12))
+   center(t,x+56,y+16,w-56,20,11)
+   center(p.display,x+56,y+38,w-56,22,choice_size(i,w-56,12,page,False))
   elif k=="wave":
    idx=max(0,min(5,round(p.default*5)))
    with Image.open(out/"wave.png") as strip:frame=strip.crop((0,idx*80,62,(idx+1)*80))

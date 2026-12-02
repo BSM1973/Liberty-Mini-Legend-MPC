@@ -11,6 +11,8 @@ with zipfile.ZipFile(archives[0]) as z:
  for name in ("meter_off.png","meter_peak.png","meter_rms.png"):assert folder+"Plugin Skins/"+name in names
  assert "Documentation/SELECTEURS-6-POSITIONS.png" in names
  assert "Documentation/7-INTERFACES-QC.png" in names
+ assert "Documentation/RECETTE-MPC.md" in names
+ assert "À tester" in z.read("Documentation/RECETTE-MPC.md").decode("utf-8")
  visual=z.read("Documentation/visual-qualification.csv").decode("utf-8").splitlines()
  assert len(visual)==14 and all(line.endswith(",0") for line in visual[1:])
  text_rows=list(csv.DictReader(io.StringIO(z.read("Documentation/text-qualification.csv").decode("utf-8"))))
