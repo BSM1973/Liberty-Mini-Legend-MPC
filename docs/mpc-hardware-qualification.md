@@ -1,5 +1,5 @@
 # LIBERTY MINI LEGEND — MPC EDITION
-## Fiche de recette physique v0.1.26 (à réaliser)
+## Fiche de recette physique v0.1.27 (à réaliser)
 
 **Aucun résultat physique n'est déclaré validé par ce document.** Les captures statiques et les tests CI ne remplacent pas le firmware MPC. Relever modèle, version firmware, architecture, mode autonome ou contrôleur, date, SHA et version du ZIP utilisé. Tester au volume d'écoute modéré.
 

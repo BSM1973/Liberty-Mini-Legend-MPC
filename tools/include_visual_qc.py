@@ -25,7 +25,16 @@ with zipfile.ZipFile(archives[0],"a",zipfile.ZIP_DEFLATED) as z:
  import io
  buffer=io.BytesIO();sheet.save(buffer,format="PNG")
  z.writestr("Documentation/7-INTERFACES-QC.png",buffer.getvalue())
- for report in ("preset-levels-before.csv","preset-levels-after.csv","visual-qualification.csv","text-qualification.csv","numeric-values.tsv"):
+ # Complete 13-page overview for the human review; no simulated native captures.
+ all_pages=("PRINCIPAL","LABO","MODULATION","ADSR","MATRICE 01-08","MATRICE 09-16","ARPÉGIATEUR","PAS 17-32","MOTIFS","EFFETS","COULEUR","PRÉRÉGLAGES","RÉGLAGES")
+ full_sheet=Image.new("RGB",(1640,2985),"#211e1a");draw=ImageDraw.Draw(full_sheet)
+ for i,page in enumerate(all_pages):
+  x=10+i%2*820;y=10+i//2*425
+  draw.text((x+4,y),page,fill="#e8d9bc")
+  with Image.open(p/"build"/"visual-qc"/f"{page}-800.png") as im:full_sheet.paste(im.convert("RGB"),(x,y+22))
+ buffer=io.BytesIO();full_sheet.save(buffer,format="PNG");z.writestr("Documentation/13-PAGES-QC.png",buffer.getvalue())
+ for report in ("preset-levels-before.csv","preset-levels-after.csv","visual-qualification.csv","text-qualification.csv","numeric-values.tsv","hardware-graphics.csv"):
   z.write(Path(report),"Documentation/"+report)
  z.write(Path("docs/mpc-hardware-qualification.md"),"Documentation/RECETTE-MPC.md")
+ z.write(Path("docs/graphical-approval.md"),"Documentation/APPROBATION-GRAPHIQUE.md")
  z.writestr("Documentation/LISEZ-MOI.txt","Aperçus statiques basés sur les valeurs par défaut du SDK, pas des captures MPC.\nNe copier que le dossier du plugin dans VST2 Plugins.\n")

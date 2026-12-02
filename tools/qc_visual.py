@@ -1,5 +1,5 @@
 from pathlib import Path
-import json,itertools,re,unicodedata,csv
+import json,itertools,re,unicodedata,csv,hashlib
 from PIL import Image
 
 root=Path("plugins/MiniLegend")
@@ -62,16 +62,23 @@ for r in tui["replacementStrings"]:
  m=re.fullmatch(r"Parameter (\d+)",r["key"])
  assert m and 0<=int(m[1])<525,r["key"]
  assert r["value"],r["key"]
-# Verify actual filmstrip dimensions and that each adjacent state changes pixels.
+hardware_report=[]
+# Verify actual filmstrip dimensions, alpha content and uniqueness of every state.
 from PIL import ImageChops
 for asset,w,h,n in (("knob.png",72,72,127),("knob_large.png",96,96,127),("knob_lab.png",112,112,127),("knob_small.png",52,52,127),("octave.png",62,62,6),("wave.png",62,80,6)):
  with Image.open(skin/asset) as im:
   assert im.size==(w,h*n),asset
-  prev=None
+  prev=None;seen=set()
   for i in range(n):
-   frame=im.crop((0,i*h,w,(i+1)*h)).convert("RGB")
+   rgba=im.crop((0,i*h,w,(i+1)*h)).convert("RGBA")
+   assert rgba.getchannel("A").getbbox() is not None,(asset,i)
+   key=hashlib.sha256(rgba.tobytes()).hexdigest()
+   assert key not in seen,(asset,i,"duplicate frame")
+   seen.add(key)
+   frame=rgba.convert("RGB")
    if prev is not None:assert ImageChops.difference(prev,frame).getbbox() is not None,(asset,i)
    prev=frame
+  hardware_report.append([asset,w,h,n,len(seen)])
 # Qualify every actual graphic state used by the vintage selector and switch skins.
 for asset,n,w,h in (("switch_0.png",1,64,32),("switch_1.png",1,64,32)):
  with Image.open(skin/asset) as im:assert im.size==(w,h),asset
@@ -113,6 +120,10 @@ for tab in tabs:
   if allowed_overlay(a,b):
    overlays+=1;continue
   raise AssertionError((page,"overlap",name(a),name(b)))
+ if page=="LABO":
+  panels=[((22,164,440,444),{34,0,11,14}),((468,164,460,444),{35,36,20,22}),((934,164,324,444),{37,31,5,32})]
+  for bounds,expected_ids in panels:
+   assert set().union(*(ids(e) for e in focus if contained(rect(e),bounds)))==expected_ids,(page,bounds)
  if page=="PRINCIPAL":
   for j in range(5):
    channel=next(e for e in entries if name(e)=="PRINCIPAL_control"+str(16+j))
@@ -140,9 +151,15 @@ for tab in tabs:
   with Image.open(root/"build"/"visual-qc"/f"{page}-{width}.png") as im:
    assert im.size==(width,height),(page,im.size)
    im.verify()
+ with Image.open(root/"build"/"visual-qc"/f"{page}-1280.png") as full, Image.open(root/"build"/"visual-qc"/f"{page}-800.png") as small:
+  assert ImageChops.difference(full.convert("RGB").resize((800,393),Image.Resampling.LANCZOS),small.convert("RGB")).getbbox() is None,(page,"preview mismatch")
  report.append([page,len(entries),len(focus),len(params),len(assigned),conditional_pairs,overlays,0])
 program=ql["Program Mode Q-Links"]
 assert len(program)==16 and set(program.values())<=set().union(*(ids(e) for e in tabs[0]["componentDefinition"]["componentsData"]))
 with Path("visual-qualification.csv").open("w",encoding="utf-8",newline="") as out:
  w=csv.writer(out);w.writerow(["page","components","focusable_surfaces","bound_parameters","qlinks","exclusive_editor_overlaps","intentional_readout_overlays","unexpected_overlaps"]);w.writerows(report)
+with Path("hardware-graphics.csv").open("w",encoding="utf-8",newline="") as out:
+ w=csv.writer(out);w.writerow(["asset","width","frame_height","frames","unique_frames"]);w.writerows(hardware_report)
+assert sum(r[3] for r in hardware_report)==520
+print("PASS: 520 unique rotary/selector frames, 13 preview pairs pixel-exact")
 print("PASS: 13 pages, %d root components, %d Q-Link mappings, 26 PNGs; no unexpected overlap" % (sum(x[1] for x in report),sum(x[4] for x in report)))

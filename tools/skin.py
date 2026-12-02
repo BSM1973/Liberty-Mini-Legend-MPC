@@ -163,8 +163,8 @@ def background(name,sections):
  elif name=="LABO":
   for title,x,w,footer in [
    ("Accord et dérive",22,440,"Dérive : 0–20 cents · accords OSC : ±7 st"),
-   ("Étages de gain et réaction",468,440,"Gain et boucle : 0–10 · coupure : Hz"),
-   ("Expression et contours",914,344,"Suivi : 0–100 % · hauteur : 1–12 st")]:
+   ("Étages de gain et réaction",468,460,"Gain et boucle : 0–10 · coupure : Hz"),
+   ("Expression et contours",934,324,"Suivi : 0–100 % · hauteur : 1–12 st")]:
    assert font(14).getlength(title)<w-32
    d.text((x+16,214),title,font=font(14),fill="#d8bb8b")
    d.line((x+15,233,x+w-15,233),fill="#685940")
@@ -266,7 +266,7 @@ def background(name,sections):
   d.text((891,447),"de PRÉRÉGLAGES.",font=font(12),fill="#d0bc99")
   d.line((891,476,1240,476),fill="#685940")
   d.text((891,493),"Langue et dimensions fixes dans cette version.",font=font(11),fill="#d0bc99")
-  d.text((891,524),"Version 0.1.26 · ALPHA",font=font(14),fill="#f0e2c7")
+  d.text((891,524),"Version 0.1.27 · ALPHA",font=font(14),fill="#f0e2c7")
   d.text((891,553),"ARM32 / ARM64",font=font(12),fill="#d8bb8b")
  im.save(out/(name+".png"))
 # Supersampled rotary graphics: knurled black rim, brushed metal cap, engraved markings.
@@ -430,7 +430,7 @@ def control(i,title,x,y,w,h,kind,page,invalidating=None):
  return g.entry(name,name,o(("version",1),("handleName","Data")),rect(x,y,w,h),"Yes","Hide","Always",remap=[("Data",by[i].handle)],invalidating=invalidating)
 # Classic five-column facade, all controls bound to original IDs.
 sections=[("CONTRÔLEURS",22,196),("OSCILLATEURS",224,294),("MÉLANGEUR",524,200),("MODIFICATEURS",730,380),("SORTIE",1116,142)]
-background("PRINCIPAL",sections);background("LABO",[("OSCILLATEURS",22,440),("TRAJET DU SIGNAL",468,440),("VOIX ET CONTOURS",914,344)])
+background("PRINCIPAL",sections);background("LABO",[("OSCILLATEURS",22,440),("TRAJET DU SIGNAL",468,460),("VOIX ET CONTOURS",934,324)])
 background("MODULATION",[(f"LFO {i+1}",22+i*310,306) for i in range(4)])
 background("ADSR",[(f"ENV {i+1}",22+i*310,306) for i in range(4)])
 background("MATRICE 01-08",[("CONNEXIONS 01–04",22,612),("CONNEXIONS 05–08",644,612)])
@@ -464,10 +464,10 @@ for i,t,x,y,w,h,k in main:
 labo=[
 (34,"DÉRIVE VCO (ct)",42,243,192,144,"lab"),(0,"ACCORD (ct)",248,243,192,144,"lab"),
 (11,"ACCORD OSC. 2 (st)",42,410,192,144,"lab"),(14,"ACCORD OSC. 3 (st)",248,410,192,144,"lab"),
-(35,"SAT. MIXEUR",488,243,192,144,"lab"),(36,"SAT. VCA",694,243,192,144,"lab"),
-(20,"BOUCLE",488,410,192,144,"lab"),(22,"COUPURE (Hz)",694,410,192,144,"lab"),
-(37,"HAUTEUR (st)",922,243,160,144,"lab"),(31,"SUIVI CLAVIER (%)",1088,243,160,144,"lab"),
-(5,"LEGATO",922,449,160,51,"toggle"),(32,"DÉCLIN ACTIF",1088,449,160,51,"toggle")]
+(35,"SAT. MIXEUR",493,243,192,144,"lab"),(36,"SAT. VCA",712,243,192,144,"lab"),
+(20,"BOUCLE",493,410,192,144,"lab"),(22,"COUPURE (Hz)",712,410,192,144,"lab"),
+(37,"HAUTEUR (st)",942,243,150,144,"lab"),(31,"SUIVI CLAVIER (%)",1098,243,150,144,"lab"),
+(5,"LEGATO",942,449,150,51,"toggle"),(32,"DÉCLIN ACTIF",1098,449,150,51,"toggle")]
 mod=[]
 for j in range(4):
  x=22+j*310;b=45+j*7
@@ -621,7 +621,7 @@ def add_page(name,idx,items,ql,focus_bounds=(),sub=0):
 ql=[22,23,24,31,16,17,18,19,25,26,27,32,28,29,30,33]
 lab_ql=[34,35,37,-1,0,36,31,-1,11,20,5,-1,14,22,32,-1]
 # Column-major physical bank: indexes g,g+4,g+8,g+12. Fourth column unassigned.
-lab_bounds=[rect(36,239,410,319),rect(482,239,410,319),rect(918,239,334,319),rect(0,0,0,0)]
+lab_bounds=[rect(36,239,410,319),rect(482,239,432,319),rect(938,239,314,319),rect(0,0,0,0)]
 for bank in range(3):
  ids={lab_ql[bank+4*j] for j in range(4)}
  x,y,w,h=map(int,lab_bounds[bank].split())
