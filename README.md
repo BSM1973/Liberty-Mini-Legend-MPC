@@ -139,3 +139,6 @@ Calibration Vintage optionnelle, courbe de quatre potentiomètres et réserve de
 
 ## v0.4.2 — Analog Feedback Circuit
 Retour analogique optionnel pré-effets, suppression DC, passe-bas, saturation douce bornée, lissage et fondu. Historique par défaut, 534 paramètres et 201 presets. 60 réponses, 9 stress et 54 rendus prévus. Aucun gain CPU ou authenticité matérielle revendiqués. Voir docs/analog-mixer-engine.md.
+
+## v0.4.3 — Noise Generator Precision
+Moteur de bruit optionnel, même PRNG historique, blanc et rose calibrés, banque 13 pôles adaptée au taux, fondu 20 ms. 535 paramètres, 201 presets. Rapports PSD, RMS, routage, timings et 4 WAV si CI verte. Mesures matérielles et écoute ouvertes.

@@ -16,7 +16,7 @@ with zipfile.ZipFile(archives[0]) as z:
  assert "Documentation/MOTEUR-VCO.md" in names
  assert "Documentation/FILTRE-LADDER.md" in names
  assert "Documentation/MIXEUR-ANALOGIQUE.md" in names
- for name,count in (("vco-spectrum.csv",324),("vco-pitch.csv",27),("vco-phase.csv",18),("vco-cpu.csv",12),("vco-thermal.csv",216),("vco-character.csv",108),("vco-transitions.csv",90),("vco-vintage-spectrum.csv",216),("vco-calibration.csv",324),("vco-osc3.csv",24),("vco-core-cpu.csv",12),("vco-final-factory.csv",1809),("vco-final-stress.csv",12),("ladder-response.csv",81),("ladder-stress.csv",9),("ladder-cutoff-map.csv",300),("ladder-compensation.csv",15),("ladder-modulation.csv",15),("ladder-cpu.csv",12),("ladder-saturation-spectrum.csv",36),("ladder-saturation-stress.csv",9),("ladder-resonance-decay.csv",9),("ladder-listening.csv",6),("ladder-final-factory.csv",3618),("ladder-final-stress.csv",12),("ladder-pole-study.csv",45),("ladder-stage-check.csv",72),("ladder-solver-cpu.csv",18),("mixer-foundation-spectrum.csv",90),("mixer-foundation-routing.csv",30),("mixer-gain-curve.csv",132),("mixer-gain-harmonics.csv",60),("mixer-gain-routing.csv",30),("mixer-gain-cpu.csv",12),("feedback-circuit-response.csv",60),("feedback-circuit-stress.csv",9),("feedback-circuit-routing.csv",54)):
+ for name,count in (("vco-spectrum.csv",324),("vco-pitch.csv",27),("vco-phase.csv",18),("vco-cpu.csv",12),("vco-thermal.csv",216),("vco-character.csv",108),("vco-transitions.csv",90),("vco-vintage-spectrum.csv",216),("vco-calibration.csv",324),("vco-osc3.csv",24),("vco-core-cpu.csv",12),("vco-final-factory.csv",1809),("vco-final-stress.csv",12),("ladder-response.csv",81),("ladder-stress.csv",9),("ladder-cutoff-map.csv",300),("ladder-compensation.csv",15),("ladder-modulation.csv",15),("ladder-cpu.csv",12),("ladder-saturation-spectrum.csv",36),("ladder-saturation-stress.csv",9),("ladder-resonance-decay.csv",9),("ladder-listening.csv",6),("ladder-final-factory.csv",3618),("ladder-final-stress.csv",12),("ladder-pole-study.csv",45),("ladder-stage-check.csv",72),("ladder-solver-cpu.csv",18),("mixer-foundation-spectrum.csv",90),("mixer-foundation-routing.csv",30),("mixer-gain-curve.csv",132),("mixer-gain-harmonics.csv",60),("mixer-gain-routing.csv",30),("mixer-gain-cpu.csv",12),("feedback-circuit-response.csv",60),("feedback-circuit-stress.csv",9),("feedback-circuit-routing.csv",54),("noise-octaves.csv",72),("noise-levels.csv",12),("noise-routing.csv",12),("noise-cpu.csv",12)):
   rows=list(csv.DictReader(io.StringIO(z.read("Documentation/"+name).decode("utf-8"))))
   assert len(rows)==count,(name,len(rows))
  ladder=list(csv.DictReader(io.StringIO(z.read("Documentation/ladder-response.csv").decode("utf-8"))))
@@ -29,6 +29,9 @@ with zipfile.ZipFile(archives[0]) as z:
  factory=list(csv.DictReader(io.StringIO(z.read("Documentation/vco-final-factory.csv").decode("utf-8"))))
  assert {(int(r["host_rate"]),int(r["program"]),int(r["mode"])) for r in factory}=={(rate,p,m) for rate in (44100,48000,96000) for p in range(201) for m in range(3)}
  import math
+ noise=list(csv.DictReader(io.StringIO(z.read("Documentation/noise-levels.csv").decode("utf-8"))))
+ assert all(.22<float(r["rms"])<.28 and abs(float(r["mean"]))<.035 for r in noise if r["mode"]=="1")
+ assert all(float(r["muted_tail_energy"])<1e-7 and float(r["peak_dbfs"])<=1e-8 for r in csv.DictReader(io.StringIO(z.read("Documentation/noise-routing.csv").decode("utf-8"))))
  feedback=list(csv.DictReader(io.StringIO(z.read("Documentation/feedback-circuit-routing.csv").decode("utf-8"))))
  assert {(int(r["host_rate"]),int(r["configuration"]),int(r["level"]),int(r["mode"])) for r in feedback}=={(rate,c,l,m) for rate in (44100,48000,96000) for c in range(3) for l in (0,5,10) for m in range(2)}
  assert all(math.isfinite(float(r["rms_dbfs"])) and float(r["peak_dbfs"])<=1e-8 and float(r["tail_energy"])<1e-7 for r in feedback)
@@ -50,6 +53,10 @@ with zipfile.ZipFile(archives[0]) as z:
  for name in ("ladder-saturation-stress.csv","ladder-resonance-decay.csv"):
   assert all(int(r["recoveries"])==0 for r in csv.DictReader(io.StringIO(z.read("Documentation/"+name).decode("utf-8"))))
  import wave
+ for color in range(2):
+  for mode in ("historique","precision"):
+   with wave.open(io.BytesIO(z.read(f"Documentation/ECOUTE-BRUIT/{color}-{mode}.wav"))) as audio:
+    assert (audio.getnchannels(),audio.getsampwidth(),audio.getframerate(),audio.getnframes())==(1,2,48000,48000)
  for source in range(5):
   for mode in ("original","calibre"):
    with wave.open(io.BytesIO(z.read(f"Documentation/ECOUTE-MIXEUR/source-{source}-{mode}.wav"))) as audio:
