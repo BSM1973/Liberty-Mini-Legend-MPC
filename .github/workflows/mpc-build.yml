@@ -83,6 +83,10 @@ jobs:
         run: |
           c++ -std=c++17 -O2 -I sdk/framework tests/vco_final.cpp -o /tmp/ml-vco-final -ldl
           /tmp/ml-vco-final
+      - name: Qualify zero-delay ladder filter foundation
+        run: |
+          c++ -std=c++17 -O2 -I sdk/framework tests/ladder_foundation.cpp -o /tmp/ml-ladder -ldl
+          /tmp/ml-ladder
       - name: Verify neutral sound against v0.1.7
         run: |
           git show 43f0a23b11d7c4319fbdcc0f0aac6ec454d8170b:plugins/MiniLegend/src/MiniLegend.cpp > /tmp/mini_legend_v017.cpp
@@ -105,6 +109,6 @@ jobs:
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.2.5-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.3.0-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error

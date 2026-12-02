@@ -14,7 +14,7 @@ enum P { Tune, Glide, ModMix, OscMod, FilterMod, Legato, Priority,
  R1,W1,R2,W2,T2,R3,W3,T3,Track3,
  V1,V2,V3,Noise,Feedback,NoiseType,
  Cut,Res,Contour,FA,FD,FS,AA,AD,AS,Tracking,DecayOn,Volume,
- Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, AdsrBase=LfoReadBase+4, AdsrReadBase=AdsrBase+28, MatrixBase=AdsrReadBase+4, PhaseLockBase=MatrixBase+64, MatrixReadBase=PhaseLockBase+4, ArpBase=MatrixReadBase+16, ArpSteps=ArpBase+10, ArpReadBase=ArpSteps+160, ArpCategory=ArpReadBase+2, ArpVariation, ArpMarkerBase, ArpHoldBase=ArpMarkerBase+32, ArpRoot=ArpHoldBase+32, ArpSelected, ArpCopy, FxBypass, FxOrder, ChOn,ChRate,ChDepth,ChDelay,ChWidth,ChMix, EcOn,EcTime,EcFeedback,EcSat,EcWow,EcFlutter,EcSync,EcMix, PhOn,PhStages,PhRate,PhDepth,PhFeedback,PhMix, FlOn,FlRate,FlDepth,FlFeedback,FlDelay,FlMix, SatOn,SatDrive,SatTone,SatOutput,SatMix, EqOn,EqLow,EqMid,EqHigh,EqLowFreq,EqHighFreq,EqMix, CoOn,CoThreshold,CoRatio,CoAttack,CoRelease,CoMakeup,CoMix, LiOn,LiCeiling,LiRelease,LiInput,LiMix, PresetCurrent, PresetCategory, PresetPage, PresetRow, PresetLoad, PresetFavorite, PresetInit, PresetAB, FavoriteBase, PresetNames=FavoriteBase+13, PresetStars=PresetNames+8, PresetMatches=PresetStars+8, PresetPages, VcoEngine, VcoBehaviour, VcoCharacter, Count };
+ Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, AdsrBase=LfoReadBase+4, AdsrReadBase=AdsrBase+28, MatrixBase=AdsrReadBase+4, PhaseLockBase=MatrixBase+64, MatrixReadBase=PhaseLockBase+4, ArpBase=MatrixReadBase+16, ArpSteps=ArpBase+10, ArpReadBase=ArpSteps+160, ArpCategory=ArpReadBase+2, ArpVariation, ArpMarkerBase, ArpHoldBase=ArpMarkerBase+32, ArpRoot=ArpHoldBase+32, ArpSelected, ArpCopy, FxBypass, FxOrder, ChOn,ChRate,ChDepth,ChDelay,ChWidth,ChMix, EcOn,EcTime,EcFeedback,EcSat,EcWow,EcFlutter,EcSync,EcMix, PhOn,PhStages,PhRate,PhDepth,PhFeedback,PhMix, FlOn,FlRate,FlDepth,FlFeedback,FlDelay,FlMix, SatOn,SatDrive,SatTone,SatOutput,SatMix, EqOn,EqLow,EqMid,EqHigh,EqLowFreq,EqHighFreq,EqMix, CoOn,CoThreshold,CoRatio,CoAttack,CoRelease,CoMakeup,CoMix, LiOn,LiCeiling,LiRelease,LiInput,LiMix, PresetCurrent, PresetCategory, PresetPage, PresetRow, PresetLoad, PresetFavorite, PresetInit, PresetAB, FavoriteBase, PresetNames=FavoriteBase+13, PresetStars=PresetNames+8, PresetMatches=PresetStars+8, PresetPages, VcoEngine, VcoBehaviour, VcoCharacter, FilterEngine, Count };
 enum MatrixField { MatrixOn, MatrixSource, MatrixDest, MatrixDepth, MatrixStride };
 inline int matrixParam(int i,int field){return MatrixBase+i*MatrixStride+field;}
 constexpr int matrixSources=12,matrixDests=5;
@@ -504,6 +504,33 @@ inline double thermalIncrement(float legacyD,float& correction,int behaviour,
  correction=approach(correction,target,maxStep);
  return correction==0.f?double(legacyD):double(legacyD)*std::exp2(double(correction)/1200.);
 }
+// Four trapezoidal integrators with an analytically solved instantaneous
+// linear feedback loop. This is the ladder foundation, not a transistor model.
+struct Ladder {
+ std::array<double,4> state{};
+ double G=0,lastHz=-1,lastFs=0;
+ uint64_t recoveries=0;
+ double recover(){state={};lastHz=-1;++recoveries;return 0.;}
+ double step(double input,double hz,double resonance,double fs){
+  hz=std::clamp(hz,20.,fs*.18);
+  if(hz!=lastHz||fs!=lastFs){
+   constexpr double poleScale=2.2989592227534716; // composite -3 dB at cutoff, k=0
+   const double g=poleScale*std::tan(3.14159265358979323846*hz/fs);
+   G=g/(1.+g);lastHz=hz;lastFs=fs;
+  }
+  const double k=std::clamp(resonance,0.,3.8);
+  const double G2=G*G,G3=G2*G,G4=G2*G2;
+  const double S=(1.-G)*(G3*state[0]+G2*state[1]+G*state[2]+state[3]);
+  double y=(input-k*S)/(1.+k*G4);
+  for(double& z:state){
+   const double v=G*(y-z);y=v+z;z=y+v;
+  }
+  // Emergency finite-state recovery only; normal operation is not clipped.
+  if(!std::isfinite(y))return recover();
+  for(double z:state)if(!std::isfinite(z)||std::abs(z)>128.)return recover();
+  return y;
+ }
+};
 struct Env {
  float val=0; int stage=0;
  void on(){stage=1;} void off(){if(stage)stage=4;}
@@ -517,7 +544,7 @@ struct Env {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=205;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=300;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;
@@ -645,6 +672,7 @@ public:
  auto engine=mpc::choiceParam("vcoengine","Moteur VCO",{"Historique","Précision"},0);engine.automatable=false;addParam(engine);
  auto behaviour=mpc::choiceParam("vcobehaviour","Comportement VCO",{"Classique","Stable","Thermique"},0);behaviour.automatable=false;addParam(behaviour);
  auto character=mpc::choiceParam("vcocharacter","Caractère VCO",{"Neutre","Vintage"},0);character.automatable=false;addParam(character);
+ auto filterEngine=mpc::choiceParam("filterengine","Moteur filtre",{"Historique","Ladder"},0);filterEngine.automatable=false;addParam(filterEngine);
  for(auto& slot:abSlots)for(auto& x:slot)x.store(0,std::memory_order_relaxed);for(auto& v:abValid)v.store(false,std::memory_order_relaxed);
  std::vector<float> p={0,0,0,0,0,1,0,3,2,3,2,.05f,2,0,-.04f,1,7,5,4,0,0,0,2200,2,3,8,300,35,5,200,80,33,1,-12,2,2,1,2,1,1,1,1,1,-60,-60};
  for(int i=0;i<4;i++)p.insert(p.end(),{1.f,float(i),0.f,2.f,0.f,0.f,float(i==0?0:i==1?1:2)});
@@ -701,7 +729,7 @@ public:
 
  }
  void prepare(double rate,int)override{sr=std::clamp(rate,8000.,192000.);effects.prepare(sr);reset();}
- void reset()override{held={};ages={};clock=0;note=-1;key=-1;bend=wheel=0;pitch=target=60;osc={};thermalVco={};thermalCorrection={};vintageMix=0;filter={};ae={};fe={};pink=last=lastOsc=0;driftPhase=0;hist={};rng=1234567;for(int j=0;j<5;j++)sourceGate[j]=getBool(ml::On1+j)?1.f:0.f;meterPeak=-60;meterPower=0;set(ml::PeakMeter,-60);set(ml::RmsMeter,-60);lfoPhase={};lfoOut={};for(int i=0;i<4;i++){lfoAmount[i]=get(ml::lfoParam(i,ml::Depth))*.01f;set(ml::LfoReadBase+i,0);lfoRoute[i].reset(getInt(ml::lfoParam(i,ml::Destination)));waveMorph[i].reset(getInt(ml::lfoParam(i,ml::Shape)));envRoute[i].reset(getInt(ml::adsrParam(i,ml::EnvDest)));extraEnv[i]={};envAmount[i]=get(ml::adsrParam(i,ml::EnvDepth))*.01f;set(ml::AdsrReadBase+i,0);}heldCount=0;matrix={};velocities={};matrixVelocity=matrixBend=matrixPressure=0;for(int j=0;j<16;j++)set(ml::MatrixReadBase+j,0);arp={};set(ml::ArpReadBase,0);set(ml::ArpReadBase+1,0);for(int j=0;j<32;j++)set(ml::ArpMarkerBase+j,0);effects.clear();}
+ void reset()override{held={};ages={};clock=0;note=-1;key=-1;bend=wheel=0;pitch=target=60;osc={};thermalVco={};thermalCorrection={};vintageMix=0;filter={};ladder={};ladderMix=0;ae={};fe={};pink=last=lastOsc=0;driftPhase=0;hist={};rng=1234567;for(int j=0;j<5;j++)sourceGate[j]=getBool(ml::On1+j)?1.f:0.f;meterPeak=-60;meterPower=0;set(ml::PeakMeter,-60);set(ml::RmsMeter,-60);lfoPhase={};lfoOut={};for(int i=0;i<4;i++){lfoAmount[i]=get(ml::lfoParam(i,ml::Depth))*.01f;set(ml::LfoReadBase+i,0);lfoRoute[i].reset(getInt(ml::lfoParam(i,ml::Destination)));waveMorph[i].reset(getInt(ml::lfoParam(i,ml::Shape)));envRoute[i].reset(getInt(ml::adsrParam(i,ml::EnvDest)));extraEnv[i]={};envAmount[i]=get(ml::adsrParam(i,ml::EnvDepth))*.01f;set(ml::AdsrReadBase+i,0);}heldCount=0;matrix={};velocities={};matrixVelocity=matrixBend=matrixPressure=0;for(int j=0;j<16;j++)set(ml::MatrixReadBase+j,0);arp={};set(ml::ArpReadBase,0);set(ml::ArpReadBase+1,0);for(int j=0;j<32;j++)set(ml::ArpMarkerBase+j,0);effects.clear();}
  void process(mpc::ProcessContext& ctx)override{
  using namespace ml; presetBrowser();const float fs=float(sr*2);
  auto coef=[&](float ms){return 1.f-std::exp(-4.6f/(fs*.001f*std::max(ms,1.f)));};
@@ -719,6 +747,8 @@ public:
  float gateTarget[5];for(int j=0;j<5;j++)gateTarget[j]=getBool(On1+j)?1.f:0.f;
  const float gateStep=1.f/(fs*.005f);
  const bool precisionVco=getInt(VcoEngine)==1;
+ const bool useLadder=getInt(FilterEngine)==1;
+ const float ladderRamp=1.f/(fs*.020f);
  const float vcoRamp=1.f/(fs*.010f);
  const int behaviour=std::clamp(getInt(VcoBehaviour),0,2);
  const bool vintage=getInt(VcoCharacter)==1;
@@ -918,6 +948,12 @@ public:
  float g=1-std::exp(-2*pi*hz/fs);
  float stage=clip(x-effectiveRes*filter[3]);
  for(auto& st:filter){st+=g*(clip(stage)-clip(st));stage=st;}
+ if(useLadder||ladderMix!=0.f){
+  if(useLadder&&ladderMix==0.f)ladder={};
+  const float filtered=float(ladder.step(x,hz,effectiveRes,fs));
+  ladderMix=approach(ladderMix,useLadder?1.f:0.f,ladderRamp);
+  if(ladderMix!=0.f)stage=ladderMix==1.f?filtered:stage+(filtered-stage)*ladderMix;
+ }
  last=clip(stage*env*vca)*volume;
  if(ampMod!=1.f)last*=ampMod;
  // Seven-tap halfband-like FIR; fixed short decimator, not final oversampling certification.
@@ -1040,7 +1076,7 @@ private:
  std::array<double,4> lfoPhase{};std::array<float,4> lfoOut{},lfoAmount{};
  float meterPeak=-60;double meterPower=0;
  std::array<float,5> sourceGate{1,1,1,1,1};
- double sr=48000;std::array<ml::VcoPair,3> osc{};ml::ThermalVco thermalVco{};std::array<float,3> thermalCorrection{};float vintageMix=0;std::array<float,4> filter{};std::array<float,7> hist{};
+ double sr=48000;std::array<ml::VcoPair,3> osc{};ml::ThermalVco thermalVco{};std::array<float,3> thermalCorrection{};float vintageMix=0;std::array<float,4> filter{};ml::Ladder ladder{};float ladderMix=0;std::array<float,7> hist{};
  std::array<std::array<bool,128>,16> held{};std::array<std::array<uint32_t,128>,16> ages{};uint32_t clock=0,rng=1234567;
  int note=-1,key=-1;float pitch=60,target=60,bend=0,wheel=0,pink=0,last=0,lastOsc=0,driftPhase=0;ml::Env ae{},fe{};
  void select(bool legato){

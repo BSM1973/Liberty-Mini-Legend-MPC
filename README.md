@@ -116,3 +116,6 @@ Correctif v0.2.4 : échec spectral « character introduced residual » du run 46
 
 ## v0.2.5 — Analog Oscillator Final Qualification
 Retour au noyau historique original (optimisation non démontrée), vérification de non-régression maintenue. Qualification complète de 201 programmes dans trois configurations à trois fréquences, 1809 rendus et 12 stress tests. Rapports et dossier de certification dans le ZIP si vert. Aucun nouveau paramètre, 528 paramètres et 13 pages conservés. Approbation et essais matériels/écoute restent ouverts. Aucun passage à v0.3 automatique.
+
+## v0.3.0 — Analog Ladder Foundation
+Passage autorisé après v0.2.5 verte. Filtre quatre pôles TPT/ZDF linéaire optionnel, coupure composite calibrée sans résonance, rétroaction 0–3,8 et fondu 20 ms. Nouveau paramètre projet Moteur filtre dans RÉGLAGES, Historique par défaut, 529 paramètres et 201 programmes. Les rapports ladder-response.csv et ladder-stress.csv sont inclus si CI verte. Saturation interne, auto-oscillation, fidélité Model D et tests physiques restent ouverts. Voir docs/analog-ladder-filter.md. Aucun passage à v0.4 automatique.

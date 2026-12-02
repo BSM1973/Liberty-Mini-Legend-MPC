@@ -14,9 +14,14 @@ with zipfile.ZipFile(archives[0]) as z:
  assert "Documentation/RECETTE-MPC.md" in names
  assert "Documentation/APPROBATION-GRAPHIQUE.md" in names
  assert "Documentation/MOTEUR-VCO.md" in names
- for name,count in (("vco-spectrum.csv",324),("vco-pitch.csv",27),("vco-phase.csv",18),("vco-cpu.csv",12),("vco-thermal.csv",216),("vco-character.csv",108),("vco-transitions.csv",90),("vco-vintage-spectrum.csv",216),("vco-calibration.csv",324),("vco-osc3.csv",24),("vco-core-cpu.csv",12),("vco-final-factory.csv",1809),("vco-final-stress.csv",12)):
+ assert "Documentation/FILTRE-LADDER.md" in names
+ for name,count in (("vco-spectrum.csv",324),("vco-pitch.csv",27),("vco-phase.csv",18),("vco-cpu.csv",12),("vco-thermal.csv",216),("vco-character.csv",108),("vco-transitions.csv",90),("vco-vintage-spectrum.csv",216),("vco-calibration.csv",324),("vco-osc3.csv",24),("vco-core-cpu.csv",12),("vco-final-factory.csv",1809),("vco-final-stress.csv",12),("ladder-response.csv",81),("ladder-stress.csv",9)):
   rows=list(csv.DictReader(io.StringIO(z.read("Documentation/"+name).decode("utf-8"))))
   assert len(rows)==count,(name,len(rows))
+ ladder=list(csv.DictReader(io.StringIO(z.read("Documentation/ladder-response.csv").decode("utf-8"))))
+ cutoff=[r for r in ladder if r["resonance"]=="0" and float(r["cutoff_hz"])==float(r["frequency_hz"])]
+ assert len(cutoff)==9 and all(abs(float(r["gain_db"])+3.01029995664)<.02 for r in cutoff)
+ assert all(int(r["recoveries"])==0 for r in csv.DictReader(io.StringIO(z.read("Documentation/ladder-stress.csv").decode("utf-8"))))
  factory=list(csv.DictReader(io.StringIO(z.read("Documentation/vco-final-factory.csv").decode("utf-8"))))
  assert {(int(r["host_rate"]),int(r["program"]),int(r["mode"])) for r in factory}=={(rate,p,m) for rate in (44100,48000,96000) for p in range(201) for m in range(3)}
  import math
