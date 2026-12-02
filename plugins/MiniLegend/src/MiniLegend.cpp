@@ -672,12 +672,18 @@ struct PrecisionNoise {
   scale=.25/std::sqrt(variance/3.);
  }
  float step(float white,bool rose){
+  // The pink filter states must still evolve in white mode, but the
+  // weighted sum is unused. Preserve the pink arithmetic exactly.
+  if(!rose){
+   for(int j=0;j<bands;j++)state[j]+=alpha[j]*(double(white)-state[j]);
+   return float(double(white)*.43301270189221932338);
+  }
   double sum=0;
   for(int j=0;j<bands;j++){
    state[j]+=alpha[j]*(double(white)-state[j]);
    sum+=weight[j]*state[j];
   }
-  return rose?float(std::clamp(scale*sum,-1.,1.)):float(double(white)*.43301270189221932338);
+  return float(std::clamp(scale*sum,-1.,1.));
  }
 };
 struct Env {
@@ -693,7 +699,7 @@ struct Env {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=403;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=404;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;

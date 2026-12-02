@@ -144,3 +144,6 @@ Retour analogique optionnel pré-effets, suppression DC, passe-bas, saturation d
 Moteur de bruit optionnel, même PRNG historique, blanc et rose calibrés, banque 13 pôles adaptée au taux, fondu 20 ms. 535 paramètres, 201 presets. Rapports PSD, RMS, routage, timings et 4 WAV si CI verte. Mesures matérielles et écoute ouvertes.
 
 Correctif v0.4.3 : overflow int32 dans le dénominateur PSD du test (run 46889362687, `empty octave`). Conversion double avant multiplication, vérification du produit 64 bits, diagnostics ; aucun changement audio ni seuil relâché. Préflight C++ isolé UBSan : 12 configurations et 72 bandes réussies. Nouveau build complet requis.
+
+## v0.4.4 — Mixer & Feedback Final Qualification
+Candidat final logiciel : 4824 rendus, 8 configurations, 12 stress tests avec mute et décroissance, 12 timings du bruit, comparaison exacte à v0.4.3 sur 600000 échantillons et états. Optimisation du calcul inutilisé en bruit blanc, sans modification sonore volontaire. 535 paramètres, 201 presets et 13 pages. Écoute, fidélité Model D et mesures MPC restent ouvertes. Aucun passage automatique à v0.5.
