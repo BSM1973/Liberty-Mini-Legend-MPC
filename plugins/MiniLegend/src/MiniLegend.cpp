@@ -534,10 +534,20 @@ struct Ladder {
 // Smooth only base control changes, not the audio-rate envelope or modulation.
 struct LadderControls {
  float cutoff=1000,res=0,comp=0;
+ double cutoffState=1000,resState=0;
  bool initialized=false;
+ // Keep the 5 ms time constant and original convergence tolerance. Double
+ // accumulators prevent a sub-ULP update from stalling a float indefinitely.
+ static void settle(double& x,float target,float alpha){
+  if(x==double(target))return;
+  const double epsilon=std::max(1e-7,std::abs(double(target))*1e-5);
+  x+=double(alpha)*(double(target)-x);
+  if(std::abs(x-double(target))<=epsilon)x=double(target);
+ }
  void step(float hz,float k,bool compensate,float alpha,float ramp){
-  if(!initialized){cutoff=hz;res=k;comp=compensate?1.f:0.f;initialized=true;}
-  Effects::slew(cutoff,hz,alpha);Effects::slew(res,k,alpha);
+  if(!initialized){cutoffState=hz;resState=k;comp=compensate?1.f:0.f;initialized=true;}
+  settle(cutoffState,hz,alpha);settle(resState,k,alpha);
+  cutoff=float(cutoffState);res=float(resState);
   comp=approach(comp,compensate?1.f:0.f,ramp);
  }
  static double compensation(double k,double amount){

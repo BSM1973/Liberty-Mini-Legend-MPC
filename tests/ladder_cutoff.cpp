@@ -81,7 +81,21 @@ int main(){
    float prev=ctl.cutoff,prevK=ctl.res;ctl.step(8000,3.8,true,alpha,ramp);
    check(ctl.cutoff>=prev&&ctl.cutoff<=8000&&ctl.res>=prevK&&ctl.res<=3.8f,"base smoothing");
   }
+  if(ctl.cutoff!=8000||ctl.res!=3.8f||ctl.comp!=1)
+   std::cerr<<std::setprecision(12)<<"smoothing rate="<<rate<<" cutoff="<<ctl.cutoff<<" k="<<ctl.res<<" comp="<<ctl.comp<<"\n";
   check(ctl.cutoff==8000&&ctl.res==3.8f&&ctl.comp==1,"smoothing settled");
+  // Exercise downward and subsequent upward transitions, including extremes.
+  for(float hz:{20.f,18000.f,100.f}){
+   float k=hz==18000.f?3.8f:0.f;bool makeup=k>0;
+   for(int n=0;n<fs/5;n++){
+    float prev=ctl.cutoff,prevK=ctl.res;
+    ctl.step(hz,k,makeup,alpha,ramp);
+    check(ctl.cutoff>=std::min(prev,hz)&&ctl.cutoff<=std::max(prev,hz),"cutoff monotonic");
+    check(ctl.res>=std::min(prevK,k)&&ctl.res<=std::max(prevK,k),"resonance monotonic");
+   }
+   check(ctl.cutoff==hz&&ctl.res==k&&ctl.comp==(makeup?1.f:0.f),"bidirectional smoothing settled");
+   check(ctl.cutoffState==double(hz)&&ctl.resState==double(k),"accumulators settled");
+  }
   // Actual instrument paths: base, keyboard tracking, CC1 to cutoff/resonance,
   // and changed controls. No test-only bypass of the DSP.
   for(int scenario=0;scenario<5;scenario++){

@@ -122,3 +122,5 @@ Passage autorisé après v0.2.5 verte. Filtre quatre pôles TPT/ZDF linéaire op
 
 ## v0.3.1 — Cutoff & Resonance
 Compensation partielle des graves optionnelle, lissage des commandes de base et cache des coefficients Ladder. 300 réponses, 15 mesures de compensation, 15 tests de routage et 12 mesures CPU prévus, rapports dans ZIP si vert. Historique par défaut, 530 paramètres, 201 presets et 13 pages conservés. Saturation analogique et mesures MPC à qualifier.
+
+Correctif v0.3.1 : blocage du lissage float à proximité de la cible (run 46855448621, « smoothing settled »). Accumulateurs double précision, seuils et constante temporelle conservés. Simulations de convergence aux trois taux positives, contrôles bidirectionnels supplémentaires. Nouveau build complet requis, même version fonctionnelle.
