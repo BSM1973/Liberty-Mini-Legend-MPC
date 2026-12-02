@@ -130,3 +130,6 @@ Saturation expérimentale optionnelle de quatre étages Ladder, résolution alg�
 
 ## v0.3.3 — Ladder Filter Final Qualification
 Candidat final logiciel : 3618 rendus de presets, six configurations, 12 stress tests, 45 cas de stabilité théorique des pôles, 72 contrôles d'étages et 18 mesures CPU. Optimisation ciblée du solveur à résonance nulle, comparaison exacte à v0.3.2. Les modes historiques et les coefficients restent inchangés. Aucun passage à v0.4 ; tests physiques, écoute et auto-oscillation restent ouverts.
+
+## v0.4.0 — Analog Mixer Foundation
+Mélangeur Vintage optionnel : cinq entrées à compression statique indépendante et somme en double précision, saturation commune conservée, fondu 20 ms, Historique par défaut. 532 paramètres, 201 presets, 13 pages. 90 mesures de mélangeur et 30 rendus instrument prévus dans ZIP si vert. Feedback et générateur de bruit non modifiés à cette étape. Authenticité Model D, aliasing et tests MPC ouverts. Voir docs/analog-mixer-engine.md. Aucun passage à v0.5 automatique.

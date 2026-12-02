@@ -133,7 +133,7 @@ int main(){
     cpu<<rate<<','<<k<<','<<version<<','<<ns<<'\n';
    }
   }
-  MiniLegend p;check(p.numParams()==531&&p.numPrograms()==201,"factory count");
+  MiniLegend p;check(p.numParams()==532&&p.numPrograms()==201,"factory count");
   for(int program=0;program<201;program++){
    double ref=0;
    for(int mode=0;mode<6;mode++){

@@ -1,0 +1,12 @@
+# v0.4 — Analog Mixer & Feedback Engine
+Autorisation explicite du propriétaire après v0.3.3 verte, SHA 6657cd1a7db8119757d7beb4ce528a00ba404b5f, run 46866148050, artefact 15595867148. Réserves Ladder/VCO maintenues : aliasing, auto-oscillation, écoute, référence Model D, tests physiques MPC, Midnight Circuit 1 (+5,71 dB en mode complet à 96 kHz).
+## v0.4.0 — Analog Mixer Foundation
+Paramètre projet 531 mixerengine : Historique (défaut) / Vintage, non automatisable, hors presets et A/B, dans RÉGLAGES à la place de l'indication statique de langue (interface toujours française). Les 16 Q-Links de RÉGLAGES sont associés aux paramètres existants et au nouveau choix. 532 paramètres, 201 presets, 13 pages.
+Le chemin historique conserve exactement la somme et la saturation tanh communes. Le mode Vintage applique une compression statique expérimentale x/sqrt(1+(d*x)^2) à chaque contribution pondérée (gain et interrupteur), pente unitaire à zéro, coefficients distincts 0,18/0,20/0,22 pour les trois VCO, 0,12 pour bruit, 0,25 pour feedback. Somme en double précision puis saturation commune, modulation Drive existante. Fondu linéaire 20 ms sans modification de l'état des oscillateurs ou filtres. Feedback conserve son trajet et son gain historique ; le bruit conserve le générateur existant. Pas de reproduction mesurée d'un mélangeur Model D ni de correction des niveaux. Suréchantillonnage 2x et décimation existants ; qualification aliasing encore ouverte.
+Tests prévus : 90 mesures de RMS, crête et harmoniques H1/H3/H5 du mélangeur isolé (5 entrées, 3 amplitudes, 2 modes, 3 taux), 30 rendus réels instrument (4 sources isolées, mixage complet incluant feedback, 2 modes, 3 taux), contrôle de mute et commutation, sauvegarde et préférence projet. Pas d'isolation autonome du feedback sans signal d'excitation. Toutes les qualifications antérieures et non-régression historique restent obligatoires.
+## Roadmap
+- v0.4.1 VINTAGE GAIN STAGING : courbes des potentiomètres, headroom, niveaux, écoute à niveau égal, spectres et CPU.
+- v0.4.2 ANALOG FEEDBACK CIRCUIT : modèle de retour, stabilité, décroissance, limites.
+- v0.4.3 NOISE GENERATOR PRECISION : blanc et rose, spectres, fréquence d'échantillonnage, reproductibilité.
+- v0.4.4 MIXER & FEEDBACK FINAL QUALIFICATION : qualification des presets, stress, graphiques et compatibilité.
+Aucun passage à v0.5 sans autorisation explicite.
