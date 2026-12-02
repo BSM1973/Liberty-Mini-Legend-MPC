@@ -264,7 +264,7 @@ def background(name,sections):
   d.text((891,455),"Mode commun au projet et aux presets.",font=font(11),fill="#d0bc99")
   d.line((891,476,1240,476),fill="#685940")
   d.text((891,493),"Langue et dimensions fixes dans cette version.",font=font(11),fill="#d0bc99")
-  d.text((891,524),"Version 0.2.0 · ALPHA",font=font(14),fill="#f0e2c7")
+  d.text((891,524),"Version 0.2.1 · ALPHA",font=font(14),fill="#f0e2c7")
   d.text((891,553),"ARM32 / ARM64",font=font(12),fill="#d8bb8b")
  im.save(out/(name+".png"))
 # Supersampled rotary graphics: knurled black rim, brushed metal cap, engraved markings.

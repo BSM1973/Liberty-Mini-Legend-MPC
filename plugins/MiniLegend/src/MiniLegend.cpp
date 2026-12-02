@@ -362,9 +362,8 @@ inline double blep64(double p,double d){
 }
 struct PrecisionVco {
  double phase=0;
- float next(double d,int shape){
-  d=std::clamp(d,0.0000001,.45);
-  const double p=phase;
+ // v0.2.0 polynomial core retained as an explicit spectral reference.
+ static double polynomial(double p,double d,int shape){
   double y=0;
   if(shape<=1){
    const double q=p<.5?p+.5:p-.5;
@@ -375,6 +374,39 @@ struct PrecisionVco {
    const double width=shape==4?.7:shape==5?.25:.5;
    double q=p-width;if(q<0)q+=1;
    y=(p<width?1.:-1.)+blep64(p,d)-blep64(q,d);
+  }
+  return y;
+ }
+ // Fejer-style spectral taper: continuous weights and no harmonics above
+ // 0.49 cycles/sample. At most eight partials in the high-frequency branch.
+ static double bandlimited(double p,double d,int shape){
+  constexpr double pi64=3.1415926535897932384626433832795;
+  const double a=2*pi64*p,ca=std::cos(a),sa=std::sin(a);
+  const double wc=shape==4?-.30901699437494745:shape==5?0.:-1.;
+  const double ws=shape==4?-.95105651629515357:shape==5?1.:0.;
+  double cn=ca,sn=sa,cw=wc,sw=ws;
+  double y=shape==4?.4:shape==5?-.5:0.;
+  for(int n=1;n<=8&&n*d<.49;n++){
+   const double weight=1.-n*d/.49;
+   const double tri=(n&1)?-8.*cn/(pi64*pi64*n*n):0.;
+   const double saw=-2.*sn/(pi64*n);
+   const double v=shape==0?tri:shape==1?.5*(tri+saw):shape==2?saw:
+       2.*(sw*cn+(1.-cw)*sn)/(pi64*n);
+   y+=weight*v;
+   const double nextC=cn*ca-sn*sa;sn=sn*ca+cn*sa;cn=nextC;
+   const double nextW=cw*wc-sw*ws;sw=sw*wc+cw*ws;cw=nextW;
+  }
+  return y;
+ }
+ float next(double d,int shape){
+  d=std::clamp(d,0.0000001,.45);
+  double y;
+  if(d<=.06)y=polynomial(phase,d,shape);
+  else if(d>=.10)y=bandlimited(phase,d,shape);
+  else{
+   const double t=(d-.06)/.04,w=t*t*(3.-2.*t);
+   const double a=polynomial(phase,d,shape);
+   y=a+(bandlimited(phase,d,shape)-a)*w;
   }
   phase+=d;if(phase>=1)phase-=1;
   return float(y);
@@ -408,7 +440,7 @@ struct Env {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=200;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=201;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;

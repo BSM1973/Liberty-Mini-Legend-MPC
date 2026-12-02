@@ -99,3 +99,6 @@ Revue des sept références et des aperçus réels du ZIP correctif v0.1.26, art
 
 ## v0.2.0 — Analog Oscillator Engine
 Passage explicitement autorisé le 2 décembre 2026 après v0.1.27 verte. Nouveau mode VCO Précision optionnel : accumulateur de phase double, triangle analytique PolyBLAMP, six formes, trois oscillateurs, transition 10 ms. Mode Historique par défaut, mêmes 201 programmes et IDs, 526 paramètres (un ajouté, réglage projet hors A/B). Les tests audio existants et la comparaison bit à bit historique restent obligatoires ; nouveaux tests VCO dans CI. Voir docs/analog-oscillator-engine.md. Pas de revendication d'authenticité matérielle, ni de passage à v0.3 avant qualification. Les réserves graphiques restent ouvertes.
+
+## v0.2.1 — Spectral Qualification
+Mode Précision : limitation harmonique à hautes fréquences, transition continue avec PolyBLEP/PolyBLAMP ; mode Historique inchangé. Ajout de tests FFT, phase, justesse des trois oscillateurs sur signal plugin et chronométrage hôte, rapports vco-spectrum.csv, vco-pitch.csv, vco-phase.csv, vco-cpu.csv dans le ZIP. Les résultats restent à confirmer par la CI ; le niveau et le timbre des aigus sont modifiés dans le mode optionnel et doivent être qualifiés à l'écoute. Aucun changement des paramètres ni de l'architecture graphique, filtre ou effets. Pas de passage à v0.3.
