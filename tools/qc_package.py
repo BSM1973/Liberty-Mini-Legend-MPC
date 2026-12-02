@@ -16,6 +16,9 @@ with zipfile.ZipFile(archives[0]) as z:
  text_rows=list(csv.DictReader(io.StringIO(z.read("Documentation/text-qualification.csv").decode("utf-8"))))
  assert text_rows and all(float(r["remaining_px"])>=6 and int(r["tested_values"])>=1 for r in text_rows)
  assert len({r["page"] for r in text_rows if r["parameter"]=="486"})==13
+ # Includes telemetry, all eight name rows and all eight favorite indicators.
+ required={43,363,364,523,524}|set(range(73,77))|set(range(105,109))|set(range(177,193))|set(range(367,399))|set(range(507,523))
+ assert required<={int(r["parameter"]) for r in text_rows}
  numeric=list(csv.DictReader(io.StringIO(z.read("Documentation/numeric-values.tsv").decode("utf-8")),delimiter="\t"))
  from collections import Counter
  counts=Counter(r["parameter"] for r in numeric)

@@ -26,7 +26,7 @@ def fit_values(i):
 @lru_cache(maxsize=4096)
 def measure_value(size,value):return font(size).getlength(value)
 
-def choice_size(i,width,maximum,page):
+def choice_size(i,width,maximum,page,record=True):
  values=fit_values(i)
  if not values:return maximum
  size=maximum
@@ -34,7 +34,7 @@ def choice_size(i,width,maximum,page):
  longest=max(values,key=lambda v:measure_value(size,v))
  measured=measure_value(size,longest)
  assert measured<=width-6,(page,i,longest,width,size)
- text_fit.append((page,i,len(values),width,size,longest,round(measured,2),round(width-measured,2)))
+ if record:text_fit.append((page,i,len(values),width,size,longest,round(measured,2),round(width-measured,2)))
  return size
 def background(name,sections):
  # Deterministic original walnut and anodized-metal textures at native MPC resolution.
@@ -63,53 +63,53 @@ def background(name,sections):
  d.text((82,13),"L I B E R T Y   M U S I C   S O F T W A R E",font=font(12),fill="#d3ab6e")
  d.text((80,29),"LIBERTY MINI LEGEND",font=font(30),fill="#ede2c9",stroke_width=0)
  d.text((781,22),"MPC EDITION · "+name,font=font(12),fill="#d3ab6e",anchor="mm")
- d.text((781,42),"L’ÂME DE LA SYNTHÈSE ANALOGIQUE",font=font(10),fill="#bba581",anchor="mm")
+ d.text((781,42),"L’ÂME DE LA SYNTHÈSE ANALOGIQUE",font=font(10),fill="#d0bc99",anchor="mm")
  # The reference's patch cartouche uses the actual preset-name parameter, not baked text.
  d.rounded_rectangle((965,14,1249,59),radius=4,fill="#191611",outline="#927951",width=1)
- d.text((979,18),"SON CHARGÉ",font=font(10),fill="#c6a575")
+ d.text((979,18),"SON CHARGÉ",font=font(10),fill="#d8bb8b")
  top=164 if name in ("LABO","MODULATION","ADSR","MATRICE 01-08","MATRICE 09-16") else 210 if name in ("EFFETS","COULEUR") else 164 if name=="RÉGLAGES" else 150 if name=="PRÉRÉGLAGES" else 78
  if name=="RÉGLAGES":
   d.rounded_rectangle((22,78,1258,153),radius=4,fill="#302b24",outline="#756652",width=2)
   d.rectangle((35,91,77,139),outline="#a88859",width=2)
   d.text((56,115),"07",font=font(18),fill="#d3ab6e",anchor="mm")
-  d.text((92,90),"MOTEUR AUDIO & PRÉFÉRENCES",font=font(11),fill="#c6a575")
-  d.text((92,108),"Réglages",font=font(26),fill="#e8d9bc")
-  d.text((1236,116),"SERVICE TECHNIQUE",font=font(13),fill="#c6a575",anchor="rm")
+  d.text((92,90),"MOTEUR AUDIO & PRÉFÉRENCES",font=font(11),fill="#d8bb8b")
+  d.text((92,108),"Réglages",font=font(26),fill="#f0e2c7")
+  d.text((1236,116),"SERVICE TECHNIQUE",font=font(13),fill="#d8bb8b",anchor="rm")
  elif name=="PRÉRÉGLAGES":
   d.rounded_rectangle((22,78,1258,140),radius=4,fill="#302b24",outline="#756652",width=2)
-  d.text((40,90),"06 · BIBLIOTHÈQUE DE SONS",font=font(22),fill="#e8d9bc")
-  d.text((1236,111),"INIT + 200 SONS D’USINE",font=font(14),fill="#c6a575",anchor="rm")
+  d.text((40,90),"06 · BIBLIOTHÈQUE DE SONS",font=font(22),fill="#f0e2c7")
+  d.text((1236,111),"INIT + 200 SONS D’USINE",font=font(14),fill="#d8bb8b",anchor="rm")
  elif name in ("EFFETS","COULEUR"):
   d.rounded_rectangle((22,78,1258,200),radius=4,fill="#302b24",outline="#756652",width=2)
   d.rectangle((35,91,77,139),outline="#a88859",width=2)
   d.text((56,115),"05",font=font(18),fill="#d3ab6e",anchor="mm")
-  d.text((92,90),"TRAITEMENT STÉRÉO & ROUTAGE",font=font(11),fill="#c6a575")
-  d.text((92,108),"Baie d’effets",font=font(26),fill="#e8d9bc")
+  d.text((92,90),"TRAITEMENT STÉRÉO & ROUTAGE",font=font(11),fill="#d8bb8b")
+  d.text((92,108),"Baie d’effets",font=font(26),fill="#f0e2c7")
   d.text((40,172),"01–04 · TEMPS ET MOUVEMENT" if name=="EFFETS" else "05–08 · COULEUR ET DYNAMIQUE",font=font(14),fill="#d3ab6e")
  elif name=="LABO":
   d.rounded_rectangle((22,78,1258,153),radius=4,fill="#302b24",outline="#756652",width=2)
   d.rectangle((35,91,77,139),outline="#a88859",width=2)
   d.text((56,115),"02",font=font(18),fill="#d3ab6e",anchor="mm")
-  d.text((92,90),"COMPOSANTS & CALIBRATION",font=font(11),fill="#c6a575")
-  d.text((92,108),"Laboratoire analogique",font=font(26),fill="#e8d9bc")
+  d.text((92,90),"COMPOSANTS & CALIBRATION",font=font(11),fill="#d8bb8b")
+  d.text((92,108),"Laboratoire analogique",font=font(26),fill="#f0e2c7")
   d.rounded_rectangle((895,88,1244,143),radius=3,fill="#201b15",outline="#80694a")
-  d.text((912,99),"CIRCUIT ACTUEL",font=font(11),fill="#c6a575")
-  d.text((912,116),"ML-01 · BASE MONOPHONIQUE",font=font(14),fill="#e8d9bc")
+  d.text((912,99),"CIRCUIT ACTUEL",font=font(11),fill="#d8bb8b")
+  d.text((912,116),"ML-01 · BASE MONOPHONIQUE",font=font(14),fill="#f0e2c7")
   # Identification only, not a selector.
  elif name.startswith("MATRICE"):
   d.rounded_rectangle((22,78,1258,153),radius=4,fill="#302b24",outline="#756652",width=2)
   d.rectangle((35,91,77,139),outline="#a88859",width=2)
   d.text((56,115),"03",font=font(18),fill="#d3ab6e",anchor="mm")
-  d.text((92,90),"ROUTAGE DE MODULATION",font=font(11),fill="#c6a575")
-  d.text((92,108),"Matrice de modulation",font=font(26),fill="#e8d9bc")
-  d.text((1236,116),"16 CONNEXIONS · "+name[-5:],font=font(13),fill="#c6a575",anchor="rm")
+  d.text((92,90),"ROUTAGE DE MODULATION",font=font(11),fill="#d8bb8b")
+  d.text((92,108),"Matrice de modulation",font=font(26),fill="#f0e2c7")
+  d.text((1236,116),"16 CONNEXIONS · "+name[-5:],font=font(13),fill="#d8bb8b",anchor="rm")
  elif name in ("MODULATION","ADSR"):
   d.rounded_rectangle((22,78,1258,153),radius=4,fill="#302b24",outline="#756652",width=2)
   d.rectangle((35,91,77,139),outline="#a88859",width=2)
   d.text((56,115),"03",font=font(18),fill="#d3ab6e",anchor="mm")
-  d.text((92,90),"OSCILLATEURS DE COMMANDE" if name=="MODULATION" else "CONTOURS DE MODULATION",font=font(11),fill="#c6a575")
-  d.text((92,108),"Studio de modulation" if name=="MODULATION" else "Enveloppes ADSR",font=font(26),fill="#e8d9bc")
-  d.text((1236,116),"4 LFO INDÉPENDANTS" if name=="MODULATION" else "4 ENVELOPPES INDÉPENDANTES",font=font(13),fill="#c6a575",anchor="rm")
+  d.text((92,90),"OSCILLATEURS DE COMMANDE" if name=="MODULATION" else "CONTOURS DE MODULATION",font=font(11),fill="#d8bb8b")
+  d.text((92,108),"Studio de modulation" if name=="MODULATION" else "Enveloppes ADSR",font=font(26),fill="#f0e2c7")
+  d.text((1236,116),"4 LFO INDÉPENDANTS" if name=="MODULATION" else "4 ENVELOPPES INDÉPENDANTES",font=font(13),fill="#d8bb8b",anchor="rm")
  for i,(title,x,w) in enumerate(sections):
   d.rounded_rectangle((x,top,x+w,608),radius=4,outline="#756652",width=2)
   d.line((x+3,top+1,x+w-3,top+1),fill="#ab9473")
@@ -129,7 +129,7 @@ def background(name,sections):
   d.line((x+w-2,top+39,x+w-2,604),fill="#171411")
   d.rectangle((x+7,top+7,x+28,top+27),outline="#a88859")
   d.text((x+17,top+17),chr(65+i) if name in ("LABO","RÉGLAGES") else f"{i+1:02d}",font=font(10),fill="#d3ab6e",anchor="mm")
-  d.text((x+35,top+17),title,font=font(14),fill="#e8d9bc",anchor="lm")
+  d.text((x+35,top+17),title,font=font(14),fill="#f0e2c7",anchor="lm")
   for xx in (x+5,x+w-5):
    for yy in (top+38,602):
     d.ellipse((xx-2,yy-2,xx+2,yy+2),fill="#a8936b")
@@ -138,64 +138,64 @@ def background(name,sections):
   for y in (241,363,485):
    d.line((230,y,512,y),fill="#685940")
   for label,x in (("OCTAVE",273),("FORME",369),("ACCORD",471)):
-   d.text((x,124),label,font=font(11),fill="#c6a575",anchor="mm")
+   d.text((x,124),label,font=font(11),fill="#d8bb8b",anchor="mm")
   d.text((578,120),"NIVEAU",font=font(10),fill="#b69a73",anchor="mm")
   d.text((670,120),"CIRCUIT",font=font(10),fill="#b69a73",anchor="mm")
   for y in (211,295,379,463,547):d.line((535,y,713,y),fill="#554b3b")
-  d.text((740,121),"FILTRE À TRANSISTORS   ·   LP 24 dB/OCT",font=font(11),fill="#c6a575")
-  d.text((740,249),"CONTOUR DU FILTRE",font=font(11),fill="#c6a575")
-  d.text((740,375),"CONTOUR D’AMPLITUDE",font=font(11),fill="#c6a575")
+  d.text((740,121),"FILTRE À TRANSISTORS   ·   LP 24 dB/OCT",font=font(11),fill="#d8bb8b")
+  d.text((740,249),"CONTOUR DU FILTRE",font=font(11),fill="#d8bb8b")
+  d.text((740,375),"CONTOUR D’AMPLITUDE",font=font(11),fill="#d8bb8b")
   for y in (243,369,495):
    d.line((738,y,1102,y),fill="#685940")
   d.rectangle((1130,477,1243,570),outline="#a58656",fill="#282218")
   d.text((1186,494),"ML–01",font=font(19),fill="#d3ab6e",anchor="mm")
   d.text((1186,520),"3 VCO",font=font(13),fill="#d3ab6e",anchor="mm")
   d.text((1186,541),"MONO",font=font(13),fill="#d3ab6e",anchor="mm")
-  d.text((1186,565),"2× DSP",font=font(10),fill="#bba581",anchor="mm")
-  d.text((1187,318),"NIVEAU DE SORTIE",font=font(10),fill="#c6a575",anchor="mm")
+  d.text((1186,565),"2× DSP",font=font(10),fill="#d0bc99",anchor="mm")
+  d.text((1187,318),"NIVEAU DE SORTIE",font=font(10),fill="#d8bb8b",anchor="mm")
   for x,t in [(1129,"-60"),(1167,"-40"),(1205,"-20"),(1245,"0")]:d.text((x,336),t,font=font(9),fill="#c6b99f",anchor="mm")
-  d.text((1187,407),"CRÊTE · dBFS",font=font(10),fill="#bba581",anchor="mm")
+  d.text((1187,407),"CRÊTE · dBFS",font=font(10),fill="#d0bc99",anchor="mm")
  elif name=="LABO":
   for title,x,w,footer in [
    ("Accord et dérive",22,440,"Dérive : 0–20 cents · accords OSC : ±7 st"),
    ("Étages de gain et réaction",468,440,"Gain et boucle : 0–10 · coupure : Hz"),
    ("Expression et contours",914,344,"Suivi : 0–100 % · hauteur : 1–12 st")]:
    assert font(14).getlength(title)<w-32
-   d.text((x+16,214),title,font=font(14),fill="#c6a575")
+   d.text((x+16,214),title,font=font(14),fill="#d8bb8b")
    d.line((x+15,233,x+w-15,233),fill="#685940")
    d.line((x+15,392,x+w-15,392),fill="#685940")
    d.line((x+15,566,x+w-15,566),fill="#685940")
    assert font(11).getlength(footer)<w-32
-   d.text((x+w/2,582),footer,font=font(11),fill="#bba581",anchor="mm")
+   d.text((x+w/2,582),footer,font=font(11),fill="#d0bc99",anchor="mm")
  if name=="MODULATION":
   for x in (22,332,642,952):
-   d.text((x+154,215),"SORTIE BIPOLAIRE",font=font(11),fill="#c6a575",anchor="mm")
+   d.text((x+154,215),"SORTIE BIPOLAIRE",font=font(11),fill="#d8bb8b",anchor="mm")
    d.rounded_rectangle((x+65,226,x+241,251),radius=3,fill="#201b15",outline="#80694a")
    d.line((x+12,367,x+294,367),fill="#685940")
-   d.text((x+154,581),"PROFONDEUR 0 % = NEUTRE",font=font(10),fill="#bba581",anchor="mm")
+   d.text((x+154,581),"PROFONDEUR 0 % = NEUTRE",font=font(10),fill="#d0bc99",anchor="mm")
  if name=="ADSR":
   for x in (22,332,642,952):
-   d.text((x+154,212),"SORTIE RÉELLE · HISTORIQUE",font=font(11),fill="#c6a575",anchor="mm")
+   d.text((x+154,212),"SORTIE RÉELLE · HISTORIQUE",font=font(11),fill="#d8bb8b",anchor="mm")
    d.rounded_rectangle((x+12,223,x+294,286),radius=3,fill="#201b15",outline="#80694a")
    d.line((x+12,400,x+294,400),fill="#685940")
-   d.text((x+154,590),"PROFONDEUR 0 % = NEUTRE",font=font(10),fill="#bba581",anchor="mm")
+   d.text((x+154,590),"PROFONDEUR 0 % = NEUTRE",font=font(10),fill="#d0bc99",anchor="mm")
  if name.startswith("MATRICE"):
   first=0 if name.endswith("01-08") else 8
   for col in range(2):
    x=22+col*622
    for row in range(4):
     y=236+row*87
-    d.text((x+10,y-15),f"CONNEXION {first+col*4+row+1:02d}",font=font(11),fill="#c6a575")
+    d.text((x+10,y-15),f"CONNEXION {first+col*4+row+1:02d}",font=font(11),fill="#d8bb8b")
     d.line((x+10,y-3,x+602,y-3),fill="#685940")
-   d.text((x+306,589),"SORTIE RÉELLE · INTENSITÉ SIGNÉE",font=font(11),fill="#bba581",anchor="mm")
+   d.text((x+306,589),"SORTIE RÉELLE · INTENSITÉ SIGNÉE",font=font(11),fill="#d0bc99",anchor="mm")
  if name in ("ARPÉGIATEUR","PAS 17-32"):
   bank=0 if name=="ARPÉGIATEUR" else 1
-  d.text((267,121),"MOTIF PERSONNALISÉ · "+("01–16" if bank==0 else "17–32"),font=font(15),fill="#c6a575")
-  d.text((1231,121),"ÉDITION DU PAS SÉLECTIONNÉ",font=font(12),fill="#c6a575",anchor="ra")
+  d.text((267,121),"MOTIF PERSONNALISÉ · "+("01–16" if bank==0 else "17–32"),font=font(15),fill="#d8bb8b")
+  d.text((1231,121),"ÉDITION DU PAS SÉLECTIONNÉ",font=font(12),fill="#d8bb8b",anchor="ra")
   d.line((265,318,1237,318),fill="#80694a")
-  d.text((270,335),"PARAMÈTRES DU PAS · PERSONNALISÉ",font=font(13),fill="#c6a575")
-  d.text((270,567),"Les réglages s'appliquent au motif personnalisé.",font=font(13),fill="#bba581")
-  d.text((270,588),"Tenue : multiplicateur du Gate global. Fondamentale : 0 = note jouée.",font=font(12),fill="#bba581")
+  d.text((270,335),"PARAMÈTRES DU PAS · PERSONNALISÉ",font=font(13),fill="#d8bb8b")
+  d.text((270,567),"Les réglages s'appliquent au motif personnalisé.",font=font(13),fill="#d0bc99")
+  d.text((270,588),"Tenue : multiplicateur du Gate global. Fondamentale : 0 = note jouée.",font=font(12),fill="#d0bc99")
   for j in range(16):
    for on in (False,True):
     im2=Image.new("RGBA",(116,64),"#211e19");dd=ImageDraw.Draw(im2)
@@ -203,66 +203,66 @@ def background(name,sections):
     dd.text((58,23),f"{bank*16+j+1:02d}",font=font(17),fill="#f0d7ae",anchor="mm")
     im2.save(out/f"step_{bank*16+j+1:02d}_{int(on)}.png")
  if name=="MOTIFS":
-  d.text((38,126),"100 MOTIFS D'USINE",font=font(22),fill="#e8d9bc")
-  d.text((38,160),"10 familles · 10 variations",font=font(13),fill="#c6a575")
-  d.text((38,391),"COPIER remplace les 32 pas personnalisés par le motif choisi.",font=font(13),fill="#e8d9bc")
-  d.text((38,418),"La copie bascule automatiquement sur Personnalisé.",font=font(13),fill="#e8d9bc")
-  d.text((38,445),"Longueur, Swing, Gate et Octaves restent réglables.",font=font(13),fill="#e8d9bc")
-  d.text((850,126),"FAMILLES MUSICALES",font=font(16),fill="#c6a575")
+  d.text((38,126),"100 MOTIFS D'USINE",font=font(22),fill="#f0e2c7")
+  d.text((38,160),"10 familles · 10 variations",font=font(13),fill="#d8bb8b")
+  d.text((38,391),"COPIER remplace les 32 pas personnalisés par le motif choisi.",font=font(13),fill="#f0e2c7")
+  d.text((38,418),"La copie bascule automatiquement sur Personnalisé.",font=font(13),fill="#f0e2c7")
+  d.text((38,445),"Longueur, Swing, Gate et Octaves restent réglables.",font=font(13),fill="#f0e2c7")
+  d.text((850,126),"FAMILLES MUSICALES",font=font(16),fill="#d8bb8b")
   for i,t in enumerate(("Classique","Funk","Acid","Disco","Jazz","Séquences","Basses","Ciné","Progressif","Expérimental")):
    yy=165+i*40
-   d.text((850,yy),f"{i+1:02d}  {t}",font=font(14),fill="#e8d9bc")
-   d.text((1227,yy),"10 motifs",font=font(12),fill="#c6a575",anchor="ra")
+   d.text((850,yy),f"{i+1:02d}  {t}",font=font(14),fill="#f0e2c7")
+   d.text((1227,yy),"10 motifs",font=font(12),fill="#d8bb8b",anchor="ra")
    d.line((850,yy+22,1230,yy+22),fill="#685940")
  if name in ("EFFETS","COULEUR"):
   for x in (22,332,642,952):
    d.line((x+10,309,x+296,309),fill="#685940")
-   d.text((x+153,567),"TRANSITIONS LISSÉES",font=font(10),fill="#c6a575",anchor="mm")
-   d.text((x+153,588),"MÉLANGE 0 % = SIGNAL DIRECT",font=font(10),fill="#bba581",anchor="mm")
+   d.text((x+153,567),"TRANSITIONS LISSÉES",font=font(10),fill="#d8bb8b",anchor="mm")
+   d.text((x+153,588),"MÉLANGE 0 % = SIGNAL DIRECT",font=font(10),fill="#d0bc99",anchor="mm")
  if name=="PRÉRÉGLAGES":
   for j,(t,n) in enumerate(zip(("Basses analogiques","Leads vintage","Basses funk","Leads progressifs","Synthwave","Séquences","Cinéma","Cuivres vintage","Sons pincés","Nappes ambient","Expérimental"),(40,35,20,20,15,15,15,10,10,10,10))):
    yy=268+j*26
-   d.text((34,yy),t,font=font(12),fill="#e8d9bc")
-   d.text((251,yy),str(n),font=font(12),fill="#c6a575",anchor="ra")
-  d.text((294,193),"N°",font=font(12),fill="#c6a575")
-  d.text((390,193),"NOM DU SON",font=font(12),fill="#c6a575")
-  d.text((896,193),"FAV.",font=font(12),fill="#c6a575",anchor="ma")
+   d.text((34,yy),t,font=font(12),fill="#f0e2c7")
+   d.text((251,yy),str(n),font=font(12),fill="#d8bb8b",anchor="ra")
+  d.text((294,193),"N°",font=font(12),fill="#d8bb8b")
+  d.text((337,193),"NOM DU SON",font=font(12),fill="#d8bb8b")
+  d.text((896,193),"FAV.",font=font(12),fill="#d8bb8b",anchor="ma")
   for j in range(8):
    y=216+j*41
    d.rounded_rectangle((284,y,922,y+37),radius=3,fill="#221f19" if j%2==0 else "#2b2620",outline="#4e4537")
-   d.text((300,y+18),f"{j+1:02d}",font=font(12),fill="#c6a575",anchor="mm")
+   d.text((300,y+18),f"{j+1:02d}",font=font(12),fill="#d8bb8b",anchor="mm")
    for on in (0,1):
     face=Image.new("RGBA",(638,37),"#25211c");dd=ImageDraw.Draw(face)
     dd.rounded_rectangle((0,0,637,36),radius=3,fill="#59412a" if on else ("#221f19" if j%2==0 else "#2b2620"),outline="#d3ab6e" if on else "#4e4537")
-    dd.text((16,18),f"{j+1:02d}",font=font(12),fill="#e8d9bc",anchor="mm")
+    dd.text((16,18),f"{j+1:02d}",font=font(12),fill="#f0e2c7",anchor="mm")
     face.save(out/f"preset_row_{j}_{on}.png")
-  d.text((953,194),"SON CHARGÉ",font=font(13),fill="#c6a575")
-  d.text((951,563),"Favoris et A/B : propres au projet.",font=font(11),fill="#bba581")
+  d.text((953,194),"SON CHARGÉ",font=font(13),fill="#d8bb8b")
+  d.text((951,563),"Favoris et A/B : propres au projet.",font=font(11),fill="#d0bc99")
  if name=="RÉGLAGES":
   def info(x,y,w,title,value):
-   d.text((x,y),title,font=font(11),fill="#c6a575")
-   d.text((x,y+19),value,font=font(15),fill="#e8d9bc")
+   d.text((x,y),title,font=font(11),fill="#d8bb8b")
+   d.text((x,y+19),value,font=font(15),fill="#f0e2c7")
    d.line((x,y+43,x+w,y+43),fill="#685940")
   info(39,218,360,"MODE DE JEU · FIXE","Mono classique")
   info(39,273,360,"SURÉCHANTILLONNAGE · FIXE","2× interne")
   d.text((39,340),"CONTRÔLE MIDI",font=font(12),fill="#d3ab6e")
-  d.text((39,543),"DSP : architecture analogique ML-01.",font=font(12),fill="#bba581")
-  d.text((39,566),"Pas de sélecteur de qualité variable.",font=font(12),fill="#bba581")
+  d.text((39,543),"DSP : architecture analogique ML-01.",font=font(12),fill="#d0bc99")
+  d.text((39,566),"Pas de sélecteur de qualité variable.",font=font(12),fill="#d0bc99")
   info(446,218,404,"VOIX DU MOTEUR · FIXE","1 voix · pas d’unisson")
   info(446,273,404,"STÉRÉO","Synthèse mono · effets stéréo")
   d.text((446,340),"CONTOURS ET CALIBRATION",font=font(12),fill="#d3ab6e")
-  d.text((446,543),"DECAY actif : relâchement lié au déclin.",font=font(12),fill="#bba581")
-  d.text((446,566),"DECAY inactif : relâchement rapide.",font=font(12),fill="#bba581")
+  d.text((446,543),"DECAY actif : relâchement lié au déclin.",font=font(12),fill="#d0bc99")
+  d.text((446,566),"DECAY inactif : relâchement rapide.",font=font(12),fill="#d0bc99")
   info(891,218,349,"LANGUE DE L’INTERFACE","Français")
   info(891,273,349,"SURFACE NATIVE MPC","1280 × 628")
   info(891,328,349,"APERÇU DOCUMENTAIRE","800 × 393")
-  d.text((891,402),"Navigation par onglets natifs MPC.",font=font(12),fill="#bba581")
-  d.text((891,426),"RÉGLAGES : deuxième sous-onglet",font=font(12),fill="#bba581")
-  d.text((891,447),"de PRÉRÉGLAGES.",font=font(12),fill="#bba581")
+  d.text((891,402),"Navigation par onglets natifs MPC.",font=font(12),fill="#d0bc99")
+  d.text((891,426),"RÉGLAGES : deuxième sous-onglet",font=font(12),fill="#d0bc99")
+  d.text((891,447),"de PRÉRÉGLAGES.",font=font(12),fill="#d0bc99")
   d.line((891,476,1240,476),fill="#685940")
-  d.text((891,493),"Langue et dimensions fixes dans cette version.",font=font(11),fill="#bba581")
-  d.text((891,524),"Version 0.1.24 · ALPHA",font=font(14),fill="#e8d9bc")
-  d.text((891,553),"ARM32 / ARM64",font=font(12),fill="#c6a575")
+  d.text((891,493),"Langue et dimensions fixes dans cette version.",font=font(11),fill="#d0bc99")
+  d.text((891,524),"Version 0.1.25 · ALPHA",font=font(14),fill="#f0e2c7")
+  d.text((891,553),"ARM32 / ARM64",font=font(12),fill="#d8bb8b")
  im.save(out/(name+".png"))
 # Supersampled rotary graphics: knurled black rim, brushed metal cap, engraved markings.
 def rotary(sz,frames,filename,selector=False,wave=False):
@@ -435,7 +435,7 @@ background("COULEUR",[("SATURATION",22,306),("ÉGALISEUR",332,306),("COMPRESSEUR
 background("PRÉRÉGLAGES",[("CATÉGORIES",22,246),("BIBLIOTHÈQUE",274,660),("SON COURANT",940,318)])
 background("RÉGLAGES",[("MOTEUR AUDIO",22,400),("VOIX & CONTOURS AVANCÉS",428,440),("INTERFACE",874,384)])
 main=[
-(0,"ACCORD",58,126,126,104,"knob"),(1,"GLISSÉ",28,240,92,104,"knob"),(2,"MÉLANGE",120,240,92,104,"knob"),
+(0,"ACCORD",57,126,126,104,"knob"),(1,"GLISSÉ",28,240,92,104,"knob"),(2,"MÉLANGE",120,240,92,104,"knob"),
 (3,"OSC. MOD.",28,368,92,51,"toggle"),(4,"MOD. VCF",120,368,92,51,"toggle"),(5,"LEGATO",74,443,92,51,"toggle"),(6,"PRIORITÉ",28,535,184,56,"menu"),
 (7,"OCTAVE 1",229,137,90,94,"oct"),(8,"FORME 1",321,137,100,94,"wave"),
 (9,"OCTAVE 2",229,259,90,94,"oct"),(10,"FORME 2",321,259,100,94,"wave"),(11,"ACCORD 2",424,253,90,104,"knob"),
@@ -483,14 +483,14 @@ def adsr_read_entries():
   x=22+j*310;handle=by[105+j].handle
   plot=o(("version",1),("backgroundColour","ff201b15"),("lineColourStart","ffe6b36c"),("lineColourEnd","ffe6b36c"),("horizLineGradient",False),("lineWidth",2.0),("fillColourStart","40e6b36c"),("fillColourEnd","00000000"),("fillZero",0.0),("dataHandle",handle),("dataMin",0.0),("dataMax",1.0),("drawHistory",True),("historyDirection","Left"),("historyTime",3.0),("historySkipFrames",1))
   result.append(g.entry("envPlot"+str(j),"Plotter",plot,rect(x+15,226,276,44),"No","Hide","Always"))
-  data=g.label_data("Value","ffe6d7b8",12,"horizontallyCentred verticallyCentred")
+  data=g.label_data("Value","fff0e2c7",choice_size(105+j,276,12,"ADSR"),"horizontallyCentred verticallyCentred")
   result.append(g.entry("envRead"+str(j),"Label",data,rect(x+15,270,276,14),"No","Hide","Always",remap=[("Data",handle)]))
  return result
 def lfo_read_entries():
  result=[]
  for j in range(4):
   x=22+j*310
-  data=g.label_data("Value","ffe6d7b8",14,"horizontallyCentred verticallyCentred")
+  data=g.label_data("Value","fff0e2c7",choice_size(73+j,176,14,"MODULATION"),"horizontallyCentred verticallyCentred")
   result.append(g.entry("lfoRead"+str(j),"Label",data,rect(x+65,226,176,25),"No","Hide","Always",remap=[("Data",by[73+j].handle)]))
  return result
 def matrix_read_entries(bank):
@@ -498,7 +498,7 @@ def matrix_read_entries(bank):
  for j in range(8):
   x=22+(j//4)*622;y=236+(j%4)*87
   result.append(lab("routeLabel"+str(j),"SORTIE (%)",rect(x+300,y+59,130,15),11))
-  data=g.label_data("Value","ffe6b36c",12,"horizontallyCentred verticallyCentred")
+  data=g.label_data("Value","fff0e2c7",choice_size(177+bank*8+j,150,12,("MATRICE 01-08","MATRICE 09-16")[bank]),"horizontallyCentred verticallyCentred")
   result.append(g.entry("routeRead"+str(j),"Label",data,rect(x+452,y+59,150,15),"No","Hide","Always",remap=[("Data",by[177+bank*8+j].handle)]))
  return result
 arp_pages=[]
@@ -519,14 +519,14 @@ def arp_reads(name):
  if name=="MOTIFS":
   for i,x in ((363,48),(364,410)):
    result.append(lab("arpTitle"+str(i),"PAS JOUÉ" if i==363 else "NOTE MIDI + 1",rect(x,492,340,20),13))
-   data=g.label_data("Value","ffe6b36c",18,"horizontallyCentred verticallyCentred")
+   data=g.label_data("Value","fff0e2c7",choice_size(i,340,18,"MOTIFS"),"horizontallyCentred verticallyCentred")
    result.append(g.entry("arpRead"+str(i),"Label",data,rect(x,518,340,34),"No","Hide","Always",remap=[("Data",by[i].handle)]))
  else:
   bank=0 if name=="ARPÉGIATEUR" else 1
   for j in range(16):
    x=266+(j%8)*122;y=160+(j//8)*78;n=bank*16+j+1
    result.append(g.entry("stepSelect"+str(j),"Button",g.button_data(f"step_{n:02d}_1.png",f"step_{n:02d}_0.png",j,16),rect(x,y,116,64),"Yes","Hide","Always",remap=[("Data",by[432].handle)]))
-   data=g.label_data("Value","ffe6b36c",12,"horizontallyCentred verticallyCentred")
+   data=g.label_data("Value","fff0e2c7",choice_size(367+bank*16+j,106,12,name),"horizontallyCentred verticallyCentred")
    result.append(g.entry("arpMarker"+str(j),"Label",data,rect(x+5,y+39,106,20),"No","Hide","Always",remap=[("Data",by[367+bank*16+j].handle)]))
    group=editor_items(bank,j)
    for k,(_,_,xx,yy,ww,hh,_) in enumerate(group):
@@ -557,7 +557,7 @@ colour_knobs(642,[(475,"SEUIL"),(476,"RATIO"),(477,"ATTAQUE"),(478,"RELÂCH."),(
 colour_knobs(952,[(482,"PLAFOND"),(483,"RELÂCH."),(484,"ENTRÉE"),(485,"MÉLANGE")])
 preset_items=[(487,"CATÉGORIE",34,198,222,56,"menu"),(489,"LIGNE",285,553,140,53,"menu"),(488,"PAGE",437,553,140,53,"field"),(490,"CHARGER",949,269,148,51,"toggle"),(491,"FAVORI",1103,269,146,51,"toggle"),(492,"INITIALISER",949,334,300,51,"toggle"),(493,"COMPARAISON A/B",949,402,300,56,"menu")]
 def preset_values():
- return [(486,949,212,300,42,16),(523,598,572,144,30,15),(524,757,572,164,30,15)]+[(507+j,329,218+j*41,535,32,16) for j in range(8)]+[(515+j,875,218+j*41,43,32,16) for j in range(8)]
+ return [(486,949,212,300,42,16),(523,598,572,144,30,15),(524,757,572,164,30,15)]+[(507+j,337,218+j*41,527,32,16) for j in range(8)]+[(515+j,875,218+j*41,43,32,16) for j in range(8)]
 def preset_reads():
  result=[lab("countLabel","SONS",rect(598,553,144,18),13),lab("pageLabel","NB. PAGES",rect(757,553,164,18),13)]
  for j in range(8):
@@ -566,7 +566,8 @@ def preset_reads():
   result.append(g.entry("presetRow"+str(j),"Button",g.button_data(f"preset_row_{j}_1.png",f"preset_row_{j}_0.png",j,8),rect(x,y,w,h),"Yes","Hide","Always",remap=[("Data",by[489].handle)]))
  # The name and star labels are intentional nonfocus overlays on each selection surface.
  for i,x,y,w,h,size in preset_values():
-  data=g.label_data("Value","ffe6b36c",size,"horizontallyCentred verticallyCentred")
+  align="left verticallyCentred" if 507<=i<=514 else "horizontallyCentred verticallyCentred"
+  data=g.label_data("Value","fff0e2c7",choice_size(i,w,size,"PRÉRÉGLAGES"),align)
   result.append(g.entry("presetRead"+str(i),"Label",data,rect(x,y,w,h),"No","Hide","Always",remap=[("Data",by[i].handle)]))
  return result
 settings_items=[
@@ -577,7 +578,7 @@ settings_items=[
 def meter_entries():
  # No focus, editing actions or Q-Link mapping. Framework cannot guarantee true read-only outside this UI.
  meter=o(("version",3),("direction","Right"),("invert",False),("inactiveImage","meter_off.png"),("peakImage","meter_peak.png"),("rmsImage","meter_rms.png"),("peakHandle",by[43].handle),("rmsHandle",by[44].handle),("peakHoldHandle","Hold/"+by[43].handle),("peakHoldSize",2),("peakHoldColour","ffe8d9bc"))
- data=g.label_data("Value","ffe6d7b8",13,"horizontallyCentred verticallyCentred")
+ data=g.label_data("Value","fff0e2c7",choice_size(43,128,13,"PRINCIPAL"),"horizontallyCentred verticallyCentred")
  return [g.entry("outputMeter","Meter",meter,rect(1127,346,120,24),"No","Hide","Always"),
          g.entry("outputPeak","Label",data,rect(1123,375,128,22),"No","Hide","Always",remap=[("Data",by[43].handle)])]
 def add_page(name,idx,items,ql,focus_bounds=(),sub=0):
@@ -685,13 +686,13 @@ print("PASS: native 2x8 grid, 32 mutually exclusive editors, 13 pages and all pl
 preview_dir=P/"build"/"visual-qc";preview_dir.mkdir(exist_ok=True)
 def preview(page,items):
  im=Image.open(out/(page+".png")).convert("RGBA");d=ImageDraw.Draw(im)
- def center(text,x,y,w,h,size=13):
+ def center(text,x,y,w,h,size=13,left=False):
   f=font(size)
   while f.getlength(text)>w-2 and size>9:
    size-=1;f=font(size)
   assert f.getlength(text)<=w-2,(page,text,w)
-  d.text((x+w/2,y+h/2),text,font=f,fill="#e6d7b8",anchor="mm")
- center(by[486].display,972,32,270,24,15)
+  d.text((x if left else x+w/2,y+h/2),text,font=f,fill="#f0e2c7",anchor="lm" if left else "mm")
+ center(by[486].display,972,32,270,24,choice_size(486,270,15,page,False))
  for i,t,x,y,w,h,k in items:
   p=by[i];assert p.default is not None
   if k=="mix":
@@ -699,7 +700,7 @@ def preview(page,items):
    with Image.open(out/"knob_small.png") as strip:frame=strip.crop((0,idx*52,52,(idx+1)*52))
    im.alpha_composite(frame,(x+(w-52)//2,y))
    center(t,x,y+52,w,13,12)
-   center(p.display,x,y+65,w,14,12)
+   center(p.display,x,y+65,w,14,choice_size(i,w,12,page,False))
   elif k=="wave":
    idx=max(0,min(5,round(p.default*5)))
    with Image.open(out/"wave.png") as strip:frame=strip.crop((0,idx*80,62,(idx+1)*80))
@@ -711,7 +712,7 @@ def preview(page,items):
    with Image.open(out/asset) as strip:frame=strip.crop((0,idx*sz,sz,(idx+1)*sz))
    im.alpha_composite(frame,(x+(w-sz)//2,y))
    center(t,x,y+sz,w,16,13)
-   if k!="wave":center(p.display,x,y+sz+16,w,16,14)
+   if k!="wave":center(p.display,x,y+sz+16,w,16,choice_size(i,w,14,page,False))
   elif k=="toggle":
    with Image.open(out/("switch_"+str(int(p.default>=.5))+".png")) as a:im.alpha_composite(a,(x+(w-64)//2,y))
    center(t,x,y+33,w,18)
@@ -722,17 +723,17 @@ def preview(page,items):
    center(p.display,x+fx+3,y+19,tw,34,fs)
  if page=="PRINCIPAL":
   with Image.open(out/"meter_off.png") as a:im.alpha_composite(a,(1127,346))
-  center(by[43].display,1123,375,128,22,13)
+  center(by[43].display,1123,375,128,22,choice_size(43,128,13,page,False))
  if page=="MODULATION":
-  for j in range(4):center(by[73+j].display,22+j*310+65,226,176,25,14)
+  for j in range(4):center(by[73+j].display,22+j*310+65,226,176,25,choice_size(73+j,176,14,page,False))
  if page=="ADSR":
-  for j in range(4):center(by[105+j].display,22+j*310+15,270,276,14,12)
+  for j in range(4):center(by[105+j].display,22+j*310+15,270,276,14,choice_size(105+j,276,12,page,False))
  if page.startswith("MATRICE"):
   bank=0 if page.endswith("01-08") else 1
   for j in range(8):
    x=22+(j//4)*622;y=236+(j%4)*87
    center("SORTIE (%)",x+300,y+59,130,15,11)
-   center(by[177+bank*8+j].display,x+452,y+59,150,15,12)
+   center(by[177+bank*8+j].display,x+452,y+59,150,15,choice_size(177+bank*8+j,150,12,page,False))
  if page in ("ARPÉGIATEUR","PAS 17-32"):
   bank=0 if page=="ARPÉGIATEUR" else 1
   for j in range(16):
@@ -741,12 +742,12 @@ def preview(page,items):
  if page=="MOTIFS":
   for i,x in ((363,48),(364,410)):
    center("PAS JOUÉ" if i==363 else "NOTE MIDI + 1",x,492,340,20,13)
-   center(by[i].display,x,518,340,34,18)
+   center(by[i].display,x,518,340,34,choice_size(i,340,18,page,False))
  if page=="PRÉRÉGLAGES":
   for j in range(8):
    with Image.open(out/f"preset_row_{j}_{int(j==0)}.png") as face:im.alpha_composite(face,(284,216+j*41))
   center("SONS",598,553,144,18,13);center("NB. PAGES",757,553,164,18,13)
-  for i,x,y,w,h,size in preset_values():center(by[i].display,x,y,w,h,size)
+  for i,x,y,w,h,size in preset_values():center(by[i].display,x,y,w,h,choice_size(i,w,size,page,False),left=507<=i<=514)
  im=im.convert("RGB");im.save(preview_dir/(page+"-1280.png"))
  im.resize((800,393),Image.Resampling.LANCZOS).save(preview_dir/(page+"-800.png"))
 preview("PRINCIPAL",main);preview("LABO",labo);preview("MODULATION",mod);preview("ADSR",adsr)
