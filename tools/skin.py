@@ -1,5 +1,6 @@
 from pathlib import Path
 import csv
+from functools import lru_cache
 import sys,math,random,unicodedata
 from PIL import ImageFilter
 from PIL import Image,ImageDraw,ImageFont
@@ -12,15 +13,26 @@ assert len(by)==525
 o=g.obj
 def rect(x,y,w,h):return f"{x} {y} {w} {h}"
 fontpath="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+@lru_cache(maxsize=32)
 def font(size):return ImageFont.truetype(fontpath,size)
 text_fit=[]
+numeric_values={}
+with Path("numeric-values.tsv").open(encoding="utf-8") as fp:
+ for row in csv.DictReader(fp,delimiter="\t"):
+  numeric_values.setdefault(int(row["parameter"]),set()).add(row["display"])
+assert numeric_values and all(v for v in numeric_values.values())
+def fit_values(i):
+ return list(by[i].choices) if by[i].choices else sorted(numeric_values.get(i,{by[i].display}))
+@lru_cache(maxsize=4096)
+def measure_value(size,value):return font(size).getlength(value)
+
 def choice_size(i,width,maximum,page):
- values=by[i].choices or [by[i].display]
+ values=fit_values(i)
  if not values:return maximum
  size=maximum
- while size>9 and max(font(size).getlength(v) for v in values)>width-6:size-=1
- longest=max(values,key=lambda v:font(size).getlength(v))
- measured=font(size).getlength(longest)
+ while size>9 and max(measure_value(size,v) for v in values)>width-6:size-=1
+ longest=max(values,key=lambda v:measure_value(size,v))
+ measured=measure_value(size,longest)
  assert measured<=width-6,(page,i,longest,width,size)
  text_fit.append((page,i,len(values),width,size,longest,round(measured,2),round(width-measured,2)))
  return size
@@ -31,9 +43,13 @@ def background(name,sections):
   for x in range(1280):
    if x<18 or x>=1262:
     xx=x if x<18 else 1279-x
-    grain=9*math.sin(xx*2.7+.23*math.sin(y*.025))+10*math.sin(xx*.9+y*.004)+4*math.sin(xx*7+y*.018)+3*rng.random()+2*math.cos(y*.11+xx*.36)
-    edge=0.56+0.44*min(1,xx/5)
-    pix[x,y]=tuple(max(0,min(255,int((b+grain)*edge))) for b in (156,108,76))
+    # Layered longitudinal walnut grain and bevel highlights; maintain the original 18 px footprint.
+    u=xx+1.15*math.sin(y*.008)+.55*math.sin(y*.029+xx*.31)
+    grain=12*math.sin(u*1.73)+6*math.sin(u*4.9+y*.006)+4*math.sin(u*9.3)+2*rng.random()
+    pore=-15*max(0,math.cos(u*2.3+y*.015))**12
+    edge=.65+.35*min(1,xx/4)
+    highlight=14*math.exp(-((xx-2)/1.35)**2)-12*math.exp(-((xx-16)/1.5)**2)
+    pix[x,y]=tuple(max(0,min(255,int((b+grain+pore+highlight)*edge))) for b in (158,109,75))
    else:
     c=28+2.6*math.sin(y*2.8)+2*math.cos(y*.11)+2*rng.random()+3*math.sin(math.pi*x/1280)
     pix[x,y]=(int(c+3),int(c+1),int(c-1))
@@ -245,7 +261,7 @@ def background(name,sections):
   d.text((891,447),"de PRÉRÉGLAGES.",font=font(12),fill="#bba581")
   d.line((891,476,1240,476),fill="#685940")
   d.text((891,493),"Langue et dimensions fixes dans cette version.",font=font(11),fill="#bba581")
-  d.text((891,524),"Version 0.1.23 · ALPHA",font=font(14),fill="#e8d9bc")
+  d.text((891,524),"Version 0.1.24 · ALPHA",font=font(14),fill="#e8d9bc")
   d.text((891,553),"ARM32 / ARM64",font=font(12),fill="#c6a575")
  im.save(out/(name+".png"))
 # Supersampled rotary graphics: knurled black rim, brushed metal cap, engraved markings.
@@ -258,7 +274,9 @@ def rotary(sz,frames,filename,selector=False,wave=False):
   # tick marks on fixed dial, not a fake meter
   for n in range(11 if not selector else frames):
    th=math.radians(135+270*n/max(1,(10 if not selector else frames-1)))
-   d.line((cx+r*.92*math.cos(th),cy+r*.92*math.sin(th),cx+r*1.10*math.cos(th),cy+r*1.10*math.sin(th)),fill="#ac9777",width=scale)
+   major=selector or n in (0,5,10)
+   inner=r*(.92 if major else .98)
+   d.line((cx+inner*math.cos(th),cy+inner*math.sin(th),cx+r*1.10*math.cos(th),cy+r*1.10*math.sin(th)),fill="#d6c3a1" if major else "#988268",width=scale if not major else max(scale, int(scale*1.35)))
   shadow=Image.new("RGBA",(N,N));sd=ImageDraw.Draw(shadow)
   sd.ellipse((cx-r*.9,cy-r*.82+scale,cx+r*.9,cy+r*.99),fill=(0,0,0,220))
   a=Image.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(2*scale)),a);d=ImageDraw.Draw(a)
@@ -268,6 +286,10 @@ def rotary(sz,frames,filename,selector=False,wave=False):
    th=math.tau*n/44
    d.line((cx+r*.73*math.cos(th),cy+r*.73*math.sin(th),cx+r*.88*math.cos(th),cy+r*.88*math.sin(th)),fill=("#70695c" if n%2 else "#3d3b36"),width=scale)
   d.ellipse((cx-r*.71,cy-r*.71,cx+r*.71,cy+r*.71),fill="#20211e",outline="#35332d",width=scale)
+  # Radial falloff and a restrained highlight model the black moulded shoulder.
+  for rr in range(int(r*.70),int(r*.49),-scale):
+   shade=int(26+15*(1-rr/(r*.71)))
+   d.ellipse((cx-rr,cy-rr,cx+rr,cy+rr),outline=(shade+2,shade+1,shade),width=scale)
   for n in range(44):
    th=math.tau*n/44
    d.line((cx+r*.76*math.cos(th),cy+r*.76*math.sin(th),cx+r*.86*math.cos(th),cy+r*.86*math.sin(th)),fill="#918779" if math.sin(th)<-.3 else "#242320",width=scale)
@@ -321,8 +343,12 @@ for state in (0,1):
  d.rounded_rectangle((5,5,58,26),radius=3,fill="#10100e",outline="#544d3d")
  for y in range(7,25):
   v=50-int((y-7)*1.5);d.line((8,y,55,y),fill=(v+4,v,v-4))
+ # Recessed amber lens. The two states are still driven exclusively by the actual bool parameter.
+ d.rounded_rectangle((24,11,41,21),radius=3,fill="#0b0907",outline="#66543c")
  d.rounded_rectangle((26,13,39,19),radius=2,fill="#ffb05a" if state else "#4b3425")
- if state:d.line((28,14,37,14),fill="#ffe2a6")
+ if state:
+  d.line((28,14,37,14),fill="#ffe2a6")
+  d.line((28,18,37,18),fill="#ce783a")
  a.save(out/("switch_"+str(state)+".png"))
 # A visible menu frame is paired with actual native menu overlays.
 a=Image.new("RGBA",(160,34));d=ImageDraw.Draw(a)
@@ -339,8 +365,8 @@ def selector_spec(i,w,kind,page,record=True):
  fs=15 if w>=110 else 11
  if record:fs=choice_size(i,tw,fs,page)
  else:
-  values=by[i].choices or [by[i].display]
-  while fs>9 and max(font(fs).getlength(v) for v in values)>tw-6:fs-=1
+  values=fit_values(i)
+  while fs>9 and max(measure_value(fs,v) for v in values)>tw-6:fs-=1
  asset=f"selector_{kind}_{fw}.png"
  if not (out/asset).exists():
   face=Image.new("RGBA",(fw,34));dd=ImageDraw.Draw(face)
@@ -374,7 +400,7 @@ def control(i,title,x,y,w,h,kind,page,invalidating=None):
  # Focus highlight follows native host focus, not a fabricated indicator.
  parts=[g.entry("focus","Focus",g.focus_data("ffbd955c"),rect(0,0,w,h),"No","Show","WhenFocussed")]
  if kind=="mix":
-  parts += [g.entry("knob","Knob",g.knob_filmstrip_data("knob_small.png",127,"Vertical"),rect((w-52)//2,0,52,52),"No","Show","Always"),lab("name",title,rect(0,52,w,13),12),lab("value","",rect(0,65,w,14),12,mode="Value")]
+  parts += [g.entry("knob","Knob",g.knob_filmstrip_data("knob_small.png",127,"Vertical"),rect((w-52)//2,0,52,52),"No","Show","Always"),lab("name",title,rect(0,52,w,13),12),lab("value","",rect(0,65,w,14),choice_size(i,w,12,page),mode="Value")]
   overlay="knob overlay"
  elif kind=="wave":
   parts += [g.entry("knob","Knob",g.knob_filmstrip_data("wave.png",6,"Vertical"),rect((w-62)//2,0,62,80),"No","Show","Always"),lab("name",title,rect(0,80,w,14),12)]
@@ -383,7 +409,7 @@ def control(i,title,x,y,w,h,kind,page,invalidating=None):
   sz,frames,asset={"knob":(72,127,"knob.png"),"small":(52,127,"knob_small.png"),"oct":(62,6,"octave.png"),"wave":(62,6,"wave.png"),"large":(96,127,"knob_large.png"),"lab":(112,127,"knob_lab.png")}[kind]
   parts += [g.entry("knob","Knob",g.knob_filmstrip_data(asset,frames,"Vertical"),rect((w-sz)//2,0,sz,sz),"No","Show","Always"),lab("name",title,rect(0,sz,w,16),13)]
   # Waveform value is drawn as a glyph in the filmstrip; the native popup contains its full name.
-  if kind!="wave":parts.append(lab("value","",rect(0,sz+16,w,16),14,mode="Value"))
+  if kind!="wave":parts.append(lab("value","",rect(0,sz+16,w,16),choice_size(i,w,14,page),mode="Value"))
   overlay="menu overlay" if kind in ("oct","wave") else "knob overlay"
  elif kind=="toggle":
   parts += [g.entry("switch","Button",g.button_data("switch_1.png","switch_0.png",1,1),rect((w-64)//2,0,64,32),"No","Show","Always"),lab("name",title,rect(0,33,w,18),13)]
@@ -750,4 +776,4 @@ with Path("text-qualification.csv").open("w",encoding="utf-8",newline="") as fp:
  writer.writerow(["page","parameter","tested_values","width_px","font_px","longest_value","measured_px","remaining_px"])
  writer.writerows(text_fit)
 assert text_fit and all(r[-1]>=6 for r in text_fit)
-print(f"PASS: {len(text_fit)} selector/header instances, {sum(r[2] for r in text_fit)} measured strings with >=6 px reserve (DejaVu proxy, not firmware font)")
+print(f"PASS: {len(text_fit)} value-label instances, {sum(r[2] for r in text_fit)} measured strings with >=6 px reserve (DejaVu proxy, not firmware font)")

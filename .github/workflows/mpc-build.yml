@@ -68,6 +68,10 @@ jobs:
           /tmp/ml-new > /tmp/ml-new.raw
           cmp /tmp/ml-old.raw /tmp/ml-new.raw
       - run: python sdk/tools/build.py plugins/MiniLegend --target native
+      - name: Sample actual SDK numeric display values
+        run: |
+          c++ -std=c++17 -O2 -I sdk/framework tests/numeric_values.cpp -o /tmp/ml-numeric -ldl
+          /tmp/ml-numeric > numeric-values.tsv
       - run: python tools/skin.py
       - run: python tools/qc_settings.py
       - run: python tools/qc_visual.py
@@ -77,6 +81,6 @@ jobs:
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.1.23-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.1.24-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error

@@ -16,6 +16,12 @@ with zipfile.ZipFile(archives[0]) as z:
  text_rows=list(csv.DictReader(io.StringIO(z.read("Documentation/text-qualification.csv").decode("utf-8"))))
  assert text_rows and all(float(r["remaining_px"])>=6 and int(r["tested_values"])>=1 for r in text_rows)
  assert len({r["page"] for r in text_rows if r["parameter"]=="486"})==13
+ numeric=list(csv.DictReader(io.StringIO(z.read("Documentation/numeric-values.tsv").decode("utf-8")),delimiter="\t"))
+ from collections import Counter
+ counts=Counter(r["parameter"] for r in numeric)
+ assert len(counts)>100 and all(r["display"] for r in numeric)
+ checked=[r for r in text_rows if r["parameter"] in counts]
+ assert checked and all(int(r["tested_values"])==counts[r["parameter"]] for r in checked)
  for report,rows in (("preset-levels-before.csv",201),("preset-levels-after.csv",603)):
   lines=z.read("Documentation/"+report).decode("utf-8").splitlines()
   assert len(lines)==rows+1,(report,len(lines))
