@@ -55,6 +55,11 @@ int main(){
  constexpr int N=32768,segments=16;
  for(int rate:{44100,48000,96000}){
   int fs=rate*2;
+  // Promote BEFORE multiplying: the product exceeds INT32_MAX at all rates.
+  // Keep the original two-sided periodogram convention and Hann normalization.
+  const double psdNorm=double(segments)*double(fs)*double(N)*.375;
+  check(std::isfinite(psdNorm)&&psdNorm>0,"invalid PSD normalization");
+  check(psdNorm==double(uint64_t(segments)*uint64_t(fs)*uint64_t(N))*.375,"PSD product overflow");
   for(int mode=0;mode<2;mode++)for(int color=0;color<2;color++){
    PrecisionNoise gen;gen.configure(fs);uint32_t rng=1234567;
    float pink=0;double sum=0,power=0,peak=0,cross=0,prev=0;
@@ -69,7 +74,7 @@ int main(){
      data[i]=x*(.5-.5*std::cos(2*pi64*i/(N-1)));
     }
     fft(data);
-    for(int i=1;i<=N/2;i++)psd[i]+=std::norm(data[i])/(segments*fs*N*.375);
+    for(int i=1;i<=N/2;i++)psd[i]+=std::norm(data[i])/psdNorm;
    }
    double rms=std::sqrt(power/(N*segments)),mean=sum/(N*segments),lag=cross/power;
    if(mode){check(rms>.22&&rms<.28&&std::abs(mean)<.035,"precision noise RMS/DC");if(!color)check(std::abs(lag)<.015,"white correlation");}
@@ -78,9 +83,13 @@ int main(){
    for(int lo:{125,250,500,1000,2000,4000}){
     double p=0;int count=0;
     for(int i=1;i<=N/2;i++)if(double(i)*fs/N>=lo&&double(i)*fs/N<2*lo){p+=psd[i];++count;}
-    check(count>0&&p>0,"empty octave");
+    if(count==0||!std::isfinite(p)||p<=0)
+     std::cerr<<"PSD rate="<<rate<<" mode="<<mode<<" color="<<color<<" octave="<<lo<<" bins="<<count<<" power="<<p<<" normalization="<<psdNorm<<"\n";
+    check(count>0&&std::isfinite(p)&&p>0,"empty octave");
     double db=10*std::log10(p/count),delta=lo==125?0:db-previous;
     if(mode&&lo!=125){
+     if((color&&(delta<=-4.6||delta>=-1.4))||(!color&&std::abs(delta)>=1.6))
+      std::cerr<<"PSD slope rate="<<rate<<" color="<<color<<" octave="<<lo<<" delta="<<delta<<"\n";
      if(color)check(delta> -4.6&&delta< -1.4,"pink octave slope");
      else check(std::abs(delta)<1.6,"white octave flatness");
     }
