@@ -15,7 +15,7 @@ with zipfile.ZipFile(archives[0]) as z:
  assert "Documentation/APPROBATION-GRAPHIQUE.md" in names
  assert "Documentation/MOTEUR-VCO.md" in names
  assert "Documentation/FILTRE-LADDER.md" in names
- for name,count in (("vco-spectrum.csv",324),("vco-pitch.csv",27),("vco-phase.csv",18),("vco-cpu.csv",12),("vco-thermal.csv",216),("vco-character.csv",108),("vco-transitions.csv",90),("vco-vintage-spectrum.csv",216),("vco-calibration.csv",324),("vco-osc3.csv",24),("vco-core-cpu.csv",12),("vco-final-factory.csv",1809),("vco-final-stress.csv",12),("ladder-response.csv",81),("ladder-stress.csv",9),("ladder-cutoff-map.csv",300),("ladder-compensation.csv",15),("ladder-modulation.csv",15),("ladder-cpu.csv",12)):
+ for name,count in (("vco-spectrum.csv",324),("vco-pitch.csv",27),("vco-phase.csv",18),("vco-cpu.csv",12),("vco-thermal.csv",216),("vco-character.csv",108),("vco-transitions.csv",90),("vco-vintage-spectrum.csv",216),("vco-calibration.csv",324),("vco-osc3.csv",24),("vco-core-cpu.csv",12),("vco-final-factory.csv",1809),("vco-final-stress.csv",12),("ladder-response.csv",81),("ladder-stress.csv",9),("ladder-cutoff-map.csv",300),("ladder-compensation.csv",15),("ladder-modulation.csv",15),("ladder-cpu.csv",12),("ladder-saturation-spectrum.csv",36),("ladder-saturation-stress.csv",9),("ladder-resonance-decay.csv",9),("ladder-listening.csv",6)):
   rows=list(csv.DictReader(io.StringIO(z.read("Documentation/"+name).decode("utf-8"))))
   assert len(rows)==count,(name,len(rows))
  ladder=list(csv.DictReader(io.StringIO(z.read("Documentation/ladder-response.csv").decode("utf-8"))))
@@ -35,7 +35,13 @@ with zipfile.ZipFile(archives[0]) as z:
  high_vintage=[r for r in vintage if r["character"]=="1" and int(r["bin"])>=977]
  assert len(high_vintage)==36 and all(float(r["nonharmonic_power_ratio"])<1e-9 for r in high_vintage)
  assert "Documentation/CERTIFICATION-VCO.md" in names
+ for name in ("ladder-saturation-stress.csv","ladder-resonance-decay.csv"):
+  assert all(int(r["recoveries"])==0 for r in csv.DictReader(io.StringIO(z.read("Documentation/"+name).decode("utf-8"))))
  import wave
+ for k in range(3):
+  for mode in ("lineaire","analogique"):
+   with wave.open(io.BytesIO(z.read(f"Documentation/ECOUTE-LADDER/res-{k}-{mode}.wav"))) as audio:
+    assert (audio.getnchannels(),audio.getsampwidth(),audio.getframerate(),audio.getnframes())==(1,2,48000,48000)
  for shape in range(6):
   for mode in ("neutre","vintage"):
    with wave.open(io.BytesIO(z.read(f"Documentation/ECOUTE-VCO/forme-{shape}-{mode}.wav"))) as audio:
