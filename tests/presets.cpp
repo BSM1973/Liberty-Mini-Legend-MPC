@@ -4,7 +4,7 @@
 #include <set>
 using namespace ml;
 int main(){
- MiniLegend s;if(s.numPrograms()!=201||s.numParams()!=526)return 1;
+ MiniLegend s;if(s.numPrograms()!=201||s.numParams()!=527)return 1;
  std::set<std::string> names;std::set<std::vector<float>> signatures;
  for(int p=0;p<201;p++){
   s.setProgram(p);if(!names.insert(s.programName(p)).second)return 2;

@@ -14,9 +14,11 @@ with zipfile.ZipFile(archives[0]) as z:
  assert "Documentation/RECETTE-MPC.md" in names
  assert "Documentation/APPROBATION-GRAPHIQUE.md" in names
  assert "Documentation/MOTEUR-VCO.md" in names
- for name,count in (("vco-spectrum.csv",324),("vco-pitch.csv",27),("vco-phase.csv",18),("vco-cpu.csv",12)):
+ for name,count in (("vco-spectrum.csv",324),("vco-pitch.csv",27),("vco-phase.csv",18),("vco-cpu.csv",12),("vco-thermal.csv",216)):
   rows=list(csv.DictReader(io.StringIO(z.read("Documentation/"+name).decode("utf-8"))))
   assert len(rows)==count,(name,len(rows))
+ thermal=list(csv.DictReader(io.StringIO(z.read("Documentation/vco-thermal.csv").decode("utf-8"))))
+ assert all(abs(float(r["total_cents"]))<=float(r["depth_cents"])+1e-9 for r in thermal)
  spectrum=list(csv.DictReader(io.StringIO(z.read("Documentation/vco-spectrum.csv").decode("utf-8"))))
  high=[r for r in spectrum if r["mode"]=="2" and int(r["bin"])>=977]
  assert len(high)==36 and all(float(r["nonharmonic_power_ratio"])<1e-9 for r in high)

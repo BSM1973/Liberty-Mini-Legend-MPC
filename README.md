@@ -102,3 +102,6 @@ Passage explicitement autorisé le 2 décembre 2026 après v0.1.27 verte. Nouvea
 
 ## v0.2.1 — Spectral Qualification
 Mode Précision : limitation harmonique à hautes fréquences, transition continue avec PolyBLEP/PolyBLAMP ; mode Historique inchangé. Ajout de tests FFT, phase, justesse des trois oscillateurs sur signal plugin et chronométrage hôte, rapports vco-spectrum.csv, vco-pitch.csv, vco-phase.csv, vco-cpu.csv dans le ZIP. Les résultats restent à confirmer par la CI ; le niveau et le timbre des aigus sont modifiés dans le mode optionnel et doivent être qualifiés à l'écoute. Aucun changement des paramètres ni de l'architecture graphique, filtre ou effets. Pas de passage à v0.3.
+
+## v0.2.2 — Analog Thermal Behaviour
+Trois profils Classique, Stable et Thermique dans RÉGLAGES, agissant uniquement sur le mode Précision. Modèle indépendant des 3 VCO : chauffe exponentielle, tolérance et fluctuations lentes déterministes, intensité via DÉRIVE (ct). 527 paramètres, 201 presets inchangés, moteur Historique inchangé. Qualification thermique et rapport vco-thermal.csv dans le ZIP, mesures CI à confirmer. Coefficients expérimentaux non issus du Model D. La chauffe dépend du temps DSP traité depuis reset, pas de l'heure réelle. Essais CPU MPC et calibration matérielle ouverts. Aucun passage à v0.3.
