@@ -1,5 +1,5 @@
 from pathlib import Path
-import zipfile,json
+import zipfile,json,csv,io
 p=Path("plugins/MiniLegend")
 manifest=json.loads((p/"plugin.json").read_text())
 archives=list((p/"dist").glob("*.zip"))
@@ -13,6 +13,9 @@ with zipfile.ZipFile(archives[0]) as z:
  assert "Documentation/7-INTERFACES-QC.png" in names
  visual=z.read("Documentation/visual-qualification.csv").decode("utf-8").splitlines()
  assert len(visual)==14 and all(line.endswith(",0") for line in visual[1:])
+ text_rows=list(csv.DictReader(io.StringIO(z.read("Documentation/text-qualification.csv").decode("utf-8"))))
+ assert text_rows and all(float(r["remaining_px"])>=6 and int(r["tested_values"])>=1 for r in text_rows)
+ assert len({r["page"] for r in text_rows if r["parameter"]=="486"})==13
  for report,rows in (("preset-levels-before.csv",201),("preset-levels-after.csv",603)):
   lines=z.read("Documentation/"+report).decode("utf-8").splitlines()
   assert len(lines)==rows+1,(report,len(lines))

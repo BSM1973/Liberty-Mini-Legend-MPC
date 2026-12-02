@@ -79,3 +79,6 @@ Comparaison des sept références originales aux sept rendus du ZIP v0.1.20. Car
 
 ## v0.1.22 — Vintage Visual Authenticity
 Refined panel bevels, rotary rim shadows, selector pointer contrast and menu framing. Existing native geometry, bindings and DSP retained. Added filmstrip size and adjacent-state pixel checks. No new comparison with original captures or physical MPC validation performed in this iteration. Visual approval remains mandatory before v0.2.
+
+## v0.1.23 — Vintage Selector Legibility
+Comparaison directe des sept références originales et des aperçus du ZIP v0.1.22 (artefact 15524403906). Les sélecteurs sont désormais dessinés à leur largeur native, sans étirement de flèche ni de cadre. Les champs continus utilisent un symbole de réglage rotatif distinct des menus. La taille des libellés de choix est calculée sur toutes les valeurs SDK disponibles, avec marge de 6 pixels sur une police DejaVu de substitution ; le rapport CSV est intégré au ZIP. Les champs numériques sont vérifiés sur leur valeur par défaut seulement, les polices firmware et interactions restent à valider physiquement. Aucun nouveau paramètre, aucune modification du moteur audio, aucun passage à v0.2.

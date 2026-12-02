@@ -25,6 +25,6 @@ with zipfile.ZipFile(archives[0],"a",zipfile.ZIP_DEFLATED) as z:
  import io
  buffer=io.BytesIO();sheet.save(buffer,format="PNG")
  z.writestr("Documentation/7-INTERFACES-QC.png",buffer.getvalue())
- for report in ("preset-levels-before.csv","preset-levels-after.csv","visual-qualification.csv"):
+ for report in ("preset-levels-before.csv","preset-levels-after.csv","visual-qualification.csv","text-qualification.csv"):
   z.write(Path(report),"Documentation/"+report)
  z.writestr("Documentation/LISEZ-MOI.txt","Aperçus statiques basés sur les valeurs par défaut du SDK, pas des captures MPC.\nNe copier que le dossier du plugin dans VST2 Plugins.\n")

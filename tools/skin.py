@@ -1,4 +1,5 @@
 from pathlib import Path
+import csv
 import sys,math,random,unicodedata
 from PIL import ImageFilter
 from PIL import Image,ImageDraw,ImageFont
@@ -12,6 +13,17 @@ o=g.obj
 def rect(x,y,w,h):return f"{x} {y} {w} {h}"
 fontpath="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 def font(size):return ImageFont.truetype(fontpath,size)
+text_fit=[]
+def choice_size(i,width,maximum,page):
+ values=by[i].choices or [by[i].display]
+ if not values:return maximum
+ size=maximum
+ while size>9 and max(font(size).getlength(v) for v in values)>width-6:size-=1
+ longest=max(values,key=lambda v:font(size).getlength(v))
+ measured=font(size).getlength(longest)
+ assert measured<=width-6,(page,i,longest,width,size)
+ text_fit.append((page,i,len(values),width,size,longest,round(measured,2),round(width-measured,2)))
+ return size
 def background(name,sections):
  # Deterministic original walnut and anodized-metal textures at native MPC resolution.
  im=Image.new("RGB",(1280,628)); pix=im.load(); rng=random.Random(1971)
@@ -233,7 +245,7 @@ def background(name,sections):
   d.text((891,447),"de PRÉRÉGLAGES.",font=font(12),fill="#bba581")
   d.line((891,476,1240,476),fill="#685940")
   d.text((891,493),"Langue et dimensions fixes dans cette version.",font=font(11),fill="#bba581")
-  d.text((891,524),"Version 0.1.22 · ALPHA",font=font(14),fill="#e8d9bc")
+  d.text((891,524),"Version 0.1.23 · ALPHA",font=font(14),fill="#e8d9bc")
   d.text((891,553),"ARM32 / ARM64",font=font(12),fill="#c6a575")
  im.save(out/(name+".png"))
 # Supersampled rotary graphics: knurled black rim, brushed metal cap, engraved markings.
@@ -319,6 +331,32 @@ d.line((4,3,155,3),fill="#b39a70")
 d.line((4,30,155,30),fill="#100e0b")
 d.line((138,5,138,28),fill="#66543c")
 d.line((144,12,149,17,154,12),fill="#d2c2a0",width=2);a.save(out/"selector.png")
+# Render selector faces at their native width, rather than stretching arrows and bevels.
+def selector_spec(i,w,kind,page,record=True):
+ fw=w-6;fx=3
+ reserve=26 if kind=="menu" else 24
+ tw=fw-reserve-6
+ fs=15 if w>=110 else 11
+ if record:fs=choice_size(i,tw,fs,page)
+ else:
+  values=by[i].choices or [by[i].display]
+  while fs>9 and max(font(fs).getlength(v) for v in values)>tw-6:fs-=1
+ asset=f"selector_{kind}_{fw}.png"
+ if not (out/asset).exists():
+  face=Image.new("RGBA",(fw,34));dd=ImageDraw.Draw(face)
+  dd.rounded_rectangle((0,0,fw-1,33),radius=4,fill="#211b14",outline="#947c57",width=2)
+  dd.line((4,3,fw-5,3),fill="#b39a70")
+  dd.line((4,30,fw-5,30),fill="#100e0b")
+  dd.line((fw-reserve,5,fw-reserve,28),fill="#66543c")
+  cx=fw-reserve//2
+  if kind=="menu":
+   dd.line((cx-5,13,cx,18,cx+5,13),fill="#d2c2a0",width=2)
+  else:
+   # Rotary edit symbol: denotes the native knob overlay, not a second control.
+   dd.ellipse((cx-6,11,cx+6,23),outline="#d2c2a0",width=1)
+   dd.line((cx,17,cx+3,13),fill="#d2c2a0",width=1)
+  face.save(out/asset)
+ return fw,fx,tw,fs,asset
 # Meter: 20 segments spanning -60 to 0 dBFS; actual signal handles only.
 for filename,lit in (("meter_off.png",0),("meter_peak.png",1),("meter_rms.png",2)):
  a=Image.new("RGBA",(120,24),"#171511");d=ImageDraw.Draw(a)
@@ -351,8 +389,8 @@ def control(i,title,x,y,w,h,kind,page,invalidating=None):
   parts += [g.entry("switch","Button",g.button_data("switch_1.png","switch_0.png",1,1),rect((w-64)//2,0,64,32),"No","Show","Always"),lab("name",title,rect(0,33,w,18),13)]
   overlay="menu overlay"
  else:
-  fw=min(w-6,160);fx=(w-fw)//2
-  parts += [lab("name",title,rect(0,0,w,18),13),g.entry("face","Image",o(("version",2),("imageType","Regular"),("colour","0"),("image","selector.png")),rect(fx,19,fw,34),"No","Show","Always"),lab("value","",rect(fx+2,19,fw-18,34),11 if w<110 else 15,mode="Value")]
+  fw,fx,tw,fs,asset=selector_spec(i,w,kind,page)
+  parts += [lab("name",title,rect(0,0,w,18),13),g.entry("face","Image",o(("version",2),("imageType","Regular"),("colour","0"),("image",asset)),rect(fx,19,fw,34),"No","Show","Always"),lab("value","",rect(fx+3,19,tw,34),fs,mode="Value")]
   overlay="knob overlay" if kind=="field" else "menu overlay"
  defs.append(o(("key",name),("value",g.component_definition(g.control_actions(overlay,kind!="toggle"),parts,"00000000"))))
  return g.entry(name,name,o(("version",1),("handleName","Data")),rect(x,y,w,h),"Yes","Hide","Always",remap=[("Data",by[i].handle)],invalidating=invalidating)
@@ -523,7 +561,7 @@ def add_page(name,idx,items,ql,focus_bounds=(),sub=0):
    _,_,xx,yy,ww,hh,_=b
    assert not (x<xx+ww and xx<x+w and y<yy+hh and yy<y+h),(a,b)
  children=[control(*c,name) for c in items]
- children.append(g.entry("headerPatch","Label",g.label_data("Value","ffe6d7b8",15,"horizontallyCentred verticallyCentred"),rect(972,32,270,24),"No","Hide","Always",remap=[("Data",by[486].handle)]))
+ children.append(g.entry("headerPatch","Label",g.label_data("Value","ffe6d7b8",choice_size(486,270,15,name),"horizontallyCentred verticallyCentred"),rect(972,32,270,24),"No","Hide","Always",remap=[("Data",by[486].handle)]))
  if name=="PRINCIPAL":
   for x,y,w,h in ((1127,346,120,24),(1123,375,128,22)):
    assert all(not(x<xx+ww and xx<x+w and y<yy+hh and yy<y+h) for _,_,xx,yy,ww,hh,_ in items)
@@ -652,10 +690,10 @@ def preview(page,items):
    with Image.open(out/("switch_"+str(int(p.default>=.5))+".png")) as a:im.alpha_composite(a,(x+(w-64)//2,y))
    center(t,x,y+33,w,18)
   else:
-   fw=min(w-6,160);fx=(w-fw)//2
-   with Image.open(out/"selector.png") as a:im.alpha_composite(a.resize((fw,34)),(x+fx,y+19))
+   fw,fx,tw,fs,asset=selector_spec(i,w,k,page,False)
+   with Image.open(out/asset) as a:im.alpha_composite(a,(x+fx,y+19))
    center(t,x,y,w,18)
-   center(p.display,x+fx+2,y+19,fw-18,34,15)
+   center(p.display,x+fx+3,y+19,tw,34,fs)
  if page=="PRINCIPAL":
   with Image.open(out/"meter_off.png") as a:im.alpha_composite(a,(1127,346))
   center(by[43].display,1123,375,128,22,13)
@@ -707,3 +745,9 @@ with Image.open(out/"wave.png") as ws, Image.open(out/"octave.png") as os:
  assert len({os.crop((0,i*62,62,(i+1)*62)).tobytes() for i in range(6)})==6
  board.convert("RGB").save(preview_dir/"SELECTEURS-6-POSITIONS.png")
 print("PASS: six distinct waveform glyphs and six distinct octave frames")
+with Path("text-qualification.csv").open("w",encoding="utf-8",newline="") as fp:
+ writer=csv.writer(fp)
+ writer.writerow(["page","parameter","tested_values","width_px","font_px","longest_value","measured_px","remaining_px"])
+ writer.writerows(text_fit)
+assert text_fit and all(r[-1]>=6 for r in text_fit)
+print(f"PASS: {len(text_fit)} selector/header instances, {sum(r[2] for r in text_fit)} measured strings with >=6 px reserve (DejaVu proxy, not firmware font)")
