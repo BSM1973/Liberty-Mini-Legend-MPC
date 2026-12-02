@@ -147,3 +147,6 @@ Correctif v0.4.3 : overflow int32 dans le dénominateur PSD du test (run 4688936
 
 ## v0.4.4 — Mixer & Feedback Final Qualification
 Candidat final logiciel : 4824 rendus, 8 configurations, 12 stress tests avec mute et décroissance, 12 timings du bruit, comparaison exacte à v0.4.3 sur 600000 échantillons et états. Optimisation du calcul inutilisé en bruit blanc, sans modification sonore volontaire. 535 paramètres, 201 presets et 13 pages. Écoute, fidélité Model D et mesures MPC restent ouvertes. Aucun passage automatique à v0.5.
+
+## v0.5.0 — Analog Contour Foundation
+Deux contours exponentiels optionnels à durée définie, relâchement lié au déclin ou 3 ms, fondu 20 ms, Historique par défaut. 536 paramètres, 201 presets, 13 pages. 72 configurations temporelles, 12 rendus instrument et 12 mesures CPU prévus. VCA et logique MIDI inchangés. Voir docs/analog-contour-engine.md. Aucun passage automatique à v0.6.
