@@ -11,7 +11,7 @@ static double render(MiniLegend& s,int blocks,bool note){
 }
 int main(){
  using namespace ml;
- MiniLegend s; if(s.numParams()!=527)return 1;
+ MiniLegend s; if(s.numParams()!=528)return 1;
  s.setProgram(0);
  for(int j=0;j<5;j++)if(!s.getBool(On1+j))return 2;
  s.prepare(48000,128);

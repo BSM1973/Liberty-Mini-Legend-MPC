@@ -14,9 +14,14 @@ with zipfile.ZipFile(archives[0]) as z:
  assert "Documentation/RECETTE-MPC.md" in names
  assert "Documentation/APPROBATION-GRAPHIQUE.md" in names
  assert "Documentation/MOTEUR-VCO.md" in names
- for name,count in (("vco-spectrum.csv",324),("vco-pitch.csv",27),("vco-phase.csv",18),("vco-cpu.csv",12),("vco-thermal.csv",216)):
+ for name,count in (("vco-spectrum.csv",324),("vco-pitch.csv",27),("vco-phase.csv",18),("vco-cpu.csv",12),("vco-thermal.csv",216),("vco-character.csv",108),("vco-transitions.csv",90)):
   rows=list(csv.DictReader(io.StringIO(z.read("Documentation/"+name).decode("utf-8"))))
   assert len(rows)==count,(name,len(rows))
+ import wave
+ for shape in range(6):
+  for mode in ("neutre","vintage"):
+   with wave.open(io.BytesIO(z.read(f"Documentation/ECOUTE-VCO/forme-{shape}-{mode}.wav"))) as audio:
+    assert (audio.getnchannels(),audio.getsampwidth(),audio.getframerate(),audio.getnframes())==(1,2,48000,48000)
  thermal=list(csv.DictReader(io.StringIO(z.read("Documentation/vco-thermal.csv").decode("utf-8"))))
  assert all(abs(float(r["total_cents"]))<=float(r["depth_cents"])+1e-9 for r in thermal)
  spectrum=list(csv.DictReader(io.StringIO(z.read("Documentation/vco-spectrum.csv").decode("utf-8"))))

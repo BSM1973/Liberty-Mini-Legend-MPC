@@ -105,3 +105,6 @@ Mode Précision : limitation harmonique à hautes fréquences, transition contin
 
 ## v0.2.2 — Analog Thermal Behaviour
 Trois profils Classique, Stable et Thermique dans RÉGLAGES, agissant uniquement sur le mode Précision. Modèle indépendant des 3 VCO : chauffe exponentielle, tolérance et fluctuations lentes déterministes, intensité via DÉRIVE (ct). 527 paramètres, 201 presets inchangés, moteur Historique inchangé. Qualification thermique et rapport vco-thermal.csv dans le ZIP, mesures CI à confirmer. Coefficients expérimentaux non issus du Model D. La chauffe dépend du temps DSP traité depuis reset, pas de l'heure réelle. Essais CPU MPC et calibration matérielle ouverts. Aucun passage à v0.3.
+
+## v0.2.3 — Vintage Oscillator Character
+Nouveau réglage projet Caractère VCO Neutre/Vintage (Précision uniquement), asymétrie harmonique bornée, lissage des formes sans remise à zéro de phase, ajustement expérimental LO/OSC3 et optimisation ciblée des calculs. 528 paramètres, 201 programmes conservés. Nouveaux rapports et 12 WAV d'écoute comparative à niveau égal dans le ZIP si CI verte. Écoute humaine, FFT Vintage spécifique, qualification LO/OSC3 et performances MPC encore ouvertes. Aucun changement de filtre ni d'effets, aucun passage à v0.3.
