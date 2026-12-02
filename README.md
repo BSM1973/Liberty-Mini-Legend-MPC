@@ -113,3 +113,6 @@ Nouveau réglage projet Caractère VCO Neutre/Vintage (Précision uniquement), a
 Qualification numérique des VCO (216 FFT Vintage/Neutre, 324 mesures de gamme et 24 cas de routage OSC3). Optimisation du noyau historique avec contrôle exact de non-régression et comparaison CPU sur hôte. Dossier de certification et rapports intégrés au ZIP si CI verte. 528 paramètres, 201 presets, 13 pages conservés. Calibration acoustique Model D et tests physiques toujours ouverts ; aucun passage à v0.3.
 
 Correctif v0.2.4 : échec spectral « character introduced residual » du run 46845353730. Coefficient H2 de l'impulsion large Vintage aligné en signe avec l'harmonique existante. 36 cas simulés sans échec, diagnostic détaillé ajouté, aucun seuil assoupli. Nouveau build complet requis, même version fonctionnelle.
+
+## v0.2.5 — Analog Oscillator Final Qualification
+Retour au noyau historique original (optimisation non démontrée), vérification de non-régression maintenue. Qualification complète de 201 programmes dans trois configurations à trois fréquences, 1809 rendus et 12 stress tests. Rapports et dossier de certification dans le ZIP si vert. Aucun nouveau paramètre, 528 paramètres et 13 pages conservés. Approbation et essais matériels/écoute restent ouverts. Aucun passage à v0.3 automatique.

@@ -33,7 +33,7 @@ with zipfile.ZipFile(archives[0],"a",zipfile.ZIP_DEFLATED) as z:
   draw.text((x+4,y),page,fill="#e8d9bc")
   with Image.open(p/"build"/"visual-qc"/f"{page}-800.png") as im:full_sheet.paste(im.convert("RGB"),(x,y+22))
  buffer=io.BytesIO();full_sheet.save(buffer,format="PNG");z.writestr("Documentation/13-PAGES-QC.png",buffer.getvalue())
- for report in ("preset-levels-before.csv","preset-levels-after.csv","visual-qualification.csv","text-qualification.csv","numeric-values.tsv","hardware-graphics.csv","vco-spectrum.csv","vco-pitch.csv","vco-phase.csv","vco-cpu.csv","vco-thermal.csv","vco-character.csv","vco-transitions.csv","vco-vintage-spectrum.csv","vco-calibration.csv","vco-osc3.csv","vco-core-cpu.csv"):
+ for report in ("preset-levels-before.csv","preset-levels-after.csv","visual-qualification.csv","text-qualification.csv","numeric-values.tsv","hardware-graphics.csv","vco-spectrum.csv","vco-pitch.csv","vco-phase.csv","vco-cpu.csv","vco-thermal.csv","vco-character.csv","vco-transitions.csv","vco-vintage-spectrum.csv","vco-calibration.csv","vco-osc3.csv","vco-core-cpu.csv","vco-final-factory.csv","vco-final-stress.csv"):
   z.write(Path(report),"Documentation/"+report)
  for wav in sorted(Path("vco-listening").glob("*.wav")):z.write(wav,"Documentation/ECOUTE-VCO/"+wav.name)
  z.write(Path("docs/mpc-hardware-qualification.md"),"Documentation/RECETTE-MPC.md")

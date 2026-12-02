@@ -156,11 +156,11 @@ int main(){
    check(std::isfinite(cents)&&std::abs(cents)<.05,"OSC3 routing calibration");
    routing<<rate<<','<<character<<','<<range<<','<<tracking<<','<<expected<<','<<measured<<','<<cents<<'\n';
   }
-  // Exact old/new legacy core check with every waveform and changing frequency.
-  ReferenceVco023 ref;Vco optimized;
+  // Exact reference/current legacy core check with every waveform and changing frequency.
+  ReferenceVco023 ref;Vco current;
   for(int i=0;i<200000;i++){
    float d=float(30+(i%2000)*9)/fs;int shape=(i/257)%6;
-   check(ref.next(d,shape)==optimized.next(d,shape),"legacy core regression");
+   check(ref.next(d,shape)==current.next(d,shape),"legacy core regression");
   }
   // Same runner, same code path, identical inputs; timing is indicative.
   for(double hz:{440.,fs*.12})for(int version=0;version<2;version++){
@@ -173,7 +173,7 @@ int main(){
    check(ns>0&&std::isfinite(double(sink)),"core timing");
    cpu<<rate<<','<<hz<<','<<version<<','<<count<<','<<ns<<'\n';
   }
-  std::cout<<"PASS vintage spectrum, six ranges, OSC3 MIDI isolation, exact legacy optimization at "<<rate<<" Hz\n";
+  std::cout<<"PASS vintage spectrum, six ranges, OSC3 MIDI isolation, exact legacy compatibility at "<<rate<<" Hz\n";
  }
  check(bool(spectrum)&&bool(tuning)&&bool(routing)&&bool(cpu),"reports write");
 }

@@ -262,7 +262,7 @@ def background(name,sections):
   info(891,328,349,"APERÇU DOCUMENTAIRE","800 × 393")
   d.text((891,523),"Comportement du moteur Précision.",font=font(11),fill="#d0bc99")
   d.text((891,541),"Intensité : DÉRIVE (ct).",font=font(11),fill="#d0bc99")
-  d.text((891,565),"Version 0.2.4 · ALPHA",font=font(14),fill="#f0e2c7")
+  d.text((891,565),"Version 0.2.5 · ALPHA",font=font(14),fill="#f0e2c7")
   d.text((891,586),"ARM32 / ARM64",font=font(12),fill="#d8bb8b")
  im.save(out/(name+".png"))
 # Supersampled rotary graphics: knurled black rim, brushed metal cap, engraved markings.

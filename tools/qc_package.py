@@ -14,9 +14,13 @@ with zipfile.ZipFile(archives[0]) as z:
  assert "Documentation/RECETTE-MPC.md" in names
  assert "Documentation/APPROBATION-GRAPHIQUE.md" in names
  assert "Documentation/MOTEUR-VCO.md" in names
- for name,count in (("vco-spectrum.csv",324),("vco-pitch.csv",27),("vco-phase.csv",18),("vco-cpu.csv",12),("vco-thermal.csv",216),("vco-character.csv",108),("vco-transitions.csv",90),("vco-vintage-spectrum.csv",216),("vco-calibration.csv",324),("vco-osc3.csv",24),("vco-core-cpu.csv",12)):
+ for name,count in (("vco-spectrum.csv",324),("vco-pitch.csv",27),("vco-phase.csv",18),("vco-cpu.csv",12),("vco-thermal.csv",216),("vco-character.csv",108),("vco-transitions.csv",90),("vco-vintage-spectrum.csv",216),("vco-calibration.csv",324),("vco-osc3.csv",24),("vco-core-cpu.csv",12),("vco-final-factory.csv",1809),("vco-final-stress.csv",12)):
   rows=list(csv.DictReader(io.StringIO(z.read("Documentation/"+name).decode("utf-8"))))
   assert len(rows)==count,(name,len(rows))
+ factory=list(csv.DictReader(io.StringIO(z.read("Documentation/vco-final-factory.csv").decode("utf-8"))))
+ assert {(int(r["host_rate"]),int(r["program"]),int(r["mode"])) for r in factory}=={(rate,p,m) for rate in (44100,48000,96000) for p in range(201) for m in range(3)}
+ import math
+ assert all(math.isfinite(float(r["rms_dbfs"])) and float(r["peak_dbfs"])<=1e-8 and float(r["ns_per_host_sample"])>0 for r in factory)
  for name in ("vco-calibration.csv","vco-osc3.csv"):
   assert all(abs(float(r["error_cents"]))<.05 for r in csv.DictReader(io.StringIO(z.read("Documentation/"+name).decode("utf-8"))))
  vintage=list(csv.DictReader(io.StringIO(z.read("Documentation/vco-vintage-spectrum.csv").decode("utf-8"))))
