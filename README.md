@@ -119,3 +119,6 @@ Retour au noyau historique original (optimisation non démontrée), vérificatio
 
 ## v0.3.0 — Analog Ladder Foundation
 Passage autorisé après v0.2.5 verte. Filtre quatre pôles TPT/ZDF linéaire optionnel, coupure composite calibrée sans résonance, rétroaction 0–3,8 et fondu 20 ms. Nouveau paramètre projet Moteur filtre dans RÉGLAGES, Historique par défaut, 529 paramètres et 201 programmes. Les rapports ladder-response.csv et ladder-stress.csv sont inclus si CI verte. Saturation interne, auto-oscillation, fidélité Model D et tests physiques restent ouverts. Voir docs/analog-ladder-filter.md. Aucun passage à v0.4 automatique.
+
+## v0.3.1 — Cutoff & Resonance
+Compensation partielle des graves optionnelle, lissage des commandes de base et cache des coefficients Ladder. 300 réponses, 15 mesures de compensation, 15 tests de routage et 12 mesures CPU prévus, rapports dans ZIP si vert. Historique par défaut, 530 paramètres, 201 presets et 13 pages conservés. Saturation analogique et mesures MPC à qualifier.

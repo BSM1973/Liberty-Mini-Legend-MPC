@@ -9,7 +9,7 @@ sys.path.insert(0,str(ROOT/"sdk/tools"))
 import gen_ui as g
 P=ROOT/"plugins/MiniLegend";out=P/"skins";out.mkdir(exist_ok=True)
 params=g.load_params(str(P/"build/params.json"));by={p.index:p for p in params}
-assert len(by)==529
+assert len(by)==530
 o=g.obj
 def rect(x,y,w,h):return f"{x} {y} {w} {h}"
 fontpath="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -258,10 +258,10 @@ def background(name,sections):
   d.text((446,586),"Ladder : quatre pôles, 24 dB/octave.",font=font(11),fill="#d0bc99")
   info(891,218,349,"LANGUE DE L’INTERFACE","Français")
   info(891,273,349,"SURFACE NATIVE MPC","1280 × 628")
-  info(891,328,349,"APERÇU DOCUMENTAIRE","800 × 393")
+  # The documentary size is still stated in the ZIP; use this slot for a real DSP control.
   d.text((891,523),"Comportement du moteur Précision.",font=font(11),fill="#d0bc99")
   d.text((891,541),"Intensité : DÉRIVE (ct).",font=font(11),fill="#d0bc99")
-  d.text((891,565),"Version 0.3.0 · ALPHA",font=font(14),fill="#f0e2c7")
+  d.text((891,565),"Version 0.3.1 · ALPHA",font=font(14),fill="#f0e2c7")
   d.text((891,586),"ARM32 / ARM64",font=font(12),fill="#d8bb8b")
  im.save(out/(name+".png"))
 # Supersampled rotary graphics: knurled black rim, brushed metal cap, engraved markings.
@@ -582,7 +582,7 @@ settings_items=[
  (5,"LEGATO",38,442,178,51,"toggle"),(1,"GLISSÉ (ms)",224,442,182,56,"field"),
  (26,"DÉCLIN FILTRE (ms)",444,365,202,56,"field"),(29,"DÉCLIN AMPLI (ms)",654,365,198,56,"field"),
  (32,"DÉCLIN ACTIF",444,442,132,51,"toggle"),(34,"DÉRIVE (ct)",582,442,128,56,"field"),(31,"SUIVI (%)",716,442,136,56,"field"),
- (525,"MOTEUR VCO",891,390,349,56,"menu"),(526,"COMPORTEMENT VCO",891,457,349,56,"menu"),(527,"CARACTÈRE VCO",38,515,368,56,"menu"),(528,"MOTEUR FILTRE",444,515,408,56,"menu")]
+ (525,"MOTEUR VCO",891,390,349,56,"menu"),(526,"COMPORTEMENT VCO",891,457,349,56,"menu"),(527,"CARACTÈRE VCO",38,515,368,56,"menu"),(528,"MOTEUR FILTRE",444,515,408,56,"menu"),(529,"COMP. GRAVES",891,328,349,56,"menu")]
 def meter_entries():
  # No focus, editing actions or Q-Link mapping. Framework cannot guarantee true read-only outside this UI.
  meter=o(("version",3),("direction","Right"),("invert",False),("inactiveImage","meter_off.png"),("peakImage","meter_peak.png"),("rmsImage","meter_rms.png"),("peakHandle",by[43].handle),("rmsHandle",by[44].handle),("peakHoldHandle","Hold/"+by[43].handle),("peakHoldSize",2),("peakHoldColour","ffe8d9bc"))
@@ -647,11 +647,11 @@ add_page("COULEUR",4,colour_items,colour_ql,[rect(26+j*310,314,298,246) for j in
 assert len(colour_items)==26 and len(set(colour_ql))==16
 add_page("PRÉRÉGLAGES",5,preset_items,[487,488,489,493])
 # Preserve the existing six function-key banks; settings is the second native subtab of key 6.
-add_page("RÉGLAGES",5,settings_items,[6,26,29,37,5,32,34,1,31,525,526,527,528],sub=1)
-assert len(set(i for i,_,_,_,_,_,_ in settings_items))==13
+add_page("RÉGLAGES",5,settings_items,[6,26,29,37,5,32,34,1,31,525,526,527,528,529],sub=1)
+assert len(set(i for i,_,_,_,_,_,_ in settings_items))==14
 all_items=main+labo+mod+adsr+matrix_pages[0]+matrix_pages[1]+arp_pages[0]+arp_pages[1]+library+[item for bank in range(2) for j in range(16) for item in editor_items(bank,j)]+effects_items+colour_items+preset_items+settings_items
 assert len(adsr)==28 and len(set(adsr_ql))==16
-assert sorted(set(c[0] for c in all_items))==list(range(43))+list(range(45,73))+list(range(77,105))+list(range(109,177))+list(range(193,363))+list(range(365,367))+list(range(399,432))+[433]+list(range(434,486))+list(range(487,494))+[525,526,527,528]
+assert sorted(set(c[0] for c in all_items))==list(range(43))+list(range(45,73))+list(range(77,105))+list(range(109,177))+list(range(193,363))+list(range(365,367))+list(range(399,432))+[433]+list(range(434,486))+list(range(487,494))+[525,526,527,528,529]
 assert all(not by[i].is_discrete for i in range(105,109))
 assert len(mod)==32 and len(set(mod_ql))==16 and set(mod_ql)<=set(c[0] for c in mod)
 assert all(not by[i].is_discrete for i in range(73,77))
