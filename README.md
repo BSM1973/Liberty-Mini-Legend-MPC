@@ -133,3 +133,6 @@ Candidat final logiciel : 3618 rendus de presets, six configurations, 12 stress 
 
 ## v0.4.0 — Analog Mixer Foundation
 Mélangeur Vintage optionnel : cinq entrées à compression statique indépendante et somme en double précision, saturation commune conservée, fondu 20 ms, Historique par défaut. 532 paramètres, 201 presets, 13 pages. 90 mesures de mélangeur et 30 rendus instrument prévus dans ZIP si vert. Feedback et générateur de bruit non modifiés à cette étape. Authenticité Model D, aliasing et tests MPC ouverts. Voir docs/analog-mixer-engine.md. Aucun passage à v0.5 automatique.
+
+## v0.4.1 — Vintage Gain Staging
+Calibration Vintage optionnelle, courbe de quatre potentiomètres et réserve de 2,50 dB avant saturation du bus, lissage et fondu. Original/Historique conservés. 533 paramètres, 201 presets. Rapports de courbes, harmoniques, routage, timings et 10 WAV comparatifs si CI verte. Pas de modification du trajet feedback ; écoute et mesures MPC à qualifier.
