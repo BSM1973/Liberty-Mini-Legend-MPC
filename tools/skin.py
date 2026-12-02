@@ -144,8 +144,8 @@ def background(name,sections):
    d.line((230,y,512,y),fill="#685940")
   for label,x in (("OCTAVE",273),("FORME",369),("ACCORD",471)):
    d.text((x,124),label,font=font(11),fill="#d8bb8b",anchor="mm")
-  d.text((590,120),"NIVEAU",font=font(10),fill="#b69a73",anchor="mm")
-  d.text((680,120),"CIRCUIT",font=font(10),fill="#b69a73",anchor="mm")
+  d.text((581,120),"NIVEAU",font=font(10),fill="#b69a73",anchor="mm")
+  d.text((678,120),"CIRCUIT",font=font(10),fill="#b69a73",anchor="mm")
   for y in (211,295,379,463,547):d.line((535,y,713,y),fill="#554b3b")
   d.text((740,121),"FILTRE À TRANSISTORS   ·   LP 24 dB/OCT",font=font(11),fill="#d8bb8b")
   d.text((740,249),"CONTOUR DU FILTRE",font=font(11),fill="#d8bb8b")
@@ -406,9 +406,9 @@ def control(i,title,x,y,w,h,kind,page,invalidating=None):
  parts=[g.entry("focus","Focus",g.focus_data("ffbd955c"),rect(0,0,w,h),"No","Show","WhenFocussed")]
  if kind=="mix":
   # Hardware-style channel: rotary on the left, its two real labels on the right.
-  assert w==112 and h==79
-  assert font(11).getlength(title)<=w-56-4,(i,title)
-  parts += [g.entry("knob","Knob",g.knob_filmstrip_data("knob_small.png",127,"Vertical"),rect(1,12,52,52),"No","Show","Always"),lab("name",title,rect(56,16,w-56,20),11),lab("value","",rect(56,38,w-56,22),choice_size(i,w-56,12,page),mode="Value")]
+  assert w==106 and h==79
+  assert font(10).getlength(title)<=w-56-4,(i,title)
+  parts += [g.entry("knob","Knob",g.knob_filmstrip_data("knob_small.png",127,"Vertical"),rect(1,12,52,52),"No","Show","Always"),lab("name",title,rect(56,16,w-56,20),10),lab("value","",rect(56,38,w-56,22),choice_size(i,w-56,12,page),mode="Value")]
   overlay="knob overlay"
  elif kind=="wave":
   parts += [g.entry("knob","Knob",g.knob_filmstrip_data("wave.png",6,"Vertical"),rect((w-62)//2,0,62,80),"No","Show","Always"),lab("name",title,rect(0,80,w,14),12)]
@@ -454,8 +454,12 @@ main=[
 (28,"ATTAQUE",735,386,122,104,"knob"),(29,"DÉCLIN",859,386,122,104,"knob"),(30,"MAINTIEN",983,386,122,104,"knob"),
 (31,"SUIVI CLAVIER",748,501,152,104,"knob"),(32,"DÉCLIN ACTIF",935,519,165,51,"toggle"),(33,"VOLUME",1122,175,130,128,"large")]
 # Mixer has five compact rows, with separate last selector. Avoid any intersection.
-main=[(i,t,x,y,w,h,k) if i not in (16,17,18,19,20) else (i,t,534,131+(i-16)*84,112,79,"mix") for i,t,x,y,w,h,k in main]
-main += [(38+j,"ACTIF",646,145+j*84,68,51,"toggle") for j in range(5)]
+main=[(i,t,x,y,w,h,k) if i not in (16,17,18,19,20) else (i,t,528,131+(i-16)*84,106,79,"mix") for i,t,x,y,w,h,k in main]
+main += [(38+j,"ACTIF",634,145+j*84,88,51,"toggle") for j in range(5)]
+# Keep both control surfaces inside the 200 px mixer, with the established touch minimum.
+for i,t,x,y,w,h,k in main:
+ if i in range(16,21) or i in range(38,43):
+  assert 524<x and x+w<724 and w>=88 and h>=51,(i,x,y,w,h)
 # Existing DSP parameters are deliberately shared with PRINCIPAL, using distinct components per page.
 labo=[
 (34,"DÉRIVE VCO (ct)",42,243,192,144,"lab"),(0,"ACCORD (ct)",248,243,192,144,"lab"),
@@ -666,7 +670,7 @@ for item in all_items:
  assert w>=88 and h>=51,(i,w,h)
  assert font(13).getlength(t)<=w-2,(i,t)
  height={"knob":104,"small":84,"oct":94,"wave":94,"toggle":51,"menu":53,"field":53,"large":128,"lab":144,"mix":79}[k]
- if k=="mix":assert font(11).getlength(t)<=w-60
+ if k=="mix":assert font(10).getlength(t)<=w-60
  assert height<=h,(i,height,h)
 for file,frames in [("knob.png",127),("knob_small.png",127),("octave.png",6),("wave.png",6),("knob_large.png",127),("knob_lab.png",127)]:
  with Image.open(out/file) as im:
@@ -707,7 +711,7 @@ def preview(page,items):
    idx=max(0,min(126,round(p.default*126)))
    with Image.open(out/"knob_small.png") as strip:frame=strip.crop((0,idx*52,52,(idx+1)*52))
    im.alpha_composite(frame,(x+1,y+12))
-   center(t,x+56,y+16,w-56,20,11)
+   center(t,x+56,y+16,w-56,20,10)
    center(p.display,x+56,y+38,w-56,22,choice_size(i,w-56,12,page,False))
   elif k=="wave":
    idx=max(0,min(5,round(p.default*5)))

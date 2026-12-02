@@ -117,13 +117,14 @@ for tab in tabs:
   for j in range(5):
    channel=next(e for e in entries if name(e)=="PRINCIPAL_control"+str(16+j))
    switch=next(e for e in entries if name(e)=="PRINCIPAL_control"+str(38+j))
-   assert rect(channel)==(534,131+j*84,112,79)
-   assert rect(switch)==(646,145+j*84,68,51)
+   assert rect(channel)==(528,131+j*84,106,79)
+   assert rect(switch)==(634,145+j*84,88,51)
    assert ids(channel)=={16+j} and ids(switch)=={38+j}
    parts=defs[channel["componentData"]["type"]]["componentsData"]
    dial,label,value=(next(e for e in parts if name(e)==n) for n in ("knob","name","value"))
    assert rect(dial)==(1,12,52,52)
-   assert rect(label)==(56,16,56,20) and rect(value)==(56,38,56,22)
+   assert rect(label)==(56,16,50,20) and rect(value)==(56,38,50,22)
+   assert rect(channel)[2]>=88 and rect(switch)[2]>=88
    assert not any(overlap(rect(a),rect(b)) for a,b in itertools.combinations((dial,label,value),2))
  if page in ("ARPÉGIATEUR","PAS 17-32"):
   assert sorted(conditional(e) for e in focus if conditional(e) is not None)==[j for j in range(16) for _ in range(6)]
