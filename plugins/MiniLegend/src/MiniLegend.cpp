@@ -14,7 +14,7 @@ enum P { Tune, Glide, ModMix, OscMod, FilterMod, Legato, Priority,
  R1,W1,R2,W2,T2,R3,W3,T3,Track3,
  V1,V2,V3,Noise,Feedback,NoiseType,
  Cut,Res,Contour,FA,FD,FS,AA,AD,AS,Tracking,DecayOn,Volume,
- Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, AdsrBase=LfoReadBase+4, AdsrReadBase=AdsrBase+28, MatrixBase=AdsrReadBase+4, PhaseLockBase=MatrixBase+64, MatrixReadBase=PhaseLockBase+4, ArpBase=MatrixReadBase+16, ArpSteps=ArpBase+10, ArpReadBase=ArpSteps+160, ArpCategory=ArpReadBase+2, ArpVariation, ArpMarkerBase, ArpHoldBase=ArpMarkerBase+32, ArpRoot=ArpHoldBase+32, ArpSelected, ArpCopy, FxBypass, FxOrder, ChOn,ChRate,ChDepth,ChDelay,ChWidth,ChMix, EcOn,EcTime,EcFeedback,EcSat,EcWow,EcFlutter,EcSync,EcMix, PhOn,PhStages,PhRate,PhDepth,PhFeedback,PhMix, FlOn,FlRate,FlDepth,FlFeedback,FlDelay,FlMix, SatOn,SatDrive,SatTone,SatOutput,SatMix, EqOn,EqLow,EqMid,EqHigh,EqLowFreq,EqHighFreq,EqMix, CoOn,CoThreshold,CoRatio,CoAttack,CoRelease,CoMakeup,CoMix, LiOn,LiCeiling,LiRelease,LiInput,LiMix, PresetCurrent, PresetCategory, PresetPage, PresetRow, PresetLoad, PresetFavorite, PresetInit, PresetAB, FavoriteBase, PresetNames=FavoriteBase+13, PresetStars=PresetNames+8, PresetMatches=PresetStars+8, PresetPages, Count };
+ Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, AdsrBase=LfoReadBase+4, AdsrReadBase=AdsrBase+28, MatrixBase=AdsrReadBase+4, PhaseLockBase=MatrixBase+64, MatrixReadBase=PhaseLockBase+4, ArpBase=MatrixReadBase+16, ArpSteps=ArpBase+10, ArpReadBase=ArpSteps+160, ArpCategory=ArpReadBase+2, ArpVariation, ArpMarkerBase, ArpHoldBase=ArpMarkerBase+32, ArpRoot=ArpHoldBase+32, ArpSelected, ArpCopy, FxBypass, FxOrder, ChOn,ChRate,ChDepth,ChDelay,ChWidth,ChMix, EcOn,EcTime,EcFeedback,EcSat,EcWow,EcFlutter,EcSync,EcMix, PhOn,PhStages,PhRate,PhDepth,PhFeedback,PhMix, FlOn,FlRate,FlDepth,FlFeedback,FlDelay,FlMix, SatOn,SatDrive,SatTone,SatOutput,SatMix, EqOn,EqLow,EqMid,EqHigh,EqLowFreq,EqHighFreq,EqMix, CoOn,CoThreshold,CoRatio,CoAttack,CoRelease,CoMakeup,CoMix, LiOn,LiCeiling,LiRelease,LiInput,LiMix, PresetCurrent, PresetCategory, PresetPage, PresetRow, PresetLoad, PresetFavorite, PresetInit, PresetAB, FavoriteBase, PresetNames=FavoriteBase+13, PresetStars=PresetNames+8, PresetMatches=PresetStars+8, PresetPages, VcoEngine, Count };
 enum MatrixField { MatrixOn, MatrixSource, MatrixDest, MatrixDepth, MatrixStride };
 inline int matrixParam(int i,int field){return MatrixBase+i*MatrixStride+field;}
 constexpr int matrixSources=12,matrixDests=5;
@@ -349,6 +349,52 @@ struct Vco{
  switch(shape){case 0:return tri;case 1:return .5f*(tri+saw);case 2:return saw;default:return square;}
  }
 };
+// v0.2 precision oscillator: analytical triangle with integrated PolyBLEP
+// corrections at both slope discontinuities; double phase to avoid float drift.
+inline double blamp(double p,double d){
+ if(p<d){double x=1-p/d;return d*x*x*x/3;}
+ if(p>1-d){double x=1+(p-1)/d;return d*x*x*x/3;}
+ return 0;
+}
+inline double blep64(double p,double d){
+ if(p<d){double x=p/d;return x+x-x*x-1;}
+ if(p>1-d){double x=(p-1)/d;return x*x+x+x+1;}return 0;
+}
+struct PrecisionVco {
+ double phase=0;
+ float next(double d,int shape){
+  d=std::clamp(d,0.0000001,.45);
+  const double p=phase;
+  double y=0;
+  if(shape<=1){
+   const double q=p<.5?p+.5:p-.5;
+   const double tri=(p<.5?4*p-1:3-4*p)+4*(blamp(p,d)-blamp(q,d));
+   y=shape==0?tri:.5*(tri+2*p-1-blep64(p,d));
+  }else if(shape==2)y=2*p-1-blep64(p,d);
+  else{
+   const double width=shape==4?.7:shape==5?.25:.5;
+   double q=p-width;if(q<0)q+=1;
+   y=(p<width?1.:-1.)+blep64(p,d)-blep64(q,d);
+  }
+  phase+=d;if(phase>=1)phase-=1;
+  return float(y);
+ }
+};
+// Legacy runs continuously, precision only during use/transition. Seed on entry
+// from the actual legacy phase; identical legacy path when mix is zero.
+struct VcoPair {
+ Vco legacy{};
+ PrecisionVco precision{};
+ float mix=0;
+ float next(float d,int shape,bool enabled,float ramp){
+  if(enabled&&mix==0)precision.phase=legacy.phase;
+  const float a=legacy.next(d,shape);
+  if(!enabled&&mix==0)return a;
+  const float b=precision.next(double(d),shape);
+  mix=approach(mix,enabled?1.f:0.f,ramp);
+  return mix==0?a:mix==1?b:a+(b-a)*mix;
+ }
+};
 struct Env {
  float val=0; int stage=0;
  void on(){stage=1;} void off(){if(stage)stage=4;}
@@ -362,7 +408,7 @@ struct Env {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=127;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=200;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;
@@ -486,6 +532,8 @@ public:
  for(int i=0;i<8;i++){auto id="presetname"+std::to_string(i);addChoice(id.c_str(),"Nom du son",rowNames,i);}
  for(int i=0;i<8;i++){auto id="presetstar"+std::to_string(i);addChoice(id.c_str(),"Favori",{" ","★"});}
  addInt("presetmatches","Sons disponibles",0,201,201);addInt("presetpages","Pages disponibles",1,26,26);
+ // Project-wide engine preference; deliberately outside sound presets and A/B snapshots.
+ auto engine=mpc::choiceParam("vcoengine","Moteur VCO",{"Historique","Précision"},0);engine.automatable=false;addParam(engine);
  for(auto& slot:abSlots)for(auto& x:slot)x.store(0,std::memory_order_relaxed);for(auto& v:abValid)v.store(false,std::memory_order_relaxed);
  std::vector<float> p={0,0,0,0,0,1,0,3,2,3,2,.05f,2,0,-.04f,1,7,5,4,0,0,0,2200,2,3,8,300,35,5,200,80,33,1,-12,2,2,1,2,1,1,1,1,1,-60,-60};
  for(int i=0;i<4;i++)p.insert(p.end(),{1.f,float(i),0.f,2.f,0.f,0.f,float(i==0?0:i==1?1:2)});
@@ -559,6 +607,8 @@ public:
  bool track3=getBool(Track3),om=getBool(OscMod),fm=getBool(FilterMod),legato=getBool(Legato),rose=getInt(NoiseType)==1;
  float gateTarget[5];for(int j=0;j<5;j++)gateTarget[j]=getBool(On1+j)?1.f:0.f;
  const float gateStep=1.f/(fs*.005f);
+ const bool precisionVco=getInt(VcoEngine)==1;
+ const float vcoRamp=1.f/(fs*.010f);
  struct Config{double increment;int shape,dest;bool retrig;float amount;bool locked;double phaseStart;};
  Config lc[4];
  const double bpm=ctx.transport.tempoValid&&std::isfinite(ctx.transport.bpm)?ctx.transport.bpm:120.;
@@ -733,7 +783,7 @@ public:
  if(pitchMod!=0)nt+=pitchMod;
  float wobble=drift*std::sin(2*pi*(driftPhase*(j+1)+.27f*j));
  float freq=ranges[j]==0? .7f*std::exp2((nt-60+tuning[j])/12.f):440.f*std::exp2((nt-69+master+tuning[j]+12*(ranges[j]-3)+wobble)/12.f);
- float z=osc[j].next(freq/fs,waves[j]);if(j==2)lastOsc=z;x+=z*v[j]*sourceGate[j];
+ float z=osc[j].next(freq/fs,waves[j],precisionVco,vcoRamp);if(j==2)lastOsc=z;x+=z*v[j]*sourceGate[j];
  }
  x=clip(effectiveDrive*(x+noiseGain*noise*sourceGate[3]+gl*last*sourceGate[4])*.45f);
  float hz=std::clamp(cutoff*std::exp2(cont*fenv+tracking*(pitch-60)/12.f+(fm?m*3.f:0)+cutoffMod),20.f,fs*.18f);
@@ -858,7 +908,7 @@ private:
  std::array<double,4> lfoPhase{};std::array<float,4> lfoOut{},lfoAmount{};
  float meterPeak=-60;double meterPower=0;
  std::array<float,5> sourceGate{1,1,1,1,1};
- double sr=48000;std::array<ml::Vco,3> osc{};std::array<float,4> filter{};std::array<float,7> hist{};
+ double sr=48000;std::array<ml::VcoPair,3> osc{};std::array<float,4> filter{};std::array<float,7> hist{};
  std::array<std::array<bool,128>,16> held{};std::array<std::array<uint32_t,128>,16> ages{};uint32_t clock=0,rng=1234567;
  int note=-1,key=-1;float pitch=60,target=60,bend=0,wheel=0,pink=0,last=0,lastOsc=0,driftPhase=0;ml::Env ae{},fe{};
  void select(bool legato){

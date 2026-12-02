@@ -13,6 +13,7 @@ with zipfile.ZipFile(archives[0]) as z:
  assert "Documentation/7-INTERFACES-QC.png" in names
  assert "Documentation/RECETTE-MPC.md" in names
  assert "Documentation/APPROBATION-GRAPHIQUE.md" in names
+ assert "Documentation/MOTEUR-VCO.md" in names
  assert "NON APPROUVÉ" in z.read("Documentation/APPROBATION-GRAPHIQUE.md").decode("utf-8")
  assert "Documentation/13-PAGES-QC.png" in names
  graphics=list(csv.DictReader(io.StringIO(z.read("Documentation/hardware-graphics.csv").decode("utf-8"))))

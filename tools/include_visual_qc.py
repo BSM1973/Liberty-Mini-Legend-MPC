@@ -37,4 +37,5 @@ with zipfile.ZipFile(archives[0],"a",zipfile.ZIP_DEFLATED) as z:
   z.write(Path(report),"Documentation/"+report)
  z.write(Path("docs/mpc-hardware-qualification.md"),"Documentation/RECETTE-MPC.md")
  z.write(Path("docs/graphical-approval.md"),"Documentation/APPROBATION-GRAPHIQUE.md")
+ z.write(Path("docs/analog-oscillator-engine.md"),"Documentation/MOTEUR-VCO.md")
  z.writestr("Documentation/LISEZ-MOI.txt","Aperçus statiques basés sur les valeurs par défaut du SDK, pas des captures MPC.\nNe copier que le dossier du plugin dans VST2 Plugins.\n")
