@@ -115,6 +115,8 @@ int main(){
     if(character==0)neutral=s;
     else{
      check(s.rms/neutral.rms>.85&&s.rms/neutral.rms<1.15,"vintage level");
+     if(s.residual>neutral.residual+1e-9)
+      std::cerr<<std::setprecision(12)<<"Vintage residual: rate="<<rate<<" shape="<<shape<<" bin="<<bin<<" neutral="<<neutral.residual<<" vintage="<<s.residual<<"\n";
      check(s.residual<=neutral.residual+1e-9,"character introduced residual");
      if(d>=.10)check(s.residual<1e-9,"vintage high-band residual");
     }

@@ -12,3 +12,6 @@ v0.2.3, SHA 7af96dd21a2622de8bac60116a2f80a36b9a934f, run 46843336126 vert, arte
 - Tester les ZIP ARM32/ARM64 sur MPC physiques, charge CPU, stabilité et interactions ; vérifier le comportement LO/OSC3 en modulation audio et les limites hautes. Coefficients thermiques et de caractère expérimentaux.
 - Vérifier les écarts graphiques, recette matérielle et écoute des 201 presets. Le mode Historique reste le défaut.
 **Ne pas passer à v0.3 avant qualification définitive et autorisation.**
+
+### Correctif du build v0.2.4
+Échec confirmé du run 46845353730 sur le seuil de résidu relatif Vintage. Le signe du coefficient expérimental H2 de l'impulsion large est corrigé pour éviter d'atténuer l'harmonique utile. Tous les seuils existants sont conservés. Une simulation FFT indépendante sur les 36 couples de forme/fréquence a satisfait les critères numériques après correction ; la qualification C++ complète, les WAV régénérés et le packaging ARM32/ARM64 restent à confirmer par la nouvelle CI. Aucun test matériel réalisé.

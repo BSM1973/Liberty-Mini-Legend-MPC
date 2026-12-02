@@ -417,7 +417,10 @@ struct PrecisionVco {
  // Taper it out before its own Nyquist limit, without waveshaping aliasing.
  static double character(double y,double p,double d,int shape,float amount){
   if(amount==0||d>=.24)return y;
-  constexpr double coeff[6]={.06,-.045,.04,.05,-.05,.04};
+  // Wide pulse (70% duty) has a positive cosine coefficient at H2.
+  // Align the experimental H2 with that component rather than cancelling
+  // useful harmonic power and increasing the relative nonharmonic residue.
+  constexpr double coeff[6]={.06,-.045,.04,.05,.05,.04};
   const double k=coeff[shape],t=std::clamp((.24-d)/.06,0.,1.);
   const double a=std::abs(k)*amount*t*t*(3.-2.*t);
   const double dc=shape==4?.4:shape==5?-.5:0.;
