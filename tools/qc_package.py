@@ -14,9 +14,15 @@ with zipfile.ZipFile(archives[0]) as z:
  assert "Documentation/RECETTE-MPC.md" in names
  assert "Documentation/APPROBATION-GRAPHIQUE.md" in names
  assert "Documentation/MOTEUR-VCO.md" in names
- for name,count in (("vco-spectrum.csv",324),("vco-pitch.csv",27),("vco-phase.csv",18),("vco-cpu.csv",12),("vco-thermal.csv",216),("vco-character.csv",108),("vco-transitions.csv",90)):
+ for name,count in (("vco-spectrum.csv",324),("vco-pitch.csv",27),("vco-phase.csv",18),("vco-cpu.csv",12),("vco-thermal.csv",216),("vco-character.csv",108),("vco-transitions.csv",90),("vco-vintage-spectrum.csv",216),("vco-calibration.csv",324),("vco-osc3.csv",24),("vco-core-cpu.csv",12)):
   rows=list(csv.DictReader(io.StringIO(z.read("Documentation/"+name).decode("utf-8"))))
   assert len(rows)==count,(name,len(rows))
+ for name in ("vco-calibration.csv","vco-osc3.csv"):
+  assert all(abs(float(r["error_cents"]))<.05 for r in csv.DictReader(io.StringIO(z.read("Documentation/"+name).decode("utf-8"))))
+ vintage=list(csv.DictReader(io.StringIO(z.read("Documentation/vco-vintage-spectrum.csv").decode("utf-8"))))
+ high_vintage=[r for r in vintage if r["character"]=="1" and int(r["bin"])>=977]
+ assert len(high_vintage)==36 and all(float(r["nonharmonic_power_ratio"])<1e-9 for r in high_vintage)
+ assert "Documentation/CERTIFICATION-VCO.md" in names
  import wave
  for shape in range(6):
   for mode in ("neutre","vintage"):

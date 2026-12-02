@@ -338,15 +338,21 @@ struct Vco{
  float phase=0,tri=0;
  float next(float d,int shape){
  d=std::clamp(d,0.0000001f,.45f);
- float p=phase,saw=2*p-1-blep(p,d);
- float width=shape==4?.7f:shape==5?.25f:.5f;
- float q=p-width;if(q<0)q+=1;
- float square=(p<width?1.f:-1.f)+blep(p,d)-blep(q,d);
+ float p=phase;
  float q50=p-.5f;if(q50<0)q50+=1;
  float sq=(p<.5f?1.f:-1.f)+blep(p,d)-blep(q50,d);
+ // Always maintain the triangle state, even when it is not selected.
  tri=std::clamp((1.f-d)*tri+4.f*d*sq,-1.2f,1.2f);
  phase+=d;if(phase>=1)phase-=1;
- switch(shape){case 0:return tri;case 1:return .5f*(tri+saw);case 2:return saw;default:return square;}
+ if(shape==0)return tri;
+ if(shape==3)return sq;
+ if(shape==1||shape==2){
+  float saw=2*p-1-blep(p,d);
+  return shape==1?.5f*(tri+saw):saw;
+ }
+ float width=shape==4?.7f:shape==5?.25f:.5f;
+ float q=p-width;if(q<0)q+=1;
+ return (p<width?1.f:-1.f)+blep(p,d)-blep(q,d);
  }
 };
 // v0.2 precision oscillator: analytical triangle with integrated PolyBLEP
@@ -514,7 +520,7 @@ struct Env {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=203;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=204;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;
@@ -949,6 +955,10 @@ public:
   set(ArpReadBase+1,arpOn?arp.generated+1:0);
  }
  }
+#ifdef MINI_LEGEND_TEST
+ // Read actual integrated phase for offline calibration; not present in the plugin binary.
+ double testVcoPhase(int j)const{return osc[j].precision.phase;}
+#endif
  void saveExtraState(std::vector<uint8_t>& out)override{
   out.insert(out.end(),{'M','L','A','B',1});
   for(int s=0;s<2;s++){

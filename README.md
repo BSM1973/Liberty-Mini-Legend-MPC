@@ -108,3 +108,6 @@ Trois profils Classique, Stable et Thermique dans RÉGLAGES, agissant uniquement
 
 ## v0.2.3 — Vintage Oscillator Character
 Nouveau réglage projet Caractère VCO Neutre/Vintage (Précision uniquement), asymétrie harmonique bornée, lissage des formes sans remise à zéro de phase, ajustement expérimental LO/OSC3 et optimisation ciblée des calculs. 528 paramètres, 201 programmes conservés. Nouveaux rapports et 12 WAV d'écoute comparative à niveau égal dans le ZIP si CI verte. Écoute humaine, FFT Vintage spécifique, qualification LO/OSC3 et performances MPC encore ouvertes. Aucun changement de filtre ni d'effets, aucun passage à v0.3.
+
+## v0.2.4 — Analog Oscillator Calibration
+Qualification numérique des VCO (216 FFT Vintage/Neutre, 324 mesures de gamme et 24 cas de routage OSC3). Optimisation du noyau historique avec contrôle exact de non-régression et comparaison CPU sur hôte. Dossier de certification et rapports intégrés au ZIP si CI verte. 528 paramètres, 201 presets, 13 pages conservés. Calibration acoustique Model D et tests physiques toujours ouverts ; aucun passage à v0.3.
