@@ -127,3 +127,6 @@ Correctif v0.3.1 : blocage du lissage float à proximité de la cible (run 46855
 
 ## v0.3.2 — Analog Saturation
 Saturation expérimentale optionnelle de quatre étages Ladder, résolution algébrique bornée, fondu 20 ms, linéaire et Historique conservés par défaut. Rapports de spectres, stabilité, décroissance, timings et 6 WAV d'écoute comparée si CI verte. 531 paramètres, 201 presets. Résonance plafonnée à 3,8 : pas d'auto-oscillation entretenue, fidélité Model D et CPU MPC non certifiés.
+
+## v0.3.3 — Ladder Filter Final Qualification
+Candidat final logiciel : 3618 rendus de presets, six configurations, 12 stress tests, 45 cas de stabilité théorique des pôles, 72 contrôles d'étages et 18 mesures CPU. Optimisation ciblée du solveur à résonance nulle, comparaison exacte à v0.3.2. Les modes historiques et les coefficients restent inchangés. Aucun passage à v0.4 ; tests physiques, écoute et auto-oscillation restent ouverts.

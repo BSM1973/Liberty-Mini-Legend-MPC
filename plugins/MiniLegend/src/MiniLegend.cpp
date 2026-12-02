@@ -541,12 +541,12 @@ struct NonlinearLadder {
  int maxIterations=0;
  double maxResidual=0;
  struct Eval {std::array<double,4> y{};double derivative=1;};
- Eval evaluate(double input,double G)const{
+ template<bool Derivative=true> Eval evaluate(double input,double G)const{
   Eval e;double u=input;
   for(int j=0;j<4;j++){
    const double v=drive[j]*u,inv=1./std::sqrt(1.+v*v);
    u=(1.-G)*state[j]+G*u*inv;
-   e.y[j]=u;e.derivative*=G*inv*inv*inv;
+   e.y[j]=u;if constexpr(Derivative)e.derivative*=G*inv*inv*inv;
   }
   return e;
  }
@@ -558,7 +558,7 @@ struct NonlinearLadder {
   const double tolerance=1e-10*(1.+std::abs(input));
   Eval e;double residual=0;int n=0;
   for(;n<32;n++){
-   e=evaluate(u,G);residual=u+k*e.y[3]-input;
+   e=k==0.?evaluate<false>(u,G):evaluate<true>(u,G);residual=u+k*e.y[3]-input;
    if(!std::isfinite(residual))return recover();
    if(std::abs(residual)<=tolerance)break;
    if(residual>0)hi=u;else lo=u;
@@ -612,7 +612,7 @@ struct Env {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=302;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=303;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;
