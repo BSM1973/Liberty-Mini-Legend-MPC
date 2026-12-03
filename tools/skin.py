@@ -36,6 +36,9 @@ def choice_size(i,width,maximum,page,record=True):
  assert measured<=width-6,(page,i,longest,width,size)
  if record:text_fit.append((page,i,len(values),width,size,longest,round(measured,2),round(width-measured,2)))
  return size
+# Static help occupies its own footer, clear of native controls/readouts.
+motif_help=((38,562,"COPIER LE MOTIF remplace les 32 pas et active Personnalisé."),
+            (38,580,"Longueur, Swing, Gate et Octaves restent réglables."))
 def background(name,sections):
  # Deterministic original walnut and anodized-metal textures at native MPC resolution.
  im=Image.new("RGB",(1280,628)); pix=im.load(); rng=random.Random(1971)
@@ -210,9 +213,8 @@ def background(name,sections):
  if name=="MOTIFS":
   d.text((38,126),"100 MOTIFS D'USINE",font=font(22),fill="#f0e2c7")
   d.text((38,160),"10 familles · 10 variations",font=font(13),fill="#d8bb8b")
-  d.text((38,391),"COPIER remplace les 32 pas personnalisés par le motif choisi.",font=font(13),fill="#f0e2c7")
-  d.text((38,418),"La copie bascule automatiquement sur Personnalisé.",font=font(13),fill="#f0e2c7")
-  d.text((38,445),"Longueur, Swing, Gate et Octaves restent réglables.",font=font(13),fill="#f0e2c7")
+  for x,y,t in motif_help:
+   d.text((x,y),t,font=font(13),fill="#f0e2c7")
   d.text((850,126),"FAMILLES MUSICALES",font=font(16),fill="#d8bb8b")
   for i,t in enumerate(("Classique","Funk","Acid","Disco","Jazz","Séquences","Basses","Ciné","Progressif","Expérimental")):
    yy=165+i*40
@@ -639,6 +641,23 @@ for bank,items in enumerate(arp_pages):
  indices=[193,194,195,196,197,198,199,200,201,202,431,365,432,-1,-1,-1]
  assert len(set(i for i in indices if i>=0))==13
  add_page(("ARPÉGIATEUR","PAS 17-32")[bank],3,items,indices,sub=bank)
+# Baked-in text is not part of the native component tree: check its actual
+# rendered bounds explicitly against controls and both live readouts.
+_motif_draw=ImageDraw.Draw(Image.new("RGB",(1280,628)))
+_motif_boxes=[(x,y,x+w,y+h) for _,_,x,y,w,h,_ in library]
+_motif_boxes += [(x,492,x+340,512) for x in (48,410)]
+_motif_boxes += [(x,518,x+340,552) for x in (48,410)]
+for x,y,t in motif_help:
+ box=_motif_draw.textbbox((x,y),t,font=font(13))
+ assert 30<=box[0]<box[2]<=817 and 558<=box[1]<box[3]<=600,(t,box)
+ for scale in (1.,.625):
+  def scaled(b):return (math.floor(b[0]*scale),math.floor(b[1]*scale),math.ceil(b[2]*scale),math.ceil(b[3]*scale))
+  l,top,r,bottom=scaled(box)
+  for other in _motif_boxes:
+   ol,ot,orr,ob=scaled(other)
+   assert not(l<orr and ol<r and top<ob and ot<bottom),("MOTIFS help overlap",t,scale,box,other)
+ _motif_boxes.append(box)
+print("PASS: MOTIFS static help bounds at 1280 and 800 pixels; no native control or readout overlap")
 add_page("MOTIFS",3,library,[365,366,193,196,198,199,433,547,548,549,550,551],sub=2)
 fx_ql=[437,443,452,457,438,444,453,458,439,445,454,459,441,449,455,461]
 add_page("EFFETS",4,effects_items,fx_ql,[rect(26+j*310,314,298,246) for j in range(4)])
