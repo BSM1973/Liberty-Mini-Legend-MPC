@@ -9,7 +9,7 @@ sys.path.insert(0,str(ROOT/"sdk/tools"))
 import gen_ui as g
 P=ROOT/"plugins/MiniLegend";out=P/"skins";out.mkdir(exist_ok=True)
 params=g.load_params(str(P/"build/params.json"));by={p.index:p for p in params}
-assert len(by)==549
+assert len(by)==550
 o=g.obj
 def rect(x,y,w,h):return f"{x} {y} {w} {h}"
 fontpath="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -261,7 +261,7 @@ def background(name,sections):
   # The documentary size is still stated in the ZIP; use this slot for a real DSP control.
   d.text((891,523),"Comportement du moteur Précision.",font=font(11),fill="#d0bc99")
   d.text((891,541),"Intensité : DÉRIVE (ct).",font=font(11),fill="#d0bc99")
-  d.text((891,565),"Version 0.7.1 · ALPHA",font=font(14),fill="#f0e2c7")
+  d.text((891,565),"Version 0.7.2 · ALPHA",font=font(14),fill="#f0e2c7")
   d.text((891,586),"ARM32 / ARM64",font=font(12),fill="#d8bb8b")
  im.save(out/(name+".png"))
 # Supersampled rotary graphics: knurled black rim, brushed metal cap, engraved markings.
@@ -521,7 +521,7 @@ def editor_items(bank,j):
  b=203+(bank*16+j)*5
  return [(b,"ACTIF",270,364,145,51,"toggle"),(b+1,"TRANSPOSITION",430,364,244,56,"field"),(399+bank*16+j,"TENUE (%)",690,364,245,56,"field"),(b+2,"VÉLOCITÉ",951,364,285,56,"field"),
  (b+3,"ACCENT",270,445,180,51,"toggle"),(b+4,"GLISSÉ",470,445,180,51,"toggle")]
-library=[(365,"CATÉGORIE",38,204,372,56,"menu"),(366,"VARIATION",422,204,390,56,"menu"),(193,"ACTIF",38,279,180,51,"toggle"),(196,"LONGUEUR",224,279,180,56,"field"),(198,"GATE (%)",410,279,180,56,"field"),(199,"SWING (%)",596,279,216,56,"field"),(433,"COPIER LE MOTIF",38,338,372,51,"toggle"),(547,"ALÉATOIRE FIXE",422,338,390,51,"toggle"),(548,"HORLOGE PRÉCISE",38,400,372,51,"toggle")]
+library=[(365,"CATÉGORIE",38,204,372,56,"menu"),(366,"VARIATION",422,204,390,56,"menu"),(193,"ACTIF",38,279,180,51,"toggle"),(196,"LONGUEUR",224,279,180,56,"field"),(198,"GATE (%)",410,279,180,56,"field"),(199,"SWING (%)",596,279,216,56,"field"),(433,"COPIER LE MOTIF",38,338,372,51,"toggle"),(547,"ALÉATOIRE FIXE",422,338,390,51,"toggle"),(548,"HORLOGE PRÉCISE",38,400,372,51,"toggle"),(549,"LIAISON GLISSÉ",422,400,390,51,"toggle")]
 def arp_reads(name):
  result=[]
  if name=="MOTIFS":
@@ -639,7 +639,7 @@ for bank,items in enumerate(arp_pages):
  indices=[193,194,195,196,197,198,199,200,201,202,431,365,432,-1,-1,-1]
  assert len(set(i for i in indices if i>=0))==13
  add_page(("ARPÉGIATEUR","PAS 17-32")[bank],3,items,indices,sub=bank)
-add_page("MOTIFS",3,library,[365,366,193,196,198,199,433,547,548],sub=2)
+add_page("MOTIFS",3,library,[365,366,193,196,198,199,433,547,548,549],sub=2)
 fx_ql=[437,443,452,457,438,444,453,458,439,445,454,459,441,449,455,461]
 add_page("EFFETS",4,effects_items,fx_ql,[rect(26+j*310,314,298,246) for j in range(4)])
 assert len(effects_items)==28 and len(set(fx_ql))==16
@@ -652,7 +652,7 @@ add_page("RÉGLAGES",5,settings_items,[6,26,29,37,5,32,34,1,31,525,526,527,528,5
 assert len(set(i for i,_,_,_,_,_,_ in settings_items))==28
 all_items=main+labo+mod+adsr+matrix_pages[0]+matrix_pages[1]+arp_pages[0]+arp_pages[1]+library+[item for bank in range(2) for j in range(16) for item in editor_items(bank,j)]+effects_items+colour_items+preset_items+settings_items
 assert len(adsr)==28 and len(set(adsr_ql))==16
-assert sorted(set(c[0] for c in all_items))==list(range(43))+list(range(45,73))+list(range(77,105))+list(range(109,177))+list(range(193,363))+list(range(365,367))+list(range(399,432))+[433]+list(range(434,486))+list(range(487,494))+[525,526,527,528,529,530,531,532,533,534,535,536,537,538,539,540,541,542,543,544,545,546,547,548]
+assert sorted(set(c[0] for c in all_items))==list(range(43))+list(range(45,73))+list(range(77,105))+list(range(109,177))+list(range(193,363))+list(range(365,367))+list(range(399,432))+[433]+list(range(434,486))+list(range(487,494))+[525,526,527,528,529,530,531,532,533,534,535,536,537,538,539,540,541,542,543,544,545,546,547,548,549]
 assert all(not by[i].is_discrete for i in range(105,109))
 assert len(mod)==32 and len(set(mod_ql))==16 and set(mod_ql)<=set(c[0] for c in mod)
 assert all(not by[i].is_discrete for i in range(73,77))

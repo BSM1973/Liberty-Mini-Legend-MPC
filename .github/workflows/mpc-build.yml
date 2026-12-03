@@ -269,12 +269,16 @@ jobs:
         run: |
           c++ -std=c++17 -O2 -I sdk/framework tests/arp_transport.cpp -o /tmp/ml-arp-transport -ldl
           /tmp/ml-arp-transport
+      - name: Qualify linked glide articulation and gate
+        run: |
+          c++ -std=c++17 -O2 -I sdk/framework tests/arp_articulation.cpp -o /tmp/ml-arp-articulation -ldl
+          /tmp/ml-arp-articulation
       - name: Produce analog master approval dossier
         run: python tools/analog_master_approval.py
       - run: python tools/include_visual_qc.py
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.7.1-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.7.2-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error
