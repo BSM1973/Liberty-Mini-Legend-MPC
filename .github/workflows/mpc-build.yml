@@ -265,12 +265,16 @@ jobs:
         run: |
           c++ -std=c++17 -O2 -I sdk/framework tests/arp_repeatable.cpp -o /tmp/ml-arp-repeatable -ldl
           /tmp/ml-arp-repeatable
+      - name: Qualify precise arpeggiator transport and swing
+        run: |
+          c++ -std=c++17 -O2 -I sdk/framework tests/arp_transport.cpp -o /tmp/ml-arp-transport -ldl
+          /tmp/ml-arp-transport
       - name: Produce analog master approval dossier
         run: python tools/analog_master_approval.py
       - run: python tools/include_visual_qc.py
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.7.0-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.7.1-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error

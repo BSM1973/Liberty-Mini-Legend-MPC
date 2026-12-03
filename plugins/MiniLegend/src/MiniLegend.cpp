@@ -14,7 +14,7 @@ enum P { Tune, Glide, ModMix, OscMod, FilterMod, Legato, Priority,
  R1,W1,R2,W2,T2,R3,W3,T3,Track3,
  V1,V2,V3,Noise,Feedback,NoiseType,
  Cut,Res,Contour,FA,FD,FS,AA,AD,AS,Tracking,DecayOn,Volume,
- Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, AdsrBase=LfoReadBase+4, AdsrReadBase=AdsrBase+28, MatrixBase=AdsrReadBase+4, PhaseLockBase=MatrixBase+64, MatrixReadBase=PhaseLockBase+4, ArpBase=MatrixReadBase+16, ArpSteps=ArpBase+10, ArpReadBase=ArpSteps+160, ArpCategory=ArpReadBase+2, ArpVariation, ArpMarkerBase, ArpHoldBase=ArpMarkerBase+32, ArpRoot=ArpHoldBase+32, ArpSelected, ArpCopy, FxBypass, FxOrder, ChOn,ChRate,ChDepth,ChDelay,ChWidth,ChMix, EcOn,EcTime,EcFeedback,EcSat,EcWow,EcFlutter,EcSync,EcMix, PhOn,PhStages,PhRate,PhDepth,PhFeedback,PhMix, FlOn,FlRate,FlDepth,FlFeedback,FlDelay,FlMix, SatOn,SatDrive,SatTone,SatOutput,SatMix, EqOn,EqLow,EqMid,EqHigh,EqLowFreq,EqHighFreq,EqMix, CoOn,CoThreshold,CoRatio,CoAttack,CoRelease,CoMakeup,CoMix, LiOn,LiCeiling,LiRelease,LiInput,LiMix, PresetCurrent, PresetCategory, PresetPage, PresetRow, PresetLoad, PresetFavorite, PresetInit, PresetAB, FavoriteBase, PresetNames=FavoriteBase+13, PresetStars=PresetNames+8, PresetMatches=PresetStars+8, PresetPages, VcoEngine, VcoBehaviour, VcoCharacter, FilterEngine, LadderCompensation, LadderSaturation, MixerEngine, MixerCalibration, FeedbackEngine, NoiseEngine, ContourEngine, ContourCurve, VcaEngine, NoteEngine, OutputTrim, Tolerance1, Tolerance2, Tolerance3, AnalogAge, CircuitProfile, HeatDepth, WanderDepth, ArpRandomRepeatable, Count };
+ Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, AdsrBase=LfoReadBase+4, AdsrReadBase=AdsrBase+28, MatrixBase=AdsrReadBase+4, PhaseLockBase=MatrixBase+64, MatrixReadBase=PhaseLockBase+4, ArpBase=MatrixReadBase+16, ArpSteps=ArpBase+10, ArpReadBase=ArpSteps+160, ArpCategory=ArpReadBase+2, ArpVariation, ArpMarkerBase, ArpHoldBase=ArpMarkerBase+32, ArpRoot=ArpHoldBase+32, ArpSelected, ArpCopy, FxBypass, FxOrder, ChOn,ChRate,ChDepth,ChDelay,ChWidth,ChMix, EcOn,EcTime,EcFeedback,EcSat,EcWow,EcFlutter,EcSync,EcMix, PhOn,PhStages,PhRate,PhDepth,PhFeedback,PhMix, FlOn,FlRate,FlDepth,FlFeedback,FlDelay,FlMix, SatOn,SatDrive,SatTone,SatOutput,SatMix, EqOn,EqLow,EqMid,EqHigh,EqLowFreq,EqHighFreq,EqMix, CoOn,CoThreshold,CoRatio,CoAttack,CoRelease,CoMakeup,CoMix, LiOn,LiCeiling,LiRelease,LiInput,LiMix, PresetCurrent, PresetCategory, PresetPage, PresetRow, PresetLoad, PresetFavorite, PresetInit, PresetAB, FavoriteBase, PresetNames=FavoriteBase+13, PresetStars=PresetNames+8, PresetMatches=PresetStars+8, PresetPages, VcoEngine, VcoBehaviour, VcoCharacter, FilterEngine, LadderCompensation, LadderSaturation, MixerEngine, MixerCalibration, FeedbackEngine, NoiseEngine, ContourEngine, ContourCurve, VcaEngine, NoteEngine, OutputTrim, Tolerance1, Tolerance2, Tolerance3, AnalogAge, CircuitProfile, HeatDepth, WanderDepth, ArpRandomRepeatable, ArpPreciseClock, Count };
 enum MatrixField { MatrixOn, MatrixSource, MatrixDest, MatrixDepth, MatrixStride };
 inline int matrixParam(int i,int field){return MatrixBase+i*MatrixStride+field;}
 constexpr int matrixSources=12,matrixDests=5;
@@ -64,7 +64,9 @@ struct ArpState {
  uint32_t serial=0,random=1981;
  int count=0,physical=0,generated=-1,step=-1;
  int64_t lastStep=-9223372036854775807LL;
- double beats=0,previousEnd=0;
+ double beats=0,previousEnd=0,beatError=0;
+ bool previousPreciseClock=false;
+ void advance(double inc,bool precise){if(!precise){beats+=inc;beatError=0;return;}const double y=inc-beatError,next=beats+y;beatError=(next-beats)-y;beats=next;}
  bool wasOn=false,wasLocked=false,wasHold=false,wasStopped=false;
  int previousCategory=-1,previousVariation=-1,previousMode=-1,previousLength=-1,previousOct=-1,previousDiv=-1,previousRoot=-1;
  double previousSwing=-1;
@@ -85,7 +87,7 @@ struct ArpState {
   if(!e.isNoteOn()&&!e.isNoteOff())return;
   auto& v=keys[e.channel()][e.note()];
   if(e.isNoteOn()){
-   if(physical==0){beats=0;lastStep=-9223372036854775807LL;}
+   if(physical==0){beats=0;beatError=0;lastStep=-9223372036854775807LL;}
    if(v==0)++physical;
    v=uint8_t(e.velocity());order[e.note()]=++serial;
   }else if(v){v=0;--physical;}
@@ -115,6 +117,20 @@ inline ArpPosition arpPosition(double beats,double division,double swing){
  double first=division*(1+swing);
  if(within<first)return {int64_t(pair)*2,std::clamp(within/first,0.,1.)};
  return {int64_t(pair)*2+1,std::clamp((within-first)/(division*(1-swing)),0.,1.)};
+}
+// Snap only floating-point roundoff close to a rhythmic boundary, never a
+// substantial fraction of a sample. Negative PPQ uses floor, not truncation.
+inline ArpPosition arpPositionPrecise(double beats,double division,double swing,double increment){
+ const double unit=beats/division;
+ double pair=std::floor(unit*.5);
+ double within=std::fma(-2.,pair,unit);
+ const double first=1.+swing;
+ const double eps=std::min(std::abs(increment/division)*.125,8.*2.2204460492503131e-16*std::max(1.,std::abs(unit)));
+ if(2.-within<=eps){++pair;within=0.;}
+ else if(within<=eps)within=0.;
+ if(std::abs(within-first)<=eps)within=first;
+ if(within<first)return {int64_t(pair)*2,std::clamp(within/first,0.,1.)};
+ return {int64_t(pair)*2+1,std::clamp((within-first)/(1.-swing),0.,1.)};
 }
 constexpr float pi=3.14159265358979323846f;
 struct Stereo {float l,r;};
@@ -822,7 +838,7 @@ struct AnalogContour {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=700;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=701;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;
@@ -972,6 +988,7 @@ public:
  auto heat=mpc::floatParam("heatdepth","Dérive thermique",0,15,0,"ct",1);heat.automatable=false;addParam(heat);
  auto wander=mpc::floatParam("wanderdepth","Instabilité lente",0,5,0,"ct",1);wander.automatable=false;addParam(wander);
  auto repeatable=mpc::boolParam("arprandomrepeatable","Aléatoire fixe",false);repeatable.automatable=false;addParam(repeatable);
+ auto preciseClock=mpc::boolParam("arppreciseclock","Horloge précise",false);preciseClock.automatable=false;addParam(preciseClock);
  for(auto& slot:abSlots)for(auto& x:slot)x.store(0,std::memory_order_relaxed);for(auto& v:abValid)v.store(false,std::memory_order_relaxed);
  std::vector<float> p={0,0,0,0,0,1,0,3,2,3,2,.05f,2,0,-.04f,1,7,5,4,0,0,0,2200,2,3,8,300,35,5,200,80,33,1,-12,2,2,1,2,1,1,1,1,1,-60,-60};
  for(int i=0;i<4;i++)p.insert(p.end(),{1.f,float(i),0.f,2.f,0.f,0.f,float(i==0?0:i==1?1:2)});
@@ -1108,7 +1125,7 @@ public:
   float depth=getBool(matrixParam(j,MatrixOn))?get(matrixParam(j,MatrixDepth))*.01f:0.f;
   if(depth!=0||matrix[j].tail())active[activeCount++]={j,std::clamp(getInt(matrixParam(j,MatrixSource)),0,matrixSources-1),std::clamp(getInt(matrixParam(j,MatrixDest)),0,matrixDests-1),depth};
  }
- const bool arpOn=getBool(ArpOn),arpHold=getBool(ArpHold),arpHost=getBool(ArpHost),arpRepeatable=getBool(ArpRandomRepeatable);
+ const bool arpOn=getBool(ArpOn),arpHold=getBool(ArpHold),arpHost=getBool(ArpHost),arpRepeatable=getBool(ArpRandomRepeatable),arpPrecise=getBool(ArpPreciseClock);
  const bool arpLocked=arpOn&&arpHost&&ctx.transport.playing&&ctx.transport.ppqValid&&ctx.transport.tempoValid&&std::isfinite(ctx.transport.ppqPos)&&std::abs(ctx.transport.ppqPos)<1e10&&std::isfinite(ctx.transport.bpm)&&ctx.transport.bpm>0;
  const bool arpStopped=arpHost&&ctx.transport.valid&&!ctx.transport.playing;
  const double arpBpm=arpLocked?std::clamp(ctx.transport.bpm,1.,1000.):get(ArpTempo);
@@ -1192,9 +1209,10 @@ public:
  }
  if(arpOn){
   if(arpHold!=arp.wasHold){arp.rebuild(arpHold);arp.wasHold=arpHold;}
-  const bool configChange=category!=arp.previousCategory||variation!=arp.previousVariation||arpMode!=arp.previousMode||arpLength!=arp.previousLength||arpOct!=arp.previousOct||divisionIndex!=arp.previousDiv||swing!=arp.previousSwing||root!=arp.previousRoot;
+  const bool configChange=arpPrecise!=arp.previousPreciseClock||category!=arp.previousCategory||variation!=arp.previousVariation||arpMode!=arp.previousMode||arpLength!=arp.previousLength||arpOct!=arp.previousOct||divisionIndex!=arp.previousDiv||swing!=arp.previousSwing||root!=arp.previousRoot;
   const bool seek=arpLocked&&(!arp.wasLocked||std::abs(ctx.transport.ppqPos-arp.previousEnd)>std::max(arpInc*2,1e-6));
-  if(!arpLocked&&arp.wasLocked)arp.beats=arp.previousEnd;
+  if(!arpLocked&&arp.wasLocked){arp.beats=arp.previousEnd;arp.beatError=0;}
+  if(arpPrecise!=arp.previousPreciseClock){arp.beatError=0;arp.previousPreciseClock=arpPrecise;}
   if(configChange||seek||arpLocked!=arp.wasLocked||arpStopped!=arp.wasStopped){
    releaseArp();arp.lastStep=-9223372036854775807LL;arp.glide=false;arp.previousSounded=false;
   }
@@ -1234,7 +1252,7 @@ public:
   if(arp.count==0||arpStopped){releaseArp();arp.step=-1;arp.previousSounded=false;arp.lastStep=-9223372036854775807LL;}
   else{
    double pos=arpLocked?ctx.transport.ppqPos+i*arpInc:arp.beats;
-   auto loc=arpPosition(pos,arpDiv,swing);
+   auto loc=arpPrecise?arpPositionPrecise(pos,arpDiv,swing,arpInc):arpPosition(pos,arpDiv,swing);
    if(loc.index!=arp.lastStep){
     bool had=arp.previousSounded;float from=pitch;arp.previousSounded=false;
     releaseArp();arp.lastStep=loc.index;
@@ -1254,7 +1272,7 @@ public:
     }
    }
    if(arp.step>=0&&loc.fraction>=gate*pattern[arp.step].hold)releaseArp();
-   if(!arpLocked)arp.beats+=arpInc;
+   if(!arpLocked)arp.advance(arpInc,arpPrecise);
   }
  }
  // Independent LFOs run at the output sample rate, not at twice the rate.
@@ -1458,6 +1476,8 @@ public:
  float testOutputGain()const{return outputGain;}
  int testSelectedKey()const{return key;}
  int testHeldCount()const{return heldCount;}
+ double testArpBeats()const{return arp.beats;}
+ int64_t testArpStepIndex()const{return arp.lastStep;}
  float testPitch()const{return pitch;}
  float testTarget()const{return target;}
  uint64_t testTriggerCount()const{return testMainOns;}
