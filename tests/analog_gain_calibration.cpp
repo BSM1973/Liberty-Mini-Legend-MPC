@@ -22,7 +22,7 @@ int main(){
  trans<<std::setprecision(12)<<"host_rate,block_size,max_gain_step,final_gain\n";
  for(int rate:{44100,48000,96000}){
   MiniLegend p;
-  check(p.numParams()==540&&p.get(OutputTrim)==0&&!p.param(OutputTrim).automatable,"gain parameter contract");
+  check(p.numParams()==Count&&p.get(OutputTrim)==0&&!p.param(OutputTrim).automatable,"gain parameter contract");
   for(int program=0;program<201;program++){
    auto ref=render(p,rate,program,0,0),raw=render(p,rate,program,7,0);
    double delta=rmsDb(raw)-rmsDb(ref),peak=20*std::log10(raw.stats.peak);

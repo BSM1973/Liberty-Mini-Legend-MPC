@@ -26,7 +26,7 @@ def ids(e):
   value=pair["value"]
   m=re.fullmatch(r"Parameter (\d+)",value)
   if m:
-   i=int(m[1]);assert 0<=i<540,value;out.add(i)
+   i=int(m[1]);assert 0<=i<543,value;out.add(i)
  return out
 def conditional(e):
  v=e["bounds"].get("additionalInvalidatingHandles",[])
@@ -60,7 +60,7 @@ for text in strings(tui):
 # All discrete choices and names referenced by the host have valid IDs.
 for r in tui["replacementStrings"]:
  m=re.fullmatch(r"Parameter (\d+)",r["key"])
- assert m and 0<=int(m[1])<540,r["key"]
+ assert m and 0<=int(m[1])<543,r["key"]
  assert r["value"],r["key"]
 hardware_report=[]
 # Verify actual filmstrip dimensions, alpha content and uniqueness of every state.
@@ -121,7 +121,7 @@ for tab in tabs:
    overlays+=1;continue
   raise AssertionError((page,"overlap",name(a),name(b)))
  if page=="LABO":
-  panels=[((22,164,440,444),{34,0,11,14}),((468,164,460,444),{35,36,20,22}),((934,164,324,444),{37,31,5,32})]
+  panels=[((22,164,440,444),{34,0,11,14}),((468,164,460,444),{35,36,20,22}),((934,164,324,444),{37,31,5,32,540,541,542})]
   for bounds,expected_ids in panels:
    assert set().union(*(ids(e) for e in focus if contained(rect(e),bounds)))==expected_ids,(page,bounds)
  if page=="PRINCIPAL":

@@ -11,7 +11,7 @@ static double render(MiniLegend& s,int blocks,bool note){
 }
 int main(){
  using namespace ml;
- static_assert(ContourEngine==535&&ContourCurve==536&&VcaEngine==537&&NoteEngine==538&&OutputTrim==539&&Count==540,"stable parameter ABI");
+ static_assert(ContourEngine==535&&ContourCurve==536&&VcaEngine==537&&NoteEngine==538&&OutputTrim==539&&Tolerance1==540&&Tolerance3==542&&Count==543,"stable parameter ABI");
  MiniLegend s; if(s.numParams()!=Count){std::cerr<<"Mixer parameter count: expected "<<Count<<", got "<<s.numParams()<<"\n";return 1;}
  s.setProgram(0);
  for(int j=0;j<5;j++)if(!s.getBool(On1+j))return 2;

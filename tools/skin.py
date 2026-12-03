@@ -9,7 +9,7 @@ sys.path.insert(0,str(ROOT/"sdk/tools"))
 import gen_ui as g
 P=ROOT/"plugins/MiniLegend";out=P/"skins";out.mkdir(exist_ok=True)
 params=g.load_params(str(P/"build/params.json"));by={p.index:p for p in params}
-assert len(by)==540
+assert len(by)==543
 o=g.obj
 def rect(x,y,w,h):return f"{x} {y} {w} {h}"
 fontpath="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -261,7 +261,7 @@ def background(name,sections):
   # The documentary size is still stated in the ZIP; use this slot for a real DSP control.
   d.text((891,523),"Comportement du moteur Précision.",font=font(11),fill="#d0bc99")
   d.text((891,541),"Intensité : DÉRIVE (ct).",font=font(11),fill="#d0bc99")
-  d.text((891,565),"Version 0.5.7 · ALPHA",font=font(14),fill="#f0e2c7")
+  d.text((891,565),"Version 0.6.0 · ALPHA",font=font(14),fill="#f0e2c7")
   d.text((891,586),"ARM32 / ARM64",font=font(12),fill="#d8bb8b")
  im.save(out/(name+".png"))
 # Supersampled rotary graphics: knurled black rim, brushed metal cap, engraved markings.
@@ -462,7 +462,8 @@ labo=[
 (35,"SAT. MIXEUR",493,243,192,144,"lab"),(36,"SAT. VCA",712,243,192,144,"lab"),
 (20,"BOUCLE",493,410,192,144,"lab"),(22,"COUPURE (Hz)",712,410,192,144,"lab"),
 (37,"HAUTEUR (st)",942,243,150,144,"lab"),(31,"SUIVI CLAVIER (%)",1098,243,150,144,"lab"),
-(5,"LEGATO",942,449,150,51,"toggle"),(32,"DÉCLIN ACTIF",1098,449,150,51,"toggle")]
+(5,"LEGATO",942,449,150,51,"toggle"),(32,"DÉCLIN ACTIF",1098,449,150,51,"toggle"),
+(540,"TOL. 1 (ct)",942,505,98,56,"field"),(541,"TOL. 2 (ct)",1046,505,98,56,"field"),(542,"TOL. 3 (ct)",1150,505,98,56,"field")]
 mod=[]
 for j in range(4):
  x=22+j*310;b=45+j*7
@@ -615,11 +616,11 @@ def add_page(name,idx,items,ql,focus_bounds=(),sub=0):
  tabs.append(o(("version",1),("tabName",name),("fnKeyIndex",idx),("fnKeySubIndex",sub),("componentDefinition",g.component_definition([],children,"ff211e1a",bg_image=name+".png")),("qlinkBoundsData",list(focus_bounds))))
  maps.append(o(("Tab",idx+1),("SubTab",sub+1),("Bank Direction","Column"),("Q-Links",g.Obj(("Q-Link %d"%(j+1),ql[j] if j<len(ql) else -1) for j in range(16)))))
 ql=[22,23,24,31,16,17,18,19,25,26,27,32,28,29,30,33]
-lab_ql=[34,35,37,-1,0,36,31,-1,11,20,5,-1,14,22,32,-1]
-# Column-major physical bank: indexes g,g+4,g+8,g+12. Fourth column unassigned.
-lab_bounds=[rect(36,239,410,319),rect(482,239,432,319),rect(938,239,314,319),rect(0,0,0,0)]
-for bank in range(3):
- ids={lab_ql[bank+4*j] for j in range(4)}
+lab_ql=[34,35,37,540,0,36,31,541,11,20,5,542,14,22,32,-1]
+# Column-major physical bank: indexes g,g+4,g+8,g+12. Fourth column: component tolerances.
+lab_bounds=[rect(36,239,410,319),rect(482,239,432,319),rect(938,239,314,263),rect(938,503,314,60)]
+for bank in range(4):
+ ids={lab_ql[bank+4*j] for j in range(4) if lab_ql[bank+4*j]>=0}
  x,y,w,h=map(int,lab_bounds[bank].split())
  enclosed={i for i,t,xx,yy,ww,hh,k in labo if x<=xx and y<=yy and xx+ww<=x+w and yy+hh<=y+h}
  assert ids==enclosed,(bank,ids,enclosed)
@@ -651,13 +652,13 @@ add_page("RÉGLAGES",5,settings_items,[6,26,29,37,5,32,34,1,31,525,526,527,528,5
 assert len(set(i for i,_,_,_,_,_,_ in settings_items))==24
 all_items=main+labo+mod+adsr+matrix_pages[0]+matrix_pages[1]+arp_pages[0]+arp_pages[1]+library+[item for bank in range(2) for j in range(16) for item in editor_items(bank,j)]+effects_items+colour_items+preset_items+settings_items
 assert len(adsr)==28 and len(set(adsr_ql))==16
-assert sorted(set(c[0] for c in all_items))==list(range(43))+list(range(45,73))+list(range(77,105))+list(range(109,177))+list(range(193,363))+list(range(365,367))+list(range(399,432))+[433]+list(range(434,486))+list(range(487,494))+[525,526,527,528,529,530,531,532,533,534,535,536,537,538,539]
+assert sorted(set(c[0] for c in all_items))==list(range(43))+list(range(45,73))+list(range(77,105))+list(range(109,177))+list(range(193,363))+list(range(365,367))+list(range(399,432))+[433]+list(range(434,486))+list(range(487,494))+[525,526,527,528,529,530,531,532,533,534,535,536,537,538,539,540,541,542]
 assert all(not by[i].is_discrete for i in range(105,109))
 assert len(mod)==32 and len(set(mod_ql))==16 and set(mod_ql)<=set(c[0] for c in mod)
 assert all(not by[i].is_discrete for i in range(73,77))
 assert len(set(c[0] for c in main))==len(main)
 assert len(set(c[0] for c in labo))==len(labo)
-assert len(lab_ql)==16 and len([i for i in lab_ql if i>=0])==12 and set(i for i in lab_ql if i>=0)==set(c[0] for c in labo)
+assert len(lab_ql)==16 and len([i for i in lab_ql if i>=0])==15 and set(i for i in lab_ql if i>=0)==set(c[0] for c in labo)
 assert all(by[i].kind=="bool" for i in range(38,43))
 assert all(not by[i].is_discrete for i in (43,44))
 # Geometry and asset QA, including minimum native touch region and correct frame counts.

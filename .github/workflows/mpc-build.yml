@@ -181,6 +181,19 @@ jobs:
           /tmp/ml-cache-old > /tmp/ml-cache-old.raw
           /tmp/ml-cache-new > /tmp/ml-cache-new.raw
           cmp /tmp/ml-cache-old.raw /tmp/ml-cache-new.raw
+      - name: Qualify independent LABO component tolerances
+        run: |
+          c++ -std=c++17 -O2 -I sdk/framework tests/lab_tolerance.cpp -o /tmp/ml-lab-tolerance -ldl
+          /tmp/ml-lab-tolerance
+      - name: Verify neutral tolerance against v0.5.7
+        run: |
+          git show 5dfe0ef5dbd26bae34b310150b603496ab34a028:plugins/MiniLegend/src/MiniLegend.cpp > /tmp/mini_legend_v057.cpp
+          sed 's@/tmp/mini_legend_v053.cpp@/tmp/mini_legend_v057.cpp@' tests/contour_cache_neutral.cpp > tests/lab_neutral.generated.cpp
+          c++ -std=c++17 -O2 -I sdk/framework -DBASELINE tests/lab_neutral.generated.cpp -o /tmp/ml-lab-old -ldl
+          c++ -std=c++17 -O2 -I sdk/framework tests/lab_neutral.generated.cpp -o /tmp/ml-lab-new -ldl
+          /tmp/ml-lab-old > /tmp/ml-lab-old.raw
+          /tmp/ml-lab-new > /tmp/ml-lab-new.raw
+          cmp /tmp/ml-lab-old.raw /tmp/ml-lab-new.raw
       - name: Verify neutral sound against v0.1.7
         run: |
           git show 43f0a23b11d7c4319fbdcc0f0aac6ec454d8170b:plugins/MiniLegend/src/MiniLegend.cpp > /tmp/mini_legend_v017.cpp
@@ -205,6 +218,6 @@ jobs:
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.5.7-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.6.0-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error

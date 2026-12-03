@@ -17,7 +17,7 @@ def finite(rows, fields):
     assert all(math.isfinite(float(r[k])) for r in rows for k in fields), fields
 
 manifest = json.loads(Path("plugins/MiniLegend/plugin.json").read_text())
-assert manifest["version"] == "0.5.7", "Stop before v0.6: explicit owner approval required"
+assert manifest["version"] == "0.6.0", "Only v0.6.0 authorized for this build"
 gain = load("analog-gain-factory.csv")
 coverage(gain, ("host_rate", "program"), {(r,p) for r in RATES for p in range(201)})
 finite(gain, ("raw_delta_db","actual_gain_db","residual_db","peak_dbfs","waveform_error"))
@@ -40,7 +40,8 @@ finite(spectrum, ("centroid_hz","low_band_ratio","mid_band_ratio","high_band_rat
 result = {
     "version": manifest["version"],
     "status": "software_checks_passed",
-    "phase_0_6_authorized": False,
+    "phase_0_6_authorized": True,
+    "phase_0_7_authorized": False,
     "physical_mpc_approved": False,
     "listening_approved": False,
     "gain": {

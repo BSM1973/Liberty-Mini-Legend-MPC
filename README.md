@@ -182,3 +182,7 @@ GAIN SORTIE (dB) manuel -9/+9, 0 dB par défaut, après les effets. 540 paramèt
 
 ## v0.5.7 — Analog Master Approval
 Dossier de qualification logicielle final, rapport JSON vérifié et emballé, aucun changement DSP ni preset. La v0.6 n'est pas autorisée. Les essais physiques MPC et l'écoute comparative restent à réaliser.
+
+
+## v0.6.0 — Analog Lab Foundation
+v0.5.7 validée (build #60, 77/77). Passage v0.6 autorisé explicitement le 3 décembre 2026. Tolérances indépendantes des trois VCO, -20/+20 cents, neutres par défaut, lissage 30 ms, LABO et trois Q-Links supplémentaires. 543 paramètres, 201 presets, 13 pages. 45 mesures de hauteur, 12 transitions, 1809 rendus et comparaison bit à bit à v0.5.7 prévus. Voir docs/analog-lab-engine.md. Aucun passage v0.7 sans autorisation.

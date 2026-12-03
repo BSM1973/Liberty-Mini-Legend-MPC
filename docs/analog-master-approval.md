@@ -20,3 +20,7 @@ Qualification logicielle de la v0.5.6 réussie. La v0.5.7 reconduit les contrôl
 Écoute humaine comparative, compatibilité des anciens états, endurance prolongée, fidélité Model D, tests physiques MPC et suivi des builds nocturnes. Pas de prétention de validation matérielle.
 
 **ARRÊT AVANT v0.6 — aucune autorisation de passage.** Une validation CI n'est pas une autorisation du propriétaire.
+
+
+### Clôture et autorisation ultérieures
+Build #60 (47074183263), commit 5dfe0ef5dbd26bae34b310150b603496ab34a028, 77/77 étapes vertes. Le propriétaire a ensuite autorisé explicitement « v0.6 » le 3 décembre 2026. Le verrou historique v0.5 est levé pour v0.6.0 uniquement ; aucun passage automatique v0.7. Les approbations acoustique et matérielle restent ouvertes.
