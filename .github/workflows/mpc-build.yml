@@ -139,6 +139,18 @@ jobs:
           /tmp/ml-vca-old > /tmp/ml-vca-old.raw
           /tmp/ml-vca-new > /tmp/ml-vca-new.raw
           cmp /tmp/ml-vca-old.raw /tmp/ml-vca-new.raw
+      - name: Qualify precise monophonic note selection, retrigger and portamento
+        run: |
+          c++ -std=c++17 -O2 -I sdk/framework tests/precise_notes.cpp -o /tmp/ml-precise-notes -ldl
+          /tmp/ml-precise-notes
+      - name: Verify historical note engine against v0.5.2
+        run: |
+          git show 690215287b4a3db014566f09b454332f8592fc94:plugins/MiniLegend/src/MiniLegend.cpp > /tmp/mini_legend_v052.cpp
+          c++ -std=c++17 -O2 -I sdk/framework -DBASELINE tests/notes_neutral.cpp -o /tmp/ml-notes-old -ldl
+          c++ -std=c++17 -O2 -I sdk/framework tests/notes_neutral.cpp -o /tmp/ml-notes-new -ldl
+          /tmp/ml-notes-old > /tmp/ml-notes-old.raw
+          /tmp/ml-notes-new > /tmp/ml-notes-new.raw
+          cmp /tmp/ml-notes-old.raw /tmp/ml-notes-new.raw
       - name: Verify neutral sound against v0.1.7
         run: |
           git show 43f0a23b11d7c4319fbdcc0f0aac6ec454d8170b:plugins/MiniLegend/src/MiniLegend.cpp > /tmp/mini_legend_v017.cpp
@@ -161,6 +173,6 @@ jobs:
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.5.2-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.5.3-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error

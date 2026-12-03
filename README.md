@@ -162,3 +162,7 @@ Correctif v0.5.1 — build #53 (47056316697) : le test mixer retournait 1 car so
 
 ## v0.5.2 — Analog VCA Engine
 VCA optionnel à saturation progressive bornée, réponse de gain dépendante de l'enveloppe et lissage de saturation. MOTEUR VCA dans RÉGLAGES, Historique par défaut. 538 paramètres, 201 presets, 13 pages. 450 points de transfert, 54 analyses harmoniques, 18 tests de routage, 1206 rendus Factory, six WAV, timings et comparaison binaire à v0.5.1 prévus. Voir docs/analog-contour-engine.md ; modèle expérimental, CI et MPC physique à qualifier.
+
+
+## v0.5.3 — Legato & Retrigger Precision
+Mode de jeu Précis optionnel : notes répétées, priorité en direct, retour aux notes tenues, sélection par canal, redéclenchement conditionnel des contours et modulations. Historique par défaut. 539 paramètres, 201 presets, 13 pages. 108 scénarios MIDI, trois tests d'offset, 1206 rendus Factory et comparaison binaire à v0.5.2 prévus. Voir docs/analog-contour-engine.md.

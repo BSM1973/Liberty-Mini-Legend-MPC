@@ -14,7 +14,7 @@ enum P { Tune, Glide, ModMix, OscMod, FilterMod, Legato, Priority,
  R1,W1,R2,W2,T2,R3,W3,T3,Track3,
  V1,V2,V3,Noise,Feedback,NoiseType,
  Cut,Res,Contour,FA,FD,FS,AA,AD,AS,Tracking,DecayOn,Volume,
- Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, AdsrBase=LfoReadBase+4, AdsrReadBase=AdsrBase+28, MatrixBase=AdsrReadBase+4, PhaseLockBase=MatrixBase+64, MatrixReadBase=PhaseLockBase+4, ArpBase=MatrixReadBase+16, ArpSteps=ArpBase+10, ArpReadBase=ArpSteps+160, ArpCategory=ArpReadBase+2, ArpVariation, ArpMarkerBase, ArpHoldBase=ArpMarkerBase+32, ArpRoot=ArpHoldBase+32, ArpSelected, ArpCopy, FxBypass, FxOrder, ChOn,ChRate,ChDepth,ChDelay,ChWidth,ChMix, EcOn,EcTime,EcFeedback,EcSat,EcWow,EcFlutter,EcSync,EcMix, PhOn,PhStages,PhRate,PhDepth,PhFeedback,PhMix, FlOn,FlRate,FlDepth,FlFeedback,FlDelay,FlMix, SatOn,SatDrive,SatTone,SatOutput,SatMix, EqOn,EqLow,EqMid,EqHigh,EqLowFreq,EqHighFreq,EqMix, CoOn,CoThreshold,CoRatio,CoAttack,CoRelease,CoMakeup,CoMix, LiOn,LiCeiling,LiRelease,LiInput,LiMix, PresetCurrent, PresetCategory, PresetPage, PresetRow, PresetLoad, PresetFavorite, PresetInit, PresetAB, FavoriteBase, PresetNames=FavoriteBase+13, PresetStars=PresetNames+8, PresetMatches=PresetStars+8, PresetPages, VcoEngine, VcoBehaviour, VcoCharacter, FilterEngine, LadderCompensation, LadderSaturation, MixerEngine, MixerCalibration, FeedbackEngine, NoiseEngine, ContourEngine, ContourCurve, VcaEngine, Count };
+ Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, AdsrBase=LfoReadBase+4, AdsrReadBase=AdsrBase+28, MatrixBase=AdsrReadBase+4, PhaseLockBase=MatrixBase+64, MatrixReadBase=PhaseLockBase+4, ArpBase=MatrixReadBase+16, ArpSteps=ArpBase+10, ArpReadBase=ArpSteps+160, ArpCategory=ArpReadBase+2, ArpVariation, ArpMarkerBase, ArpHoldBase=ArpMarkerBase+32, ArpRoot=ArpHoldBase+32, ArpSelected, ArpCopy, FxBypass, FxOrder, ChOn,ChRate,ChDepth,ChDelay,ChWidth,ChMix, EcOn,EcTime,EcFeedback,EcSat,EcWow,EcFlutter,EcSync,EcMix, PhOn,PhStages,PhRate,PhDepth,PhFeedback,PhMix, FlOn,FlRate,FlDepth,FlFeedback,FlDelay,FlMix, SatOn,SatDrive,SatTone,SatOutput,SatMix, EqOn,EqLow,EqMid,EqHigh,EqLowFreq,EqHighFreq,EqMix, CoOn,CoThreshold,CoRatio,CoAttack,CoRelease,CoMakeup,CoMix, LiOn,LiCeiling,LiRelease,LiInput,LiMix, PresetCurrent, PresetCategory, PresetPage, PresetRow, PresetLoad, PresetFavorite, PresetInit, PresetAB, FavoriteBase, PresetNames=FavoriteBase+13, PresetStars=PresetNames+8, PresetMatches=PresetStars+8, PresetPages, VcoEngine, VcoBehaviour, VcoCharacter, FilterEngine, LadderCompensation, LadderSaturation, MixerEngine, MixerCalibration, FeedbackEngine, NoiseEngine, ContourEngine, ContourCurve, VcaEngine, NoteEngine, Count };
 enum MatrixField { MatrixOn, MatrixSource, MatrixDest, MatrixDepth, MatrixStride };
 inline int matrixParam(int i,int field){return MatrixBase+i*MatrixStride+field;}
 constexpr int matrixSources=12,matrixDests=5;
@@ -752,7 +752,7 @@ struct AnalogContour {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=502;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=503;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;
@@ -890,6 +890,7 @@ public:
  auto contourEngine=mpc::choiceParam("contourengine","Moteur contours",{"Historique","Analogique"},0);contourEngine.automatable=false;addParam(contourEngine);
  auto contourCurve=mpc::choiceParam("contourcurve","Courbes contours",{"Standard","Vintage"},0);contourCurve.automatable=false;addParam(contourCurve);
  auto vcaEngine=mpc::choiceParam("vcaengine","Moteur VCA",{"Historique","Analogique"},0);vcaEngine.automatable=false;addParam(vcaEngine);
+ auto noteEngine=mpc::choiceParam("noteengine","Mode de jeu",{"Historique","Précis"},0);noteEngine.automatable=false;addParam(noteEngine);
  for(auto& slot:abSlots)for(auto& x:slot)x.store(0,std::memory_order_relaxed);for(auto& v:abValid)v.store(false,std::memory_order_relaxed);
  std::vector<float> p={0,0,0,0,0,1,0,3,2,3,2,.05f,2,0,-.04f,1,7,5,4,0,0,0,2200,2,3,8,300,35,5,200,80,33,1,-12,2,2,1,2,1,1,1,1,1,-60,-60};
  for(int i=0;i<4;i++)p.insert(p.end(),{1.f,float(i),0.f,2.f,0.f,0.f,float(i==0?0:i==1?1:2)});
@@ -946,7 +947,11 @@ public:
 
  }
  void prepare(double rate,int)override{sr=std::clamp(rate,8000.,192000.);effects.prepare(sr);reset();}
- void reset()override{held={};ages={};clock=0;note=-1;key=-1;bend=wheel=0;pitch=target=60;osc={};thermalVco={};thermalCorrection={};vintageMix=0;mixerBlend=0;mixerGain={};feedbackCircuit={};feedbackBlend=0;precisionNoise={};noiseBlend=0;filter={};ladder={};nonlinearLadder={};saturationMix=0;ladderControls={};ladderMix=0;ae={};fe={};analogAmp={};analogFilter={};vintageAmp={};vintageFilter={};contourBlend=vintageContourBlend=0;vcaBlend=0;vcaDriveSmoothed=1;pink=last=lastOsc=0;driftPhase=0;hist={};rng=1234567;for(int j=0;j<5;j++)sourceGate[j]=getBool(ml::On1+j)?1.f:0.f;meterPeak=-60;meterPower=0;set(ml::PeakMeter,-60);set(ml::RmsMeter,-60);lfoPhase={};lfoOut={};for(int i=0;i<4;i++){lfoAmount[i]=get(ml::lfoParam(i,ml::Depth))*.01f;set(ml::LfoReadBase+i,0);lfoRoute[i].reset(getInt(ml::lfoParam(i,ml::Destination)));waveMorph[i].reset(getInt(ml::lfoParam(i,ml::Shape)));envRoute[i].reset(getInt(ml::adsrParam(i,ml::EnvDest)));extraEnv[i]={};envAmount[i]=get(ml::adsrParam(i,ml::EnvDepth))*.01f;set(ml::AdsrReadBase+i,0);}heldCount=0;matrix={};velocities={};matrixVelocity=matrixBend=matrixPressure=0;for(int j=0;j<16;j++)set(ml::MatrixReadBase+j,0);arp={};set(ml::ArpReadBase,0);set(ml::ArpReadBase+1,0);for(int j=0;j<32;j++)set(ml::ArpMarkerBase+j,0);effects.clear();}
+ void reset()override{held={};ages={};clock=0;lastPrecisePriority=-1;note=-1;key=-1;bend=wheel=0;pitch=target=60;osc={};thermalVco={};thermalCorrection={};vintageMix=0;mixerBlend=0;mixerGain={};feedbackCircuit={};feedbackBlend=0;precisionNoise={};noiseBlend=0;filter={};ladder={};nonlinearLadder={};saturationMix=0;ladderControls={};ladderMix=0;ae={};fe={};analogAmp={};analogFilter={};vintageAmp={};vintageFilter={};contourBlend=vintageContourBlend=0;vcaBlend=0;vcaDriveSmoothed=1;pink=last=lastOsc=0;driftPhase=0;hist={};rng=1234567;for(int j=0;j<5;j++)sourceGate[j]=getBool(ml::On1+j)?1.f:0.f;meterPeak=-60;meterPower=0;set(ml::PeakMeter,-60);set(ml::RmsMeter,-60);lfoPhase={};lfoOut={};for(int i=0;i<4;i++){lfoAmount[i]=get(ml::lfoParam(i,ml::Depth))*.01f;set(ml::LfoReadBase+i,0);lfoRoute[i].reset(getInt(ml::lfoParam(i,ml::Destination)));waveMorph[i].reset(getInt(ml::lfoParam(i,ml::Shape)));envRoute[i].reset(getInt(ml::adsrParam(i,ml::EnvDest)));extraEnv[i]={};envAmount[i]=get(ml::adsrParam(i,ml::EnvDepth))*.01f;set(ml::AdsrReadBase+i,0);}heldCount=0;matrix={};velocities={};matrixVelocity=matrixBend=matrixPressure=0;for(int j=0;j<16;j++)set(ml::MatrixReadBase+j,0);arp={};set(ml::ArpReadBase,0);set(ml::ArpReadBase+1,0);for(int j=0;j<32;j++)set(ml::ArpMarkerBase+j,0);effects.clear();
+#ifdef MINI_LEGEND_TEST
+ testMainOns=0;testMainOffs=0;
+#endif
+ }
  void process(mpc::ProcessContext& ctx)override{
  using namespace ml; presetBrowser();const float fs=float(sr*2);
  auto coef=[&](float ms){return 1.f-std::exp(-4.6f/(fs*.001f*std::max(ms,1.f)));};
@@ -1038,7 +1043,44 @@ public:
  const float stepGlide=1-std::exp(-1.f/(fs*std::max(80.f,get(Glide))*.001f));
  ArpStep pattern[32]{};
  if(arpOn)for(int j=0;j<32;j++)pattern[j]=category?factoryStep(category-1,variation,j):ArpStep{getBool(stepParam(j,StepOn)),getInt(stepParam(j,StepTranspose)),getInt(stepParam(j,StepVelocity)),getBool(stepParam(j,StepAccent)),getBool(stepParam(j,StepGlide)),get(ArpHoldBase+j)*.01f};
- auto dispatch=[&](const mpc::MidiEvent& e){
+ const bool preciseNotes=getInt(NoteEngine)==1;
+  if(preciseNotes){
+   const int priority=getInt(Priority);
+   if(lastPrecisePriority!=priority){
+    int old=key;select(legato,true);
+    if(key>=0&&old!=key&&!legato)for(auto& env:extraEnv)env.on();
+    if(key>=0)matrixVelocity=velocities[key/128][key%128]/127.f;
+    lastPrecisePriority=priority;
+   }
+  }else lastPrecisePriority=-1;
+  auto dispatch=[&](const mpc::MidiEvent& e){
+   if(preciseNotes){
+    const int old=key;
+    if(e.isNoteOn()){
+     const int pressed=e.channel()*128+e.note();
+     velocities[e.channel()][e.note()]=uint8_t(e.velocity());
+     if(!held[e.channel()][e.note()])++heldCount;
+     midi(e,legato,true);
+     if(key==pressed){
+      for(int j=0;j<4;j++){
+       if(lc[j].retrig&&!lc[j].locked)lfoPhase[j]=0.;
+       if(old<0||!legato||ec[j].retrig)extraEnv[j].on();
+      }
+     }
+    }else if(e.isNoteOff()){
+     if(!held[e.channel()][e.note()])return;
+     if(heldCount>0)--heldCount;
+     midi(e,legato,true);
+     if(key<0)for(auto& env:extraEnv)env.off();
+     else if(key!=old&&!legato)for(auto& env:extraEnv)env.on();
+    }else if(e.isAllNotesOff()){
+     heldCount=0;for(auto& env:extraEnv)env.off();midi(e,legato,true);
+    }else midi(e,legato,true);
+    if(key>=0)matrixVelocity=velocities[key/128][key%128]/127.f;
+    if(e.isPitchBend())matrixBend=e.pitchBend()/8192.f;
+    if(e.isAftertouch())matrixPressure=e.data[1]/127.f;
+    return;
+   }
   if(e.isNoteOn())for(int j=0;j<4;j++)if(lc[j].retrig&&!lc[j].locked)lfoPhase[j]=0.;
   if(e.isNoteOn()){
    velocities[e.channel()][e.note()]=uint8_t(e.velocity());
@@ -1309,6 +1351,13 @@ public:
  double testVintageProgress(int j)const{return j==0?vintageAmp.progress:vintageFilter.progress;}
  float testVcaBlend()const{return vcaBlend;}
  float testVcaDrive()const{return vcaDriveSmoothed;}
+ int testSelectedKey()const{return key;}
+ int testHeldCount()const{return heldCount;}
+ float testPitch()const{return pitch;}
+ float testTarget()const{return target;}
+ uint64_t testTriggerCount()const{return testMainOns;}
+ uint64_t testReleaseCount()const{return testMainOffs;}
+ double testExtraProgress(int j)const{return extraEnv[j].progress;}
 #endif
  void saveExtraState(std::vector<uint8_t>& out)override{
   out.insert(out.end(),{'M','L','A','B',1});
@@ -1395,21 +1444,37 @@ private:
  float meterPeak=-60;double meterPower=0;
  std::array<float,5> sourceGate{1,1,1,1,1};
  double sr=48000;std::array<ml::VcoPair,3> osc{};ml::ThermalVco thermalVco{};std::array<float,3> thermalCorrection{};float vintageMix=0,mixerBlend=0;ml::MixerGain mixerGain{};ml::FeedbackCircuit feedbackCircuit{};float feedbackBlend=0;ml::PrecisionNoise precisionNoise{};float noiseBlend=0;std::array<float,4> filter{};ml::Ladder ladder{};ml::NonlinearLadder nonlinearLadder{};float saturationMix=0;ml::LadderControls ladderControls{};float ladderMix=0;std::array<float,7> hist{};
- std::array<std::array<bool,128>,16> held{};std::array<std::array<uint32_t,128>,16> ages{};uint32_t clock=0,rng=1234567;
+ std::array<std::array<bool,128>,16> held{};std::array<std::array<uint64_t,128>,16> ages{};uint64_t clock=0;uint32_t rng=1234567;int lastPrecisePriority=-1;
  int note=-1,key=-1;float pitch=60,target=60,bend=0,wheel=0,pink=0,last=0,lastOsc=0,driftPhase=0;ml::Env ae{},fe{};ml::AnalogContour analogAmp{},analogFilter{},vintageAmp{},vintageFilter{};float contourBlend=0,vintageContourBlend=0,vcaBlend=0,vcaDriveSmoothed=1;
- void select(bool legato){
- using namespace ml;
- int chosen=-1,nn=-1;uint32_t newest=0;int mode=getInt(Priority);
- for(int ch=0;ch<16;ch++)for(int n=0;n<128;n++)if(held[ch][n]){
- if(chosen<0||(mode==0&&n<nn)||(mode==1&&n>nn)||(mode==2&&ages[ch][n]>newest)){chosen=ch*128+n;nn=n;newest=ages[ch][n];}}
- if(chosen<0){if(key>=0){ae.off();fe.off();analogAmp.off();analogFilter.off();vintageAmp.off();vintageFilter.off();}key=-1;note=-1;return;}
- if(chosen!=key){bool fresh=key<0;if(fresh)pitch=float(nn);target=float(nn);if(fresh||!legato){ae.on();fe.on();analogAmp.on();analogFilter.on();vintageAmp.on();vintageFilter.on();}key=chosen;note=nn;}
+ #ifdef MINI_LEGEND_TEST
+ uint64_t testMainOns=0,testMainOffs=0;
+#endif
+ void mainOn(){
+  ae.on();fe.on();analogAmp.on();analogFilter.on();vintageAmp.on();vintageFilter.on();
+#ifdef MINI_LEGEND_TEST
+  ++testMainOns;
+#endif
  }
- void midi(const mpc::MidiEvent& e,bool legato){
+ void mainOff(){
+  ae.off();fe.off();analogAmp.off();analogFilter.off();vintageAmp.off();vintageFilter.off();
+#ifdef MINI_LEGEND_TEST
+  ++testMainOffs;
+#endif
+ }
+ void select(bool legato,bool precise=false,int pressed=-1){
  using namespace ml;
- if(e.isNoteOn()){held[e.channel()][e.note()]=true;ages[e.channel()][e.note()]=++clock;select(legato);}
- else if(e.isNoteOff()){held[e.channel()][e.note()]=false;select(legato);}
- else if(e.isAllNotesOff()){held={};key=-1;note=-1;ae.off();fe.off();analogAmp.off();analogFilter.off();vintageAmp.off();vintageFilter.off();}
+ int chosen=-1,nn=-1;uint64_t newest=0;int mode=getInt(Priority);
+ for(int ch=0;ch<16;ch++)for(int n=0;n<128;n++)if(held[ch][n]){
+ if(chosen<0||(mode==0&&n<nn)||(mode==1&&n>nn)||(mode==2&&ages[ch][n]>newest)||(precise&&n==nn&&ages[ch][n]>newest)){chosen=ch*128+n;nn=n;newest=ages[ch][n];}}
+ if(chosen<0){if(key>=0)mainOff();key=-1;note=-1;return;}
+ if(chosen!=key){bool fresh=key<0;if(fresh)pitch=float(nn);target=float(nn);if(fresh||!legato)mainOn();key=chosen;note=nn;}
+  else if(precise&&!legato&&pressed==chosen)mainOn();
+ }
+ void midi(const mpc::MidiEvent& e,bool legato,bool precise=false){
+ using namespace ml;
+ if(e.isNoteOn()){held[e.channel()][e.note()]=true;ages[e.channel()][e.note()]=++clock;select(legato,precise,e.channel()*128+e.note());}
+ else if(e.isNoteOff()){held[e.channel()][e.note()]=false;select(legato,precise);}
+ else if(e.isAllNotesOff()){held={};key=-1;note=-1;mainOff();}
  else if(e.isPitchBend())bend=e.pitchBend()*get(BendRange)/8192.f;
  else if(e.isController()&&e.controller()==1)wheel=e.controllerValue()/127.f;
  }
