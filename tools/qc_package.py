@@ -17,7 +17,7 @@ with zipfile.ZipFile(archives[0]) as z:
  assert "Documentation/FILTRE-LADDER.md" in names
  assert "Documentation/MIXEUR-ANALOGIQUE.md" in names
  assert "Documentation/CONTOURS-ANALOGIQUES.md" in names
- for name,count in (("vco-spectrum.csv",324),("vco-pitch.csv",27),("vco-phase.csv",18),("vco-cpu.csv",12),("vco-thermal.csv",216),("vco-character.csv",108),("vco-transitions.csv",90),("vco-vintage-spectrum.csv",216),("vco-calibration.csv",324),("vco-osc3.csv",24),("vco-core-cpu.csv",12),("vco-final-factory.csv",1809),("vco-final-stress.csv",12),("ladder-response.csv",81),("ladder-stress.csv",9),("ladder-cutoff-map.csv",300),("ladder-compensation.csv",15),("ladder-modulation.csv",15),("ladder-cpu.csv",12),("ladder-saturation-spectrum.csv",36),("ladder-saturation-stress.csv",9),("ladder-resonance-decay.csv",9),("ladder-listening.csv",6),("ladder-final-factory.csv",3618),("ladder-final-stress.csv",12),("ladder-pole-study.csv",45),("ladder-stage-check.csv",72),("ladder-solver-cpu.csv",18),("mixer-foundation-spectrum.csv",90),("mixer-foundation-routing.csv",30),("mixer-gain-curve.csv",132),("mixer-gain-harmonics.csv",60),("mixer-gain-routing.csv",30),("mixer-gain-cpu.csv",12),("feedback-circuit-response.csv",60),("feedback-circuit-stress.csv",9),("feedback-circuit-routing.csv",54),("noise-octaves.csv",72),("noise-levels.csv",12),("noise-routing.csv",12),("noise-cpu.csv",12),("mixer-final-factory.csv",4824),("mixer-final-stress.csv",12),("mixer-final-noise-cpu.csv",12),("contour-foundation-timing.csv",72),("contour-foundation-routing.csv",12),("contour-foundation-cpu.csv",12),("vintage-contour-curves.csv",144),("vintage-contour-midi.csv",6),("vintage-contour-factory.csv",1809)):
+ for name,count in (("vco-spectrum.csv",324),("vco-pitch.csv",27),("vco-phase.csv",18),("vco-cpu.csv",12),("vco-thermal.csv",216),("vco-character.csv",108),("vco-transitions.csv",90),("vco-vintage-spectrum.csv",216),("vco-calibration.csv",324),("vco-osc3.csv",24),("vco-core-cpu.csv",12),("vco-final-factory.csv",1809),("vco-final-stress.csv",12),("ladder-response.csv",81),("ladder-stress.csv",9),("ladder-cutoff-map.csv",300),("ladder-compensation.csv",15),("ladder-modulation.csv",15),("ladder-cpu.csv",12),("ladder-saturation-spectrum.csv",36),("ladder-saturation-stress.csv",9),("ladder-resonance-decay.csv",9),("ladder-listening.csv",6),("ladder-final-factory.csv",3618),("ladder-final-stress.csv",12),("ladder-pole-study.csv",45),("ladder-stage-check.csv",72),("ladder-solver-cpu.csv",18),("mixer-foundation-spectrum.csv",90),("mixer-foundation-routing.csv",30),("mixer-gain-curve.csv",132),("mixer-gain-harmonics.csv",60),("mixer-gain-routing.csv",30),("mixer-gain-cpu.csv",12),("feedback-circuit-response.csv",60),("feedback-circuit-stress.csv",9),("feedback-circuit-routing.csv",54),("noise-octaves.csv",72),("noise-levels.csv",12),("noise-routing.csv",12),("noise-cpu.csv",12),("mixer-final-factory.csv",4824),("mixer-final-stress.csv",12),("mixer-final-noise-cpu.csv",12),("contour-foundation-timing.csv",72),("contour-foundation-routing.csv",12),("contour-foundation-cpu.csv",12),("vintage-contour-curves.csv",144),("vintage-contour-midi.csv",6),("vintage-contour-factory.csv",1809),("vca-transfer.csv",450),("vca-harmonics.csv",54),("vca-routing.csv",18),("vca-factory.csv",1206)):
   rows=list(csv.DictReader(io.StringIO(z.read("Documentation/"+name).decode("utf-8"))))
   assert len(rows)==count,(name,len(rows))
  ladder=list(csv.DictReader(io.StringIO(z.read("Documentation/ladder-response.csv").decode("utf-8"))))
@@ -30,6 +30,15 @@ with zipfile.ZipFile(archives[0]) as z:
  factory=list(csv.DictReader(io.StringIO(z.read("Documentation/vco-final-factory.csv").decode("utf-8"))))
  assert {(int(r["host_rate"]),int(r["program"]),int(r["mode"])) for r in factory}=={(rate,p,m) for rate in (44100,48000,96000) for p in range(201) for m in range(3)}
  import math
+ vca=list(csv.DictReader(io.StringIO(z.read("Documentation/vca-factory.csv").decode("utf-8"))))
+ assert {(int(r["host_rate"]),int(r["program"]),int(r["mode"])) for r in vca}=={(rate,p,m) for rate in (44100,48000,96000) for p in range(201) for m in range(2)}
+ assert all(math.isfinite(float(r["rms_dbfs"])) and float(r["peak_dbfs"])<=1e-8 and float(r["ns_per_host_sample"])>0 for r in vca)
+ assert all(float(r["tail_energy"])<1e-7 for r in csv.DictReader(io.StringIO(z.read("Documentation/vca-routing.csv").decode("utf-8"))))
+ import wave
+ for contour in range(3):
+  for mode in range(2):
+   with wave.open(io.BytesIO(z.read(f"Documentation/ECOUTE-VCA/vca-{contour}-{mode}.wav")),"rb") as w:
+    assert w.getnchannels()==2 and w.getsampwidth()==2 and w.getframerate()==48000 and w.getnframes()==48000
  vintage=list(csv.DictReader(io.StringIO(z.read("Documentation/vintage-contour-factory.csv").decode("utf-8"))))
  assert {(int(r["host_rate"]),int(r["program"]),int(r["mode"])) for r in vintage}=={(rate,p,m) for rate in (44100,48000,96000) for p in range(201) for m in range(3)}
  assert all(math.isfinite(float(r["rms_dbfs"])) and float(r["peak_dbfs"])<=1e-8 and float(r["ns_per_host_sample"])>0 for r in vintage)
@@ -58,6 +67,15 @@ with zipfile.ZipFile(archives[0]) as z:
  assert all(math.isfinite(float(r["rms_dbfs"])) and float(r["peak_dbfs"])<=1e-8 and float(r["ns_per_host_sample"])>0 for r in factory)
  for name in ("vco-calibration.csv","vco-osc3.csv"):
   assert all(abs(float(r["error_cents"]))<.05 for r in csv.DictReader(io.StringIO(z.read("Documentation/"+name).decode("utf-8"))))
+ vca=list(csv.DictReader(io.StringIO(z.read("Documentation/vca-factory.csv").decode("utf-8"))))
+ assert {(int(r["host_rate"]),int(r["program"]),int(r["mode"])) for r in vca}=={(rate,p,m) for rate in (44100,48000,96000) for p in range(201) for m in range(2)}
+ assert all(math.isfinite(float(r["rms_dbfs"])) and float(r["peak_dbfs"])<=1e-8 and float(r["ns_per_host_sample"])>0 for r in vca)
+ assert all(float(r["tail_energy"])<1e-7 for r in csv.DictReader(io.StringIO(z.read("Documentation/vca-routing.csv").decode("utf-8"))))
+ import wave
+ for contour in range(3):
+  for mode in range(2):
+   with wave.open(io.BytesIO(z.read(f"Documentation/ECOUTE-VCA/vca-{contour}-{mode}.wav")),"rb") as w:
+    assert w.getnchannels()==2 and w.getsampwidth()==2 and w.getframerate()==48000 and w.getnframes()==48000
  vintage=list(csv.DictReader(io.StringIO(z.read("Documentation/vco-vintage-spectrum.csv").decode("utf-8"))))
  high_vintage=[r for r in vintage if r["character"]=="1" and int(r["bin"])>=977]
  assert len(high_vintage)==36 and all(float(r["nonharmonic_power_ratio"])<1e-9 for r in high_vintage)

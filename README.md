@@ -158,3 +158,7 @@ Correctif v0.5.0 : test des durées instrument à partir des valeurs logarithmiq
 Courbes RC expérimentales distinctes pour le filtre et l'amplitude, durées préservées, fondu de profil, choix natif dans RÉGLAGES, historique et standard conservés. 537 paramètres et 201 presets. 144 segments, six scénarios MIDI et 1809 rendus factory avec Ladder et mesures CPU prévus. Voir docs/analog-contour-engine.md. CI, écoute et matériel restent à qualifier.
 
 Correctif v0.5.1 — build #53 (47056316697) : le test mixer retournait 1 car son ancien contrat exigeait 536 paramètres, au lieu de 537. Les contrôles de nombre de paramètres dans mixer, vco_final, ladder_final et mixer_final utilisent maintenant Count ; le test mixer ajoute une assertion statique sur les indices 535/536 et la taille 537, ainsi qu'un diagnostic. Aucun changement de DSP, de graphisme, de presets ou de seuil acoustique. La suite intégrale CI reste obligatoire.
+
+
+## v0.5.2 — Analog VCA Engine
+VCA optionnel à saturation progressive bornée, réponse de gain dépendante de l'enveloppe et lissage de saturation. MOTEUR VCA dans RÉGLAGES, Historique par défaut. 538 paramètres, 201 presets, 13 pages. 450 points de transfert, 54 analyses harmoniques, 18 tests de routage, 1206 rendus Factory, six WAV, timings et comparaison binaire à v0.5.1 prévus. Voir docs/analog-contour-engine.md ; modèle expérimental, CI et MPC physique à qualifier.

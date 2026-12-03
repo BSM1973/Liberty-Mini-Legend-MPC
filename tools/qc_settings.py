@@ -17,7 +17,7 @@ for file in files:
  assert len({(t["fnKeyIndex"],t["fnKeySubIndex"]) for t in tabs})==13
  # Original parameter IDs encoded in each native control component name.
  body=json.dumps(tab,ensure_ascii=False)
- for i in (6,37,5,1,26,29,32,34,31,525,526,527,528,529,530,531,532,533,534,535,536):
+ for i in (6,37,5,1,26,29,32,34,31,525,526,527,528,529,530,531,532,533,534,535,536,537):
   assert f"RÉGLAGES_control{i}" in body
   assert f"Parameter {i}" in body
  assert (file.parent/"RÉGLAGES.png").is_file()
@@ -28,4 +28,4 @@ for file in files:
  assert {v for v in settings[0]["Q-Links"].values() if v>=0}=={6,37,5,1,26,29,32,34,31,525,526,527,528,529,530,531}
  found=True
 if not found:raise AssertionError("Settings tab missing")
-print("PASS: 13 unique native tabs, Settings binds twenty-one controls and sixteen Q-Links")
+print("PASS: 13 unique native tabs, Settings binds twenty-two controls and sixteen Q-Links")

@@ -127,6 +127,18 @@ jobs:
         run: |
           c++ -std=c++17 -O2 -I sdk/framework tests/vintage_contours.cpp -o /tmp/ml-vintage-contour -ldl
           /tmp/ml-vintage-contour
+      - name: Qualify analog VCA transfer, harmonics, MIDI and factory programs
+        run: |
+          c++ -std=c++17 -O2 -I sdk/framework tests/analog_vca.cpp -o /tmp/ml-vca -ldl
+          /tmp/ml-vca
+      - name: Verify VCA disabled against v0.5.1 in all contour modes
+        run: |
+          git show a5beee65c38466e99801cecc6f329f479a9be462:plugins/MiniLegend/src/MiniLegend.cpp > /tmp/mini_legend_v051.cpp
+          c++ -std=c++17 -O2 -I sdk/framework -DBASELINE tests/vca_neutral.cpp -o /tmp/ml-vca-old -ldl
+          c++ -std=c++17 -O2 -I sdk/framework tests/vca_neutral.cpp -o /tmp/ml-vca-new -ldl
+          /tmp/ml-vca-old > /tmp/ml-vca-old.raw
+          /tmp/ml-vca-new > /tmp/ml-vca-new.raw
+          cmp /tmp/ml-vca-old.raw /tmp/ml-vca-new.raw
       - name: Verify neutral sound against v0.1.7
         run: |
           git show 43f0a23b11d7c4319fbdcc0f0aac6ec454d8170b:plugins/MiniLegend/src/MiniLegend.cpp > /tmp/mini_legend_v017.cpp
@@ -149,6 +161,6 @@ jobs:
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.5.1-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.5.2-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error
