@@ -1,6 +1,8 @@
+#pragma push_macro("main")
+#undef main
 #define main contour_final_main
 #include "contour_final.cpp"
-#undef main
+#pragma pop_macro("main")
 void setupFx(FxConfig* c,double sr){
  for(int i=0;i<8;i++){c[i]=FxConfig{};c[i].mix=.7f;}
  c[0].rate=.8f;c[0].depth=.8f;c[0].delay=13;c[0].width=.7f;
