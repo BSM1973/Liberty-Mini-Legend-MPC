@@ -7,6 +7,13 @@ assert len(archives)==1,archives
 folder="Liberty Music Software - VST - Liberty Mini Legend/"
 with zipfile.ZipFile(archives[0]) as z:
  assert z.testzip() is None
+ approval=json.loads(z.read("Documentation/analog-master-approval.json"))
+ assert approval["version"]==manifest["version"]=="0.5.7"
+ assert approval["status"]=="software_checks_passed" and approval["phase_0_6_authorized"] is False
+ assert approval["gain"]["cases"]==603 and approval["gain"]["max_abs_residual_db"]<.06
+ assert approval["gain"]["max_peak_dbfs"]<=-3+1e-5 and approval["gain"]["max_waveform_error"]<2e-6
+ assert approval["transition_cases"]==12 and approval["factory_cases"]==4824 and approval["endurance_cases"]==12
+ assert "Documentation/APPROBATION-MOTEUR-ANALOGIQUE.md" in z.namelist()
  names=set(z.namelist())
  for name in ("meter_off.png","meter_peak.png","meter_rms.png"):assert folder+"Plugin Skins/"+name in names
  assert "Documentation/SELECTEURS-6-POSITIONS.png" in names

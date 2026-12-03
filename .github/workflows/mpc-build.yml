@@ -199,10 +199,12 @@ jobs:
       - run: python tools/qc_visual.py
       - run: python sdk/tools/build.py plugins/MiniLegend --target all
       - run: python sdk/tools/package.py plugins/MiniLegend
+      - name: Produce analog master approval dossier
+        run: python tools/analog_master_approval.py
       - run: python tools/include_visual_qc.py
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.5.6-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.5.7-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error
