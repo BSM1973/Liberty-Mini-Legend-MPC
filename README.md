@@ -152,3 +152,7 @@ Candidat final logiciel : 4824 rendus, 8 configurations, 12 stress tests avec mu
 Deux contours exponentiels optionnels à durée définie, relâchement lié au déclin ou 3 ms, fondu 20 ms, Historique par défaut. 536 paramètres, 201 presets, 13 pages. 72 configurations temporelles, 12 rendus instrument et 12 mesures CPU prévus. VCA et logique MIDI inchangés. Voir docs/analog-contour-engine.md. Aucun passage automatique à v0.6.
 
 Correctif v0.5.0 : test des durées instrument à partir des valeurs logarithmiques effectivement restituées par le SDK, contrôle avant/après les frontières à deux pas internes par échantillon hôte. Aucun changement audio, aucun seuil du noyau relâché. Nouveau build complet requis.
+
+
+## v0.5.1 — Vintage Envelope Curves
+Courbes RC expérimentales distinctes pour le filtre et l'amplitude, durées préservées, fondu de profil, choix natif dans RÉGLAGES, historique et standard conservés. 537 paramètres et 201 presets. 144 segments, six scénarios MIDI et 1809 rendus factory avec Ladder et mesures CPU prévus. Voir docs/analog-contour-engine.md. CI, écoute et matériel restent à qualifier.
