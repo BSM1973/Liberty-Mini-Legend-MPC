@@ -155,6 +155,11 @@ jobs:
         run: |
           c++ -std=c++17 -O2 -I sdk/framework tests/contour_final.cpp -o /tmp/ml-contour-final -ldl
           /tmp/ml-contour-final
+      - name: Diagnose analog level differences and prepare matched listening
+        run: |
+          c++ -std=c++17 -O2 -I sdk/framework tests/analog_level_review.cpp -o /tmp/ml-level-review -ldl
+          /tmp/ml-level-review
+          python tools/analog_level_review.py
       - name: Verify exact contour cache audio against v0.5.3
         run: |
           git show 354ce033674365a3092035944dc3d746cab15eff:plugins/MiniLegend/src/MiniLegend.cpp > /tmp/mini_legend_v053.cpp
@@ -185,6 +190,6 @@ jobs:
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.5.4-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.5.5-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error

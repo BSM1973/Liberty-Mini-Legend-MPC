@@ -170,3 +170,7 @@ Mode de jeu Précis optionnel : notes répétées, priorité en direct, retour a
 
 ## v0.5.4 — Contour Final Qualification
 Candidat final de la phase v0.5 : cache exact des coefficients, 4824 rendus Factory combinés, 24 spectres instrument, 12 stress et mesures CPU/RAM hôte. Comparaison bit à bit à v0.5.3 prévue. 539 paramètres, 201 presets, 13 pages inchangés. CI et approbations humaines/physiques restent à réaliser. Aucun passage automatique à v0.6.
+
+
+## v0.5.5 — Analog Level Review
+Révision de qualification v0.5 : 603 relevés de gain, 180 rendus d'ablation, 24 WAV d'écoute comparée. Aucune compensation automatique ni changement DSP. Point d'arrêt avant v0.6 maintenu.
