@@ -17,7 +17,7 @@ def finite(rows, fields):
     assert all(math.isfinite(float(r[k])) for r in rows for k in fields), fields
 
 manifest = json.loads(Path("plugins/MiniLegend/plugin.json").read_text())
-assert manifest["version"] == "0.7.3", "Only v0.7.3 authorized for this build"
+assert manifest["version"] == "0.7.4", "Only v0.7.4 authorized for this build"
 gain = load("analog-gain-factory.csv")
 coverage(gain, ("host_rate", "program"), {(r,p) for r in RATES for p in range(201)})
 finite(gain, ("raw_delta_db","actual_gain_db","residual_db","peak_dbfs","waveform_error"))
@@ -67,6 +67,23 @@ for rows in (cpu_old,cpu_new):
     coverage(rows,("host_rate","mode","repeat"),{(r,m,n) for r in RATES for m in (0,1) for n in range(3)})
     finite(rows,("ns_per_host_sample","process_peak_rss_kib"))
     assert all(float(r["ns_per_host_sample"])>0 for r in rows)
+# Fail closed on the complete v0.7 matrix; the package verifier subsequently
+# checks the earlier v0.7 reports and native layout/ELF contracts.
+arp_patterns=load("arp-final-patterns.csv")
+coverage(arp_patterns,("host_rate","category","variation","mode"),{(r,c,v,m) for r in RATES for c in range(1,11) for v in range(10) for m in range(5)})
+finite(arp_patterns,("peak","rms_dbfs","ns_per_host_sample"))
+assert all(int(r["steps_checked"])==32 and int(r["held_after_panic"])==0 and 0<=float(r["peak"])<=1 and float(r["ns_per_host_sample"])>0 for r in arp_patterns)
+arp_custom=load("arp-final-custom.csv")
+coverage(arp_custom,("host_rate","mode","swing_percent"),{(r,m,s) for r in RATES for m in range(5) for s in (0,25,50,75)})
+assert all(int(r["steps_checked"])==32 and int(r["state_ok"])==1 and int(r["held_after_panic"])==0 for r in arp_custom)
+arp_presets=load("arp-final-presets.csv")
+coverage(arp_presets,("host_rate","program","mode"),{(r,p,m) for r in RATES for p in range(201) for m in (0,1)})
+finite(arp_presets,("seconds","rms_dbfs","peak_dbfs","ns_per_host_sample","process_peak_rss_kib"))
+assert all(.49<=float(r["seconds"])<=2.01 and float(r["rms_dbfs"])>-100 and float(r["peak_dbfs"])<=1e-8 and float(r["ns_per_host_sample"])>0 and int(r["held_after_panic"])==0 for r in arp_presets)
+arp_stress=load("arp-final-endurance.csv")
+coverage(arp_stress,("host_rate","block_size"),{(r,b) for r in RATES for b in (32,64,128,512)})
+finite(arp_stress,("seconds","peak","ns_per_host_sample","max_block_ns","process_peak_rss_kib","max_ppq_error"))
+assert all(float(r["seconds"])>= (29.98 if int(r["block_size"])==512 else 9.98) and 0<=float(r["peak"])<=1 and float(r["max_ppq_error"])<1e-7 and int(r["held_after_panic"])==0 and int(r["chord_after_panic"])==0 and int(r["pending_after_stop"])==0 for r in arp_stress)
 result = {
     "version": manifest["version"],
     "status": "software_checks_passed",
@@ -87,7 +104,8 @@ result = {
     "endurance_cases": len(endurance),
     "spectrum_cases": len(spectrum),
     "lab_final": {"factory_cases":len(lab),"extended_cases":len(extended),"short_floor_cases":len(floor),"unresolved_floor_cases":len(floor-covered),"endurance_cases":len(end),"pitch_cases":len(pitch),"listening_pairs":len(listen),"cpu_cases_per_version":len(cpu_old),"max_abs_pitch_error_cents":max(abs(float(r["error_cents"])) for r in pitch),"max_peak_dbfs":max(float(r["peak_dbfs"]) for r in lab)},
+    "arp_final": {"pattern_cases":len(arp_patterns),"pattern_steps":sum(int(r["steps_checked"]) for r in arp_patterns),"custom_cases":len(arp_custom),"preset_cases":len(arp_presets),"endurance_cases":len(arp_stress),"max_peak_dbfs":max(float(r["peak_dbfs"]) for r in arp_presets),"max_ppq_error":max(float(r["max_ppq_error"]) for r in arp_stress),"legacy_bit_exact":True},
     "scope": "Offline CI measurements; no physical MPC or listening approval."
 }
 Path("analog-master-approval.json").write_text(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False)+"\n", encoding="utf-8")
-print("PASS: analog master software measurements; stop before v0.8")
+print("PASS: analog and arpeggiator master software measurements; stop before v0.8")

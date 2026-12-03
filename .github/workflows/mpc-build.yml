@@ -277,12 +277,24 @@ jobs:
         run: |
           c++ -std=c++17 -O2 -I sdk/framework tests/arp_pattern_hold.cpp -o /tmp/ml-arp-pattern-hold -ldl
           /tmp/ml-arp-pattern-hold
-      - name: Produce analog master approval dossier
+      - name: Qualify combined arpeggiator modes, presets, custom patterns and endurance
+        run: |
+          c++ -std=c++17 -O2 -I sdk/framework tests/arp_final.cpp -o /tmp/ml-arp-final -ldl
+          /tmp/ml-arp-final
+      - name: Verify legacy arpeggiator against v0.6.4
+        run: |
+          git show 5bfa4ac4ef92a2d84fc5c5976bc4ef249f733f2e:plugins/MiniLegend/src/MiniLegend.cpp > /tmp/mini_legend_v064.cpp
+          c++ -std=c++17 -O2 -I sdk/framework -DBASELINE tests/arp_legacy.cpp -o /tmp/ml-arp-legacy-old -ldl
+          c++ -std=c++17 -O2 -I sdk/framework tests/arp_legacy.cpp -o /tmp/ml-arp-legacy-new -ldl
+          /tmp/ml-arp-legacy-old > /tmp/ml-arp-legacy-old.raw
+          /tmp/ml-arp-legacy-new > /tmp/ml-arp-legacy-new.raw
+          cmp /tmp/ml-arp-legacy-old.raw /tmp/ml-arp-legacy-new.raw
+      - name: Produce analog and arpeggiator master approval dossier
         run: python tools/analog_master_approval.py
       - run: python tools/include_visual_qc.py
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.7.3-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.7.4-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error
