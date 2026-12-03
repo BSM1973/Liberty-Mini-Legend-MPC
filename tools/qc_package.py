@@ -45,7 +45,7 @@ with zipfile.ZipFile(archives[0]) as z:
  assert all(math.isfinite(float(r["rms_dbfs"])) and float(r["peak_dbfs"])<=1e-8 and float(r["ns_per_host_sample"])>0 for r in lab_factory)
  lab_transitions=list(csv.DictReader(io.StringIO(z.read("Documentation/lab-tolerance-transitions.csv").decode("utf-8"))))
  assert {(int(r["host_rate"]),int(r["block_size"])) for r in lab_transitions}=={(rate,b) for rate in (44100,48000,96000) for b in (32,64,128,512)}
- assert all(float(r["max_step"])<=.00001 and float(r["final_gain"])==1 for r in lab_transitions)
+ assert all(0<=float(r["max_step"])<=(2**(20/1200)-2**(-20/1200))/(int(r["host_rate"])*.030)+1e-12 and float(r["final_gain"])==1 for r in lab_transitions)
  assert "Documentation/LABO-ANALOGIQUE.md" in z.namelist()
  gain=list(csv.DictReader(io.StringIO(z.read("Documentation/analog-gain-factory.csv").decode("utf-8"))))
  assert {(int(r["host_rate"]),int(r["program"])) for r in gain}=={(rate,p) for rate in (44100,48000,96000) for p in range(201)}

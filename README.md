@@ -186,3 +186,6 @@ Dossier de qualification logicielle final, rapport JSON vérifié et emballé, a
 
 ## v0.6.0 — Analog Lab Foundation
 v0.5.7 validée (build #60, 77/77). Passage v0.6 autorisé explicitement le 3 décembre 2026. Tolérances indépendantes des trois VCO, -20/+20 cents, neutres par défaut, lissage 30 ms, LABO et trois Q-Links supplémentaires. 543 paramètres, 201 presets, 13 pages. 45 mesures de hauteur, 12 transitions, 1809 rendus et comparaison bit à bit à v0.5.7 prévus. Voir docs/analog-lab-engine.md. Aucun passage v0.7 sans autorisation.
+
+
+Correctif build #61 : le banc `lab_tolerance` échouait sur `lab transition`. Une observation par échantillon hôte couvre deux pas du moteur suréchantillonné. La borne correcte est (2^(20/1200)-2^(-20/1200))/(rate*0,030), soit environ 1,7464e-5 à 44,1 kHz, et non 1e-5 indépendant du taux. Même borne dans le contrôle du ZIP, marge numérique 1e-12, retour exact à 1 toujours obligatoire, ajout de diagnostics. Aucun changement de DSP, durée, presets, graphisme ni version. Nouveau build complet requis.
