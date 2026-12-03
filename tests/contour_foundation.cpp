@@ -82,12 +82,56 @@ int main(){
      n-=ctx.numFrames;
     }
    };
-   run(rate/10,&on,true);
-   if(mode)for(int j=0;j<2;j++)check(p.testContourStage(j)==2&&p.testContourValue(j)==1,"actual attack duration");
-   run(rate/5,nullptr,true);
-   if(mode)for(int j=0;j<2;j++)check(p.testContourStage(j)==3&&std::abs(p.testContourValue(j)-.4f)<1e-6f,"actual decay duration");
-   run(decay?rate/5:(rate*3+999)/1000,&off,true);
-   if(mode)for(int j=0;j<2;j++)check(p.testContourStage(j)==0&&p.testContourValue(j)==0,"actual release duration");
+   if(mode){
+    // SDK log parameters round-trip through normalized float values.
+    // Calculate exact expected boundaries from the effective plain values,
+    // not the nominal literals passed to set(). The host processes pairs
+    // of internal samples, so observe the last host frame before and the
+    // first host frame containing each boundary.
+    const double attackMs=p.get(AA),decayMs=p.get(AD);
+    const double releaseMs=decay?decayMs:3.;
+    check(std::abs(attackMs-100.)<.001&&std::abs(decayMs-200.)<.001,"SDK duration mapping");
+    check(p.get(AA)==p.get(FA)&&p.get(AD)==p.get(FD),"matched contour durations");
+    const auto count=[&](double ms){return int(std::ceil(ms*fs/1000.*(1.-1e-10)));};
+    const int attackSamples=count(attackMs),decaySamples=count(decayMs),releaseSamples=count(releaseMs);
+    const int attackFrames=(attackSamples+1)/2;
+    const int decayEndFrames=(attackSamples+decaySamples+1)/2;
+    const int releaseFrames=(releaseSamples+1)/2;
+    auto requireStage=[&](int expected,const char* why){
+     for(int j=0;j<2;j++)if(p.testContourStage(j)!=expected){
+      std::cerr<<std::setprecision(12)<<"rate="<<rate<<" decayEnabled="<<decay<<" contour="<<j<<" attackMs="<<attackMs<<" decayMs="<<decayMs<<" releaseMs="<<releaseMs<<" expectedStage="<<expected<<" actualStage="<<p.testContourStage(j)<<" value="<<p.testContourValue(j)<<"\n";
+      throw std::runtime_error(why);
+     }
+    };
+    run(attackFrames-1,&on,true);
+    requireStage(1,"actual attack ended early");
+    run(1,nullptr,true);
+    requireStage(2,"actual attack duration");
+    // An odd internal attack length leaves one internal decay sample
+    // in the same host frame. Verify its actual exponential value.
+    const int extra=2*attackFrames-attackSamples;
+    for(int j=0;j<2;j++){
+     const float sustain=p.get(j==0?AS:FS)*.01f;
+     const double fraction=(1.-std::exp(-4.6*extra*1000./(fs*decayMs)))/(1.-std::exp(-4.6));
+     const float expected=float(1.+(double(sustain)-1.)*fraction);
+     check(std::abs(p.testContourValue(j)-expected)<2e-7f,"actual attack endpoint");
+    }
+    run(decayEndFrames-attackFrames-1,nullptr,true);
+    requireStage(2,"actual decay ended early");
+    run(1,nullptr,true);
+    requireStage(3,"actual decay duration");
+    for(int j=0;j<2;j++)check(p.testContourValue(j)==p.get(j==0?AS:FS)*.01f,"actual sustain endpoint");
+    run(releaseFrames-1,&off,true);
+    requireStage(4,"actual release ended early");
+    run(1,nullptr,true);
+    requireStage(0,"actual release duration");
+    for(int j=0;j<2;j++)check(p.testContourValue(j)==0,"actual release endpoint");
+    std::cout<<std::setprecision(12)<<"PASS exact host boundary bracket rate="<<rate<<" attackMs="<<attackMs<<" decayMs="<<decayMs<<" releaseMs="<<releaseMs<<" internal samples="<<attackSamples<<','<<decaySamples<<','<<releaseSamples<<"\n";
+   }else{
+    run(rate/10,&on,true);
+    run(rate/5,nullptr,true);
+    run(decay?rate/5:(rate*3+999)/1000,&off,true);
+   }
    run(rate,nullptr,false);ctx.numFrames=128;p.process(ctx);
    for(int k=0;k<128;k++)tail+=double(l[k])*l[k]+double(r[k])*r[k];
    check(power>1e-8&&tail<1e-7,"contour audio or tail");
