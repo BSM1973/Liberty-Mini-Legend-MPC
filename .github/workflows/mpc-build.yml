@@ -207,6 +207,19 @@ jobs:
           /tmp/ml-age-old > /tmp/ml-age-old.raw
           /tmp/ml-age-new > /tmp/ml-age-new.raw
           cmp /tmp/ml-age-old.raw /tmp/ml-age-new.raw
+      - name: Qualify independent LABO thermal drift and instability
+        run: |
+          c++ -std=c++17 -O2 -I sdk/framework tests/lab_thermal.cpp -o /tmp/ml-lab-thermal -ldl
+          /tmp/ml-lab-thermal
+      - name: Verify zero LABO thermal depths against v0.6.1
+        run: |
+          git show e3a9e6bb456bb737af3937709d4d39c5ef27737c:plugins/MiniLegend/src/MiniLegend.cpp > /tmp/mini_legend_v061.cpp
+          sed 's@/tmp/mini_legend_v053.cpp@/tmp/mini_legend_v061.cpp@' tests/contour_cache_neutral.cpp > tests/thermal_neutral.generated.cpp
+          c++ -std=c++17 -O2 -I sdk/framework -DBASELINE tests/thermal_neutral.generated.cpp -o /tmp/ml-thermal-old -ldl
+          c++ -std=c++17 -O2 -I sdk/framework tests/thermal_neutral.generated.cpp -o /tmp/ml-thermal-new -ldl
+          /tmp/ml-thermal-old > /tmp/ml-thermal-old.raw
+          /tmp/ml-thermal-new > /tmp/ml-thermal-new.raw
+          cmp /tmp/ml-thermal-old.raw /tmp/ml-thermal-new.raw
       - name: Verify neutral sound against v0.1.7
         run: |
           git show 43f0a23b11d7c4319fbdcc0f0aac6ec454d8170b:plugins/MiniLegend/src/MiniLegend.cpp > /tmp/mini_legend_v017.cpp
@@ -231,6 +244,6 @@ jobs:
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.6.1-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.6.2-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error

@@ -193,3 +193,7 @@ Correctif build #61 : le banc `lab_tolerance` échouait sur `lab transition`. Un
 
 ## v0.6.1 — Analog Age & Circuit Profiles
 Base v0.6.0 verte (build #62, 79/79). Macro ÂGE ANALOGIQUE 0–100 %, trois profils expérimentaux Équilibré/Chaud/Usé, contributions indépendantes de tolérance VCO, fréquence Ladder et drive VCA. Réglages projet non automatisables, neutres à zéro, 545 paramètres et 201 presets. Aucun changement de preset ni Q-Link. 135 mesures de ratios, 12 transitions, 2412 rendus Factory et comparaison bit à bit à v0.6.0. Pas de passage automatique à v0.7.
+
+
+## v0.6.2 — Thermal Drift & Instability Engine
+Base v0.6.1 verte (build #63, 81/81). Deux profondeurs indépendantes THERMIQUE 0–15 ct, INSTABILITÉ 0–5 ct, neutres à zéro. Déclin thermique par VCO, fluctuations lentes déterministes, âge amplifie de 0 à 25 %. 547 paramètres, 201 presets, 13 pages, Q-Links conservés. 432 valeurs du modèle, 12 transitions, 1809 rendus Factory, 9 spectres et comparaison bit à bit. Aucun passage automatique à v0.7.
