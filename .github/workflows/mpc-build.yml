@@ -160,6 +160,19 @@ jobs:
           c++ -std=c++17 -O2 -I sdk/framework tests/analog_level_review.cpp -o /tmp/ml-level-review -ldl
           /tmp/ml-level-review
           python tools/analog_level_review.py
+      - name: Qualify manual output trim and factory level candidates
+        run: |
+          c++ -std=c++17 -O2 -I sdk/framework tests/analog_gain_calibration.cpp -o /tmp/ml-gain-calibration -ldl
+          /tmp/ml-gain-calibration
+      - name: Verify unity trim against v0.5.5
+        run: |
+          git show fc229a7c752514be2c71fb43557b91a758ae4e06:plugins/MiniLegend/src/MiniLegend.cpp > /tmp/mini_legend_v055.cpp
+          sed 's@/tmp/mini_legend_v053.cpp@/tmp/mini_legend_v055.cpp@' tests/contour_cache_neutral.cpp > tests/trim_neutral.generated.cpp
+          c++ -std=c++17 -O2 -I sdk/framework -DBASELINE tests/trim_neutral.generated.cpp -o /tmp/ml-trim-old -ldl
+          c++ -std=c++17 -O2 -I sdk/framework tests/trim_neutral.generated.cpp -o /tmp/ml-trim-new -ldl
+          /tmp/ml-trim-old > /tmp/ml-trim-old.raw
+          /tmp/ml-trim-new > /tmp/ml-trim-new.raw
+          cmp /tmp/ml-trim-old.raw /tmp/ml-trim-new.raw
       - name: Verify exact contour cache audio against v0.5.3
         run: |
           git show 354ce033674365a3092035944dc3d746cab15eff:plugins/MiniLegend/src/MiniLegend.cpp > /tmp/mini_legend_v053.cpp
@@ -190,6 +203,6 @@ jobs:
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.5.5-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.5.6-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error

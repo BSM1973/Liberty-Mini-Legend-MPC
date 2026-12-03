@@ -26,7 +26,7 @@ def ids(e):
   value=pair["value"]
   m=re.fullmatch(r"Parameter (\d+)",value)
   if m:
-   i=int(m[1]);assert 0<=i<539,value;out.add(i)
+   i=int(m[1]);assert 0<=i<540,value;out.add(i)
  return out
 def conditional(e):
  v=e["bounds"].get("additionalInvalidatingHandles",[])
@@ -60,7 +60,7 @@ for text in strings(tui):
 # All discrete choices and names referenced by the host have valid IDs.
 for r in tui["replacementStrings"]:
  m=re.fullmatch(r"Parameter (\d+)",r["key"])
- assert m and 0<=int(m[1])<539,r["key"]
+ assert m and 0<=int(m[1])<540,r["key"]
  assert r["value"],r["key"]
 hardware_report=[]
 # Verify actual filmstrip dimensions, alpha content and uniqueness of every state.

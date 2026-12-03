@@ -174,3 +174,7 @@ Candidat final de la phase v0.5 : cache exact des coefficients, 4824 rendus Fact
 
 ## v0.5.5 — Analog Level Review
 Révision de qualification v0.5 : 603 relevés de gain, 180 rendus d'ablation, 24 WAV d'écoute comparée. Aucune compensation automatique ni changement DSP. Point d'arrêt avant v0.6 maintenu.
+
+
+## v0.5.6 — Analog Gain Calibration
+GAIN SORTIE (dB) manuel -9/+9, 0 dB par défaut, après les effets. 540 paramètres, 201 presets, 13 pages. 603 essais de calibration, 12 essais de transition, non-régression bit à bit à gain unité. Pas de compensation automatique ni de modification des presets. Aucun passage v0.6 sans accord.
