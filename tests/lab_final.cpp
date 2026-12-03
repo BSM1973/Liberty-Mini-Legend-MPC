@@ -33,7 +33,9 @@ double dbPeak(const Stats& s){return 20*std::log10(std::max(s.peak,1e-15));}
 long rss(){struct rusage u{};check(getrusage(RUSAGE_SELF,&u)==0,"lab RSS");return u.ru_maxrss;}
 int main(){
  std::ofstream factory("lab-final-factory.csv"),end("lab-final-endurance.csv"),pitch("lab-final-pitch.csv"),listen("lab-final-listening.csv");
- check(bool(factory)&&bool(end)&&bool(pitch)&&bool(listen),"lab final reports");
+ std::ofstream retry("lab-final-extended.csv");
+ check(bool(factory)&&bool(end)&&bool(pitch)&&bool(listen)&&bool(retry),"lab final reports");
+ retry<<std::setprecision(12)<<"host_rate,program,profile,age_percent,seconds,rms_dbfs,peak_dbfs,delta_db,first_audible_seconds\n";
  factory<<std::setprecision(12)<<"host_rate,program,profile,age_percent,rms_dbfs,peak_dbfs,delta_db,ns_per_host_sample,process_peak_rss_kib\n";
  end<<std::setprecision(12)<<"host_rate,block_size,seconds,max_thermal_cents,warm_error_cents,peak,tail_energy,held_after_panic,ns_per_host_sample,process_peak_rss_kib\n";
  pitch<<std::setprecision(12)<<"host_rate,oscillator,profile,age_percent,expected_cents,measured_cents,error_cents\n";
@@ -55,6 +57,29 @@ int main(){
     factory<<rate<<','<<program<<','<<profile<<','<<age<<','<<db<<','<<dbPeak(s)<<','<<db-ref<<','<<s.elapsed/s.samples<<','<<rss()<<'\n';
    }
   }
+  // The short phrase reaches the measurement floor for two Clockwork programs.
+  // Repeat all 90 configurations with the original arp settings and longer held notes.
+  for(int program:{134,138})for(int profile=0;profile<3;profile++){
+   double ref=0;
+   for(int age:{0,25,50,75,100}){
+    p.setProgram(program);finalConfig(p,profile,age,true);p.prepare(rate,128);
+    Stats s;double first=-1;
+    auto a=mpc::MidiEvent::noteOn(0,48,100),b=mpc::MidiEvent::noteOn(0,55,90),offB=mpc::MidiEvent::noteOff(0,55),offA=mpc::MidiEvent::noteOff(0,48);
+    for(int pos=0;pos<2*rate;){
+     int boundary=pos<rate/2?rate/2:pos<rate?rate:pos<rate+rate/2?rate+rate/2:2*rate;
+     h.c.numFrames=std::min(128,boundary-pos);
+     h.run(p,pos==0?&a:pos==rate/2?&b:pos==rate?&offB:pos==rate+rate/2?&offA:nullptr);
+     s.add(h);
+     if(first<0)for(int k=0;k<h.c.numFrames;k++)if(std::max(std::abs(h.l[k]),std::abs(h.r[k]))>1e-5f){first=double(pos+k)/rate;break;}
+     pos+=h.c.numFrames;
+    }
+    const double db=dbRms(s);if(age==0)ref=db;
+    if(db<=-100||first<0)std::cerr<<"extended silent program="<<program<<" rate="<<rate<<" profile="<<profile<<" age="<<age<<" RMS="<<db<<"\n";
+    check(s.samples==2*rate&&db>-100&&first>=0,"lab extended audible");
+    retry<<rate<<','<<program<<','<<profile<<','<<age<<','<<2<<','<<db<<','<<dbPeak(s)<<','<<db-ref<<','<<first<<'\n';
+   }
+  }
+  h.c.numFrames=128;
   constexpr double coeff[3][3]={{-3.,2.,-1.},{-6.,4.,-3.},{-12.,8.,-6.}};
   for(int profile=0;profile<3;profile++)for(int age:{0,25,50,75,100})for(int j=0;j<3;j++){
    MiniLegend q,ref;Host a(rate,128),bHost(rate,128);
@@ -119,5 +144,5 @@ int main(){
   finalWav(prefix+"A-egalise.wav",data[0],std::pow(10.,ga/20));finalWav(prefix+"B-egalise.wav",data[1],std::pow(10.,gb/20));
   listen<<program<<','<<a<<','<<b<<','<<delta<<','<<peak<<'\n';
  }
- check(bool(factory)&&bool(end)&&bool(pitch)&&bool(listen),"lab final reports write");
+ check(bool(factory)&&bool(end)&&bool(pitch)&&bool(listen)&&bool(retry),"lab final reports write");
 }

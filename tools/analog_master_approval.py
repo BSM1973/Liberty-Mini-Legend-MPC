@@ -41,6 +41,14 @@ lab=load("lab-final-factory.csv")
 coverage(lab,("host_rate","program","profile","age_percent"),{(r,p,k,a) for r in RATES for p in range(201) for k in range(3) for a in (0,25,50,75,100)})
 finite(lab,("rms_dbfs","peak_dbfs","delta_db","ns_per_host_sample","process_peak_rss_kib"))
 assert all(float(r["peak_dbfs"])<=1e-8 and float(r["ns_per_host_sample"])>0 for r in lab)
+extended=load("lab-final-extended.csv")
+keys=("host_rate","program","profile","age_percent")
+coverage(extended,keys,{(r,p,k,a) for r in RATES for p in (134,138) for k in range(3) for a in (0,25,50,75,100)})
+finite(extended,("seconds","rms_dbfs","peak_dbfs","delta_db","first_audible_seconds"))
+assert all(float(r["seconds"])==2 and float(r["rms_dbfs"])>-100 and float(r["peak_dbfs"])<=1e-8 and 0<=float(r["first_audible_seconds"])<2 for r in extended)
+floor={tuple(int(r[k]) for k in keys) for r in lab if float(r["rms_dbfs"])<=-149.999}
+covered={tuple(int(r[k]) for k in keys) for r in extended}
+assert floor<=covered,"Unresolved short-window silence"
 end=load("lab-final-endurance.csv")
 coverage(end,("host_rate","block_size"),{(r,b) for r in RATES for b in (32,64,128,512)})
 finite(end,("seconds","max_thermal_cents","warm_error_cents","peak","tail_energy","ns_per_host_sample","process_peak_rss_kib"))
@@ -77,7 +85,7 @@ result = {
     "factory_cases": len(factory),
     "endurance_cases": len(endurance),
     "spectrum_cases": len(spectrum),
-    "lab_final": {"factory_cases":len(lab),"endurance_cases":len(end),"pitch_cases":len(pitch),"listening_pairs":len(listen),"cpu_cases_per_version":len(cpu_old),"max_abs_pitch_error_cents":max(abs(float(r["error_cents"])) for r in pitch),"max_peak_dbfs":max(float(r["peak_dbfs"]) for r in lab)},
+    "lab_final": {"factory_cases":len(lab),"extended_cases":len(extended),"short_floor_cases":len(floor),"unresolved_floor_cases":len(floor-covered),"endurance_cases":len(end),"pitch_cases":len(pitch),"listening_pairs":len(listen),"cpu_cases_per_version":len(cpu_old),"max_abs_pitch_error_cents":max(abs(float(r["error_cents"])) for r in pitch),"max_peak_dbfs":max(float(r["peak_dbfs"]) for r in lab)},
     "scope": "Offline CI measurements; no physical MPC or listening approval."
 }
 Path("analog-master-approval.json").write_text(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False)+"\n", encoding="utf-8")
