@@ -17,7 +17,7 @@ def finite(rows, fields):
     assert all(math.isfinite(float(r[k])) for r in rows for k in fields), fields
 
 manifest = json.loads(Path("plugins/MiniLegend/plugin.json").read_text())
-assert manifest["version"] == "0.6.2", "Only v0.6.2 authorized for this build"
+assert manifest["version"] == "0.6.3", "Only v0.6.3 authorized for this build"
 gain = load("analog-gain-factory.csv")
 coverage(gain, ("host_rate", "program"), {(r,p) for r in RATES for p in range(201)})
 finite(gain, ("raw_delta_db","actual_gain_db","residual_db","peak_dbfs","waveform_error"))

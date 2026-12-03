@@ -197,3 +197,7 @@ Base v0.6.0 verte (build #62, 79/79). Macro ÂGE ANALOGIQUE 0–100 %, trois pro
 
 ## v0.6.2 — Thermal Drift & Instability Engine
 Base v0.6.1 verte (build #63, 81/81). Deux profondeurs indépendantes THERMIQUE 0–15 ct, INSTABILITÉ 0–5 ct, neutres à zéro. Déclin thermique par VCO, fluctuations lentes déterministes, âge amplifie de 0 à 25 %. 547 paramètres, 201 presets, 13 pages, Q-Links conservés. 432 valeurs du modèle, 12 transitions, 1809 rendus Factory, 9 spectres et comparaison bit à bit. Aucun passage automatique à v0.7.
+
+
+## v0.6.3 — Modulation Lab Precision
+Base v0.6.2 verte (build #64, 83/83). Incréments ADSR préparés par bloc, courbes et valeurs par défaut inchangées. 252 mesures tempo/LFO, 36 ADSR intégrées, 240 contrôles des 16 routes × 5 destinations, 12 stress, 1809 rendus et comparaison bit à bit avec modulations et LABO actifs. 547 paramètres, 201 presets, 13 pages, Q-Links conservés. Aucun passage automatique à v0.7.

@@ -220,6 +220,18 @@ jobs:
           /tmp/ml-thermal-old > /tmp/ml-thermal-old.raw
           /tmp/ml-thermal-new > /tmp/ml-thermal-new.raw
           cmp /tmp/ml-thermal-old.raw /tmp/ml-thermal-new.raw
+      - name: Qualify combined LABO modulation precision
+        run: |
+          c++ -std=c++17 -O2 -I sdk/framework tests/lab_modulation.cpp -o /tmp/ml-lab-modulation -ldl
+          /tmp/ml-lab-modulation
+      - name: Verify prepared ADSR increments with active LABO modulation against v0.6.2
+        run: |
+          git show 84a78b12eaa993c32e0dc70dbb14a17457b1bf92:plugins/MiniLegend/src/MiniLegend.cpp > /tmp/mini_legend_v062.cpp
+          c++ -std=c++17 -O2 -I sdk/framework -DBASELINE tests/lab_modulation_neutral.cpp -o /tmp/ml-mod-old -ldl
+          c++ -std=c++17 -O2 -I sdk/framework tests/lab_modulation_neutral.cpp -o /tmp/ml-mod-new -ldl
+          /tmp/ml-mod-old > /tmp/ml-mod-old.raw
+          /tmp/ml-mod-new > /tmp/ml-mod-new.raw
+          cmp /tmp/ml-mod-old.raw /tmp/ml-mod-new.raw
       - name: Verify neutral sound against v0.1.7
         run: |
           git show 43f0a23b11d7c4319fbdcc0f0aac6ec454d8170b:plugins/MiniLegend/src/MiniLegend.cpp > /tmp/mini_legend_v017.cpp
@@ -244,6 +256,6 @@ jobs:
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.6.2-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.6.3-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error

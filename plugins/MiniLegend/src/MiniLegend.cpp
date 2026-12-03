@@ -284,12 +284,15 @@ struct ModEnvelope {
  void begin(int s){stage=s;start=value;progress=0;}
  void on(){begin(1);}
  void off(){if(stage!=0&&stage!=4)begin(4);}
- float step(double sr,float a,float d,float s,float r){
+ static std::array<double,3> increments(double sr,float a,float d,float r){
+  return {1000./(sr*std::max(1.f,a)),1000./(sr*std::max(1.f,d)),1000./(sr*std::max(1.f,r))};
+ }
+ float step(double sr,float a,float d,float s,float r){return stepPrepared(s,increments(sr,a,d,r));}
+ float stepPrepared(float s,const std::array<double,3>& delta){
   if(stage==0)return 0;
   if(stage==3){value=s;return value;}
-  const float ms=stage==1?a:stage==2?d:r;
   const float target=stage==1?1.f:stage==2?s:0.f;
-  progress=std::min(1.,progress+1000./(sr*std::max(1.f,ms)));
+  progress=std::min(1.,progress+delta[stage==4?2:stage-1]);
   value=std::clamp(start+(target-start)*float(progress),0.f,1.f);
   if(progress>=1.-1e-10){value=target;if(stage==1)begin(2);else if(stage==2)stage=3;else stage=0;}
   return value;
@@ -812,7 +815,7 @@ struct AnalogContour {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=602;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=603;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;
@@ -1087,6 +1090,8 @@ public:
  struct EnvConfig{float a,d,s,r,amount;int dest;bool retrig;};
  EnvConfig ec[4];
  for(int j=0;j<4;j++)ec[j]={get(adsrParam(j,Attack)),get(adsrParam(j,Decay)),get(adsrParam(j,Sustain))*.01f,get(adsrParam(j,Release)),get(adsrParam(j,EnvDepth))*.01f,getInt(adsrParam(j,EnvDest)),getBool(adsrParam(j,EnvRetrig))};
+ std::array<std::array<double,3>,4> envDelta{};
+ for(int j=0;j<4;j++)envDelta[j]=ModEnvelope::increments(sr,ec[j].a,ec[j].d,ec[j].r);
  const float routeAlpha=float(-std::expm1(-1./(sr*.01)));
  const float amountStep=1.f/float(sr*.01);
  struct MatrixConfig{int slot,src,dest;float depth;};
@@ -1257,7 +1262,7 @@ public:
  for(int j=0;j<4;j++){
   const auto& cfg=ec[j];
   envAmount[j]+=std::clamp(cfg.amount-envAmount[j],-amountStep,amountStep);
-  const float value=extraEnv[j].step(sr,cfg.a,cfg.d,cfg.s,cfg.r);
+  const float value=extraEnv[j].stepPrepared(cfg.s,envDelta[j]);
   envRoute[j].add(modulation,std::clamp(cfg.dest,0,2),value*envAmount[j],routeAlpha);
  }
  if(activeCount){
@@ -1450,6 +1455,9 @@ public:
  uint64_t testTriggerCount()const{return testMainOns;}
  uint64_t testReleaseCount()const{return testMainOffs;}
  double testExtraProgress(int j)const{return extraEnv[j].progress;}
+ int testExtraStage(int j)const{return extraEnv[j].stage;}
+ double testMatrixGain(int j,int dest)const{return matrix[j].gains[dest];}
+ float testDirectWeight(int j,int dest,bool envelope)const{return envelope?envRoute[j].weights[dest]:lfoRoute[j].weights[dest];}
 #endif
  void saveExtraState(std::vector<uint8_t>& out)override{
   out.insert(out.end(),{'M','L','A','B',1});
