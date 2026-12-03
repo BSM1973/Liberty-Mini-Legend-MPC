@@ -17,7 +17,7 @@ def finite(rows, fields):
     assert all(math.isfinite(float(r[k])) for r in rows for k in fields), fields
 
 manifest = json.loads(Path("plugins/MiniLegend/plugin.json").read_text())
-assert manifest["version"] == "0.6.3", "Only v0.6.3 authorized for this build"
+assert manifest["version"] == "0.6.4", "Only v0.6.4 authorized for this build"
 gain = load("analog-gain-factory.csv")
 coverage(gain, ("host_rate", "program"), {(r,p) for r in RATES for p in range(201)})
 finite(gain, ("raw_delta_db","actual_gain_db","residual_db","peak_dbfs","waveform_error"))
@@ -37,6 +37,28 @@ assert all(int(r["recoveries"]) == 0 and int(r["held_after_panic"]) == 0 and 0 <
 spectrum = load("contour-final-spectrum.csv")
 coverage(spectrum, ("host_rate","mode"), {(r,m) for r in RATES for m in range(8)})
 finite(spectrum, ("centroid_hz","low_band_ratio","mid_band_ratio","high_band_ratio"))
+lab=load("lab-final-factory.csv")
+coverage(lab,("host_rate","program","profile","age_percent"),{(r,p,k,a) for r in RATES for p in range(201) for k in range(3) for a in (0,25,50,75,100)})
+finite(lab,("rms_dbfs","peak_dbfs","delta_db","ns_per_host_sample","process_peak_rss_kib"))
+assert all(float(r["peak_dbfs"])<=1e-8 and float(r["ns_per_host_sample"])>0 for r in lab)
+end=load("lab-final-endurance.csv")
+coverage(end,("host_rate","block_size"),{(r,b) for r in RATES for b in (32,64,128,512)})
+finite(end,("seconds","max_thermal_cents","warm_error_cents","peak","tail_energy","ns_per_host_sample","process_peak_rss_kib"))
+assert all(float(r["seconds"])>= (119.9 if int(r["block_size"])==512 else 9.9) and abs(float(r["max_thermal_cents"]))<=25.000001 and float(r["warm_error_cents"])<.05 and float(r["peak"])<=1 and float(r["tail_energy"])<1e-7 and int(r["held_after_panic"])==0 for r in end)
+pitch=load("lab-final-pitch.csv")
+coverage(pitch,("host_rate","oscillator","profile","age_percent"),{(r,j,k,a) for r in RATES for j in range(3) for k in range(3) for a in (0,25,50,75,100)})
+finite(pitch,("expected_cents","measured_cents","error_cents"))
+assert all(abs(float(r["error_cents"]))<.02 for r in pitch)
+listen=load("lab-final-listening.csv")
+coverage(listen,("program",),{(p,) for p in (0,152,157,183,187,194)})
+finite(listen,("a_rms_dbfs","b_rms_dbfs","matched_delta_db","matched_peak_dbfs"))
+assert all(abs(float(r["matched_delta_db"]))<1e-6 and float(r["matched_peak_dbfs"])<=-3+1e-8 for r in listen)
+cpu_old=load("lab-final-cpu-baseline.csv")
+cpu_new=load("lab-final-cpu-current.csv")
+for rows in (cpu_old,cpu_new):
+    coverage(rows,("host_rate","mode","repeat"),{(r,m,n) for r in RATES for m in (0,1) for n in range(3)})
+    finite(rows,("ns_per_host_sample","process_peak_rss_kib"))
+    assert all(float(r["ns_per_host_sample"])>0 for r in rows)
 result = {
     "version": manifest["version"],
     "status": "software_checks_passed",
@@ -55,7 +77,8 @@ result = {
     "factory_cases": len(factory),
     "endurance_cases": len(endurance),
     "spectrum_cases": len(spectrum),
+    "lab_final": {"factory_cases":len(lab),"endurance_cases":len(end),"pitch_cases":len(pitch),"listening_pairs":len(listen),"cpu_cases_per_version":len(cpu_old),"max_abs_pitch_error_cents":max(abs(float(r["error_cents"])) for r in pitch),"max_peak_dbfs":max(float(r["peak_dbfs"]) for r in lab)},
     "scope": "Offline CI measurements; no physical MPC or listening approval."
 }
 Path("analog-master-approval.json").write_text(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False)+"\n", encoding="utf-8")
-print("PASS: analog master software measurements; stop before v0.6")
+print("PASS: analog master software measurements; stop before v0.7")

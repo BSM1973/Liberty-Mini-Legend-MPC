@@ -201,3 +201,7 @@ Base v0.6.1 verte (build #63, 81/81). Deux profondeurs indépendantes THERMIQUE 
 
 ## v0.6.3 — Modulation Lab Precision
 Base v0.6.2 verte (build #64, 83/83). Incréments ADSR préparés par bloc, courbes et valeurs par défaut inchangées. 252 mesures tempo/LFO, 36 ADSR intégrées, 240 contrôles des 16 routes × 5 destinations, 12 stress, 1809 rendus et comparaison bit à bit avec modulations et LABO actifs. 547 paramètres, 201 presets, 13 pages, Q-Links conservés. Aucun passage automatique à v0.7.
+
+
+## v0.6.4 — Analog Lab Final Qualification
+Base v0.6.3 verte, build #65 (85/85). Aucun changement DSP ni preset hors version. Banc final : 9045 rendus (201 × 3 taux × 3 profils × 5 âges), 135 mesures de phase VCO, 12 endurances (10 à 120 s audio simulées), 24 WAV A/B, comparatif CPU/RSS v0.6.2/v0.6.4 avec 18 mesures par version. Dossier JSON de qualification actualisé, contrôle graphique et builds ARM32/64 conservés. Approbation logicielle soumise à CI verte, écoute humaine et MPC physique ouverts. Aucun passage automatique à v0.7.
