@@ -161,8 +161,10 @@ struct DelayLine {
   if(data.size()<3)return 0;
   delay=std::clamp(delay,1.f,float(data.size()-2));
   size_t d=size_t(delay);float frac=delay-float(d);
-  auto at=[&](size_t k){return k>valid?0.f:data[(head+data.size()-k)%data.size()];};
-  return at(d)+(at(d+1)-at(d))*frac;
+  // k is bounded by size-1, so a single wrap is sufficient.
+  auto at=[&](size_t k){return k>valid?0.f:data[head>=k?head-k:data.size()-(k-head)];};
+  const float a=at(d),b=at(d+1);
+  return a+(b-a)*frac;
  }
  void push(float x){if(data.empty())return;data[head]=x;if(++head==data.size())head=0;valid=std::min(valid+1,data.size()-1);}
 };
@@ -855,7 +857,7 @@ struct AnalogContour {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=704;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=800;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;

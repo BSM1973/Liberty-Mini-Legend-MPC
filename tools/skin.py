@@ -263,7 +263,7 @@ def background(name,sections):
   # The documentary size is still stated in the ZIP; use this slot for a real DSP control.
   d.text((891,523),"Comportement du moteur Précision.",font=font(11),fill="#d0bc99")
   d.text((891,541),"Intensité : DÉRIVE (ct).",font=font(11),fill="#d0bc99")
-  d.text((891,565),"Version 0.7.4 · ALPHA",font=font(14),fill="#f0e2c7")
+  d.text((891,565),"Version 0.8.0 · ALPHA",font=font(14),fill="#f0e2c7")
   d.text((891,586),"ARM32 / ARM64",font=font(12),fill="#d8bb8b")
  im.save(out/(name+".png"))
 # Supersampled rotary graphics: knurled black rim, brushed metal cap, engraved markings.

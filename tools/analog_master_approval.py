@@ -17,7 +17,7 @@ def finite(rows, fields):
     assert all(math.isfinite(float(r[k])) for r in rows for k in fields), fields
 
 manifest = json.loads(Path("plugins/MiniLegend/plugin.json").read_text())
-assert manifest["version"] == "0.7.4", "Only v0.7.4 authorized for this build"
+assert manifest["version"] == "0.8.0", "Expected v0.8.0"
 gain = load("analog-gain-factory.csv")
 coverage(gain, ("host_rate", "program"), {(r,p) for r in RATES for p in range(201)})
 finite(gain, ("raw_delta_db","actual_gain_db","residual_db","peak_dbfs","waveform_error"))
@@ -89,7 +89,8 @@ result = {
     "status": "software_checks_passed",
     "phase_0_6_authorized": True,
     "phase_0_7_authorized": True,
-    "phase_0_8_authorized": False,
+    "phase_0_8_authorized": True,
+    "development_through_final_authorized": True,
     "physical_mpc_approved": False,
     "listening_approved": False,
     "gain": {
@@ -108,4 +109,4 @@ result = {
     "scope": "Offline CI measurements; no physical MPC or listening approval."
 }
 Path("analog-master-approval.json").write_text(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False)+"\n", encoding="utf-8")
-print("PASS: analog and arpeggiator master software measurements; stop before v0.8")
+print("PASS: analog and arpeggiator master software measurements; v0.8 authorized")

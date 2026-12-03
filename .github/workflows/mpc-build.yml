@@ -289,12 +289,16 @@ jobs:
           /tmp/ml-arp-legacy-old > /tmp/ml-arp-legacy-old.raw
           /tmp/ml-arp-legacy-new > /tmp/ml-arp-legacy-new.raw
           cmp /tmp/ml-arp-legacy-old.raw /tmp/ml-arp-legacy-new.raw
+      - name: Qualify all eight effects, routing, tails and delay memory
+        run: |
+          c++ -std=c++17 -O2 -I sdk/framework tests/fx_final.cpp -o /tmp/ml-fx-final -ldl
+          /tmp/ml-fx-final
       - name: Produce analog and arpeggiator master approval dossier
         run: python tools/analog_master_approval.py
       - run: python tools/include_visual_qc.py
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.7.4-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.8.0-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error
