@@ -189,3 +189,7 @@ v0.5.7 validée (build #60, 77/77). Passage v0.6 autorisé explicitement le 3 d�
 
 
 Correctif build #61 : le banc `lab_tolerance` échouait sur `lab transition`. Une observation par échantillon hôte couvre deux pas du moteur suréchantillonné. La borne correcte est (2^(20/1200)-2^(-20/1200))/(rate*0,030), soit environ 1,7464e-5 à 44,1 kHz, et non 1e-5 indépendant du taux. Même borne dans le contrôle du ZIP, marge numérique 1e-12, retour exact à 1 toujours obligatoire, ajout de diagnostics. Aucun changement de DSP, durée, presets, graphisme ni version. Nouveau build complet requis.
+
+
+## v0.6.1 — Analog Age & Circuit Profiles
+Base v0.6.0 verte (build #62, 79/79). Macro ÂGE ANALOGIQUE 0–100 %, trois profils expérimentaux Équilibré/Chaud/Usé, contributions indépendantes de tolérance VCO, fréquence Ladder et drive VCA. Réglages projet non automatisables, neutres à zéro, 545 paramètres et 201 presets. Aucun changement de preset ni Q-Link. 135 mesures de ratios, 12 transitions, 2412 rendus Factory et comparaison bit à bit à v0.6.0. Pas de passage automatique à v0.7.

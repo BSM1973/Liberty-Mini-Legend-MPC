@@ -14,7 +14,7 @@ enum P { Tune, Glide, ModMix, OscMod, FilterMod, Legato, Priority,
  R1,W1,R2,W2,T2,R3,W3,T3,Track3,
  V1,V2,V3,Noise,Feedback,NoiseType,
  Cut,Res,Contour,FA,FD,FS,AA,AD,AS,Tracking,DecayOn,Volume,
- Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, AdsrBase=LfoReadBase+4, AdsrReadBase=AdsrBase+28, MatrixBase=AdsrReadBase+4, PhaseLockBase=MatrixBase+64, MatrixReadBase=PhaseLockBase+4, ArpBase=MatrixReadBase+16, ArpSteps=ArpBase+10, ArpReadBase=ArpSteps+160, ArpCategory=ArpReadBase+2, ArpVariation, ArpMarkerBase, ArpHoldBase=ArpMarkerBase+32, ArpRoot=ArpHoldBase+32, ArpSelected, ArpCopy, FxBypass, FxOrder, ChOn,ChRate,ChDepth,ChDelay,ChWidth,ChMix, EcOn,EcTime,EcFeedback,EcSat,EcWow,EcFlutter,EcSync,EcMix, PhOn,PhStages,PhRate,PhDepth,PhFeedback,PhMix, FlOn,FlRate,FlDepth,FlFeedback,FlDelay,FlMix, SatOn,SatDrive,SatTone,SatOutput,SatMix, EqOn,EqLow,EqMid,EqHigh,EqLowFreq,EqHighFreq,EqMix, CoOn,CoThreshold,CoRatio,CoAttack,CoRelease,CoMakeup,CoMix, LiOn,LiCeiling,LiRelease,LiInput,LiMix, PresetCurrent, PresetCategory, PresetPage, PresetRow, PresetLoad, PresetFavorite, PresetInit, PresetAB, FavoriteBase, PresetNames=FavoriteBase+13, PresetStars=PresetNames+8, PresetMatches=PresetStars+8, PresetPages, VcoEngine, VcoBehaviour, VcoCharacter, FilterEngine, LadderCompensation, LadderSaturation, MixerEngine, MixerCalibration, FeedbackEngine, NoiseEngine, ContourEngine, ContourCurve, VcaEngine, NoteEngine, OutputTrim, Tolerance1, Tolerance2, Tolerance3, Count };
+ Drift,Drive,VcaDrive,BendRange, On1,On2,On3,OnNoise,OnFeedback, PeakMeter,RmsMeter, LfoBase, LfoReadBase=LfoBase+28, AdsrBase=LfoReadBase+4, AdsrReadBase=AdsrBase+28, MatrixBase=AdsrReadBase+4, PhaseLockBase=MatrixBase+64, MatrixReadBase=PhaseLockBase+4, ArpBase=MatrixReadBase+16, ArpSteps=ArpBase+10, ArpReadBase=ArpSteps+160, ArpCategory=ArpReadBase+2, ArpVariation, ArpMarkerBase, ArpHoldBase=ArpMarkerBase+32, ArpRoot=ArpHoldBase+32, ArpSelected, ArpCopy, FxBypass, FxOrder, ChOn,ChRate,ChDepth,ChDelay,ChWidth,ChMix, EcOn,EcTime,EcFeedback,EcSat,EcWow,EcFlutter,EcSync,EcMix, PhOn,PhStages,PhRate,PhDepth,PhFeedback,PhMix, FlOn,FlRate,FlDepth,FlFeedback,FlDelay,FlMix, SatOn,SatDrive,SatTone,SatOutput,SatMix, EqOn,EqLow,EqMid,EqHigh,EqLowFreq,EqHighFreq,EqMix, CoOn,CoThreshold,CoRatio,CoAttack,CoRelease,CoMakeup,CoMix, LiOn,LiCeiling,LiRelease,LiInput,LiMix, PresetCurrent, PresetCategory, PresetPage, PresetRow, PresetLoad, PresetFavorite, PresetInit, PresetAB, FavoriteBase, PresetNames=FavoriteBase+13, PresetStars=PresetNames+8, PresetMatches=PresetStars+8, PresetPages, VcoEngine, VcoBehaviour, VcoCharacter, FilterEngine, LadderCompensation, LadderSaturation, MixerEngine, MixerCalibration, FeedbackEngine, NoiseEngine, ContourEngine, ContourCurve, VcaEngine, NoteEngine, OutputTrim, Tolerance1, Tolerance2, Tolerance3, AnalogAge, CircuitProfile, Count };
 enum MatrixField { MatrixOn, MatrixSource, MatrixDest, MatrixDepth, MatrixStride };
 inline int matrixParam(int i,int field){return MatrixBase+i*MatrixStride+field;}
 constexpr int matrixSources=12,matrixDests=5;
@@ -729,6 +729,23 @@ struct ContourCache {
 };
 // Optional, experimental memoryless VCA transfer. Small-signal gain is
 // unchanged at full envelope; 0.95 internal headroom is before master/modulation.
+// Experimental bounded component profiles, independent of manual tolerances.
+struct AgeProfile {
+ std::array<double,5> gain{1.,1.,1.,1.,1.};
+ static std::array<double,5> target(float percent,int profile){
+  constexpr double values[3][5]={{-3.,2.,-1.,-.025,.025},{-6.,4.,-3.,-.075,.10},{-12.,8.,-6.,-.12,.18}};
+  const double a=std::clamp(double(percent)*.01,0.,1.);
+  const auto& v=values[std::clamp(profile,0,2)];
+  return {std::exp2(a*v[0]/1200.),std::exp2(a*v[1]/1200.),std::exp2(a*v[2]/1200.),1.+a*v[3],1.+a*v[4]};
+ }
+ void step(const std::array<double,5>& t,double fs){
+  constexpr double spans[5]={.015,.015,.015,.12,.18};
+  for(int j=0;j<5;j++)if(gain[j]!=t[j]){
+   const double d=t[j]-gain[j],s=spans[j]/(fs*.03);
+   gain[j]=std::abs(d)<=s?t[j]:gain[j]+std::copysign(s,d);
+  }
+ }
+};
 struct AnalogVca {
  static constexpr float headroom=.95f;
  static float gain(float env){const float e=std::clamp(env,0.f,1.f);return e*(.9f+.1f*e);}
@@ -766,7 +783,7 @@ struct AnalogContour {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=600;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=601;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;
@@ -911,6 +928,8 @@ public:
   auto tolerance=mpc::floatParam(id.c_str(),name.c_str(),-20,20,0,"ct",1);
   tolerance.automatable=false;addParam(tolerance);
  }
+ auto age=mpc::floatParam("analogage","Âge analogique",0,100,0,"%",1);age.automatable=false;addParam(age);
+ auto profile=mpc::choiceParam("circuitprofile","Profil circuit",{"Équilibré","Chaud","Usé"},0);profile.automatable=false;addParam(profile);
  for(auto& slot:abSlots)for(auto& x:slot)x.store(0,std::memory_order_relaxed);for(auto& v:abValid)v.store(false,std::memory_order_relaxed);
  std::vector<float> p={0,0,0,0,0,1,0,3,2,3,2,.05f,2,0,-.04f,1,7,5,4,0,0,0,2200,2,3,8,300,35,5,200,80,33,1,-12,2,2,1,2,1,1,1,1,1,-60,-60};
  for(int i=0;i<4;i++)p.insert(p.end(),{1.f,float(i),0.f,2.f,0.f,0.f,float(i==0?0:i==1?1:2)});
@@ -967,7 +986,7 @@ public:
 
  }
  void prepare(double rate,int)override{sr=std::clamp(rate,8000.,192000.);effects.prepare(sr);reset();}
- void reset()override{held={};ages={};clock=0;lastPrecisePriority=-1;note=-1;key=-1;bend=wheel=0;pitch=target=60;osc={};thermalVco={};thermalCorrection={};for(int j=0;j<3;j++)toleranceGain[j]=std::exp2(double(get(ml::Tolerance1+j))/1200.);vintageMix=0;mixerBlend=0;mixerGain={};feedbackCircuit={};feedbackBlend=0;precisionNoise={};noiseBlend=0;filter={};ladder={};nonlinearLadder={};saturationMix=0;ladderControls={};ladderMix=0;ae={};fe={};analogAmp={};analogFilter={};vintageAmp={};vintageFilter={};contourBlend=vintageContourBlend=0;vcaBlend=0;vcaDriveSmoothed=1;outputGain=std::pow(10.f,get(ml::OutputTrim)*.05f);pink=last=lastOsc=0;driftPhase=0;hist={};rng=1234567;for(int j=0;j<5;j++)sourceGate[j]=getBool(ml::On1+j)?1.f:0.f;meterPeak=-60;meterPower=0;set(ml::PeakMeter,-60);set(ml::RmsMeter,-60);lfoPhase={};lfoOut={};for(int i=0;i<4;i++){lfoAmount[i]=get(ml::lfoParam(i,ml::Depth))*.01f;set(ml::LfoReadBase+i,0);lfoRoute[i].reset(getInt(ml::lfoParam(i,ml::Destination)));waveMorph[i].reset(getInt(ml::lfoParam(i,ml::Shape)));envRoute[i].reset(getInt(ml::adsrParam(i,ml::EnvDest)));extraEnv[i]={};envAmount[i]=get(ml::adsrParam(i,ml::EnvDepth))*.01f;set(ml::AdsrReadBase+i,0);}heldCount=0;matrix={};velocities={};matrixVelocity=matrixBend=matrixPressure=0;for(int j=0;j<16;j++)set(ml::MatrixReadBase+j,0);arp={};set(ml::ArpReadBase,0);set(ml::ArpReadBase+1,0);for(int j=0;j<32;j++)set(ml::ArpMarkerBase+j,0);effects.clear();
+ void reset()override{held={};ages={};clock=0;lastPrecisePriority=-1;note=-1;key=-1;bend=wheel=0;pitch=target=60;osc={};thermalVco={};thermalCorrection={};ageProfile.gain=ml::AgeProfile::target(get(ml::AnalogAge),getInt(ml::CircuitProfile));for(int j=0;j<3;j++)toleranceGain[j]=std::exp2(double(get(ml::Tolerance1+j))/1200.);vintageMix=0;mixerBlend=0;mixerGain={};feedbackCircuit={};feedbackBlend=0;precisionNoise={};noiseBlend=0;filter={};ladder={};nonlinearLadder={};saturationMix=0;ladderControls={};ladderMix=0;ae={};fe={};analogAmp={};analogFilter={};vintageAmp={};vintageFilter={};contourBlend=vintageContourBlend=0;vcaBlend=0;vcaDriveSmoothed=1;outputGain=std::pow(10.f,get(ml::OutputTrim)*.05f);pink=last=lastOsc=0;driftPhase=0;hist={};rng=1234567;for(int j=0;j<5;j++)sourceGate[j]=getBool(ml::On1+j)?1.f:0.f;meterPeak=-60;meterPower=0;set(ml::PeakMeter,-60);set(ml::RmsMeter,-60);lfoPhase={};lfoOut={};for(int i=0;i<4;i++){lfoAmount[i]=get(ml::lfoParam(i,ml::Depth))*.01f;set(ml::LfoReadBase+i,0);lfoRoute[i].reset(getInt(ml::lfoParam(i,ml::Destination)));waveMorph[i].reset(getInt(ml::lfoParam(i,ml::Shape)));envRoute[i].reset(getInt(ml::adsrParam(i,ml::EnvDest)));extraEnv[i]={};envAmount[i]=get(ml::adsrParam(i,ml::EnvDepth))*.01f;set(ml::AdsrReadBase+i,0);}heldCount=0;matrix={};velocities={};matrixVelocity=matrixBend=matrixPressure=0;for(int j=0;j<16;j++)set(ml::MatrixReadBase+j,0);arp={};set(ml::ArpReadBase,0);set(ml::ArpReadBase+1,0);for(int j=0;j<32;j++)set(ml::ArpMarkerBase+j,0);effects.clear();
 #ifdef MINI_LEGEND_TEST
  testMainOns=0;testMainOffs=0;
 #endif
@@ -1020,6 +1039,7 @@ public:
  const int behaviour=std::clamp(getInt(VcoBehaviour),0,2);
  const bool vintage=getInt(VcoCharacter)==1;
  const float depthCents=get(Drift),thermalStep=40.f/(fs*.030f);
+ const auto ageTarget=AgeProfile::target(get(AnalogAge),getInt(CircuitProfile));
  std::array<double,3> toleranceTarget{};
  for(int j=0;j<3;j++)toleranceTarget[j]=std::exp2(double(get(Tolerance1+j))/1200.);
  const double toleranceStep=(std::exp2(20./1200.)-std::exp2(-20./1200.))/(fs*.030);
@@ -1219,6 +1239,7 @@ public:
  const float ampMod=std::clamp(1.f+modulation[2]*.5f,0.f,2.f);
  float output=0;
  for(int sub=0;sub<2;sub++){
+ ageProfile.step(ageTarget,fs);
  for(int j=0;j<5;j++){float delta=gateTarget[j]-sourceGate[j];sourceGate[j]+=std::clamp(delta,-gateStep,gateStep);}
  pitch+=(target-pitch)*(arpOn&&arp.glide?stepGlide:glide);
  if(analogContours&&contourBlend==0.f){analogAmp.sync(ae);analogFilter.sync(fe);vintageAmp.sync(ae);vintageFilter.sync(fe);vintageContourBlend=0.f;}
@@ -1275,6 +1296,7 @@ public:
  // Static component offset is independent of drift, pitch bend and VCO mode.
  if(toleranceGain[j]!=toleranceTarget[j])toleranceGain[j]+=std::clamp(toleranceTarget[j]-toleranceGain[j],-toleranceStep,toleranceStep);
  if(toleranceGain[j]!=1.){oldD=float(double(oldD)*toleranceGain[j]);preciseD*=toleranceGain[j];}
+ if(ageProfile.gain[j]!=1.){oldD=float(double(oldD)*ageProfile.gain[j]);preciseD*=ageProfile.gain[j];}
  float z=osc[j].next(oldD,waves[j],precisionVco,vcoRamp,preciseD,vintageMix);if(j==2)lastOsc=z;x+=z*v[j]*sourceGate[j];
  if(mixerActive)analogSum+=AnalogMixer::channel(double(z)*mixerGain.gain(v[j],j)*sourceGate[j],j);
  }
@@ -1306,7 +1328,7 @@ public:
  if(useLadder||ladderMix!=0.f){
   if(useLadder&&ladderMix==0.f){ladder={};nonlinearLadder={};saturationMix=0;ladderControls={};}
   ladderControls.step(cutoff,res,compensateLadder,ladderAlpha,ladderRamp);
-  const float ladderHz=std::clamp(ladderControls.cutoff*cutoffFactor,20.f,fs*.18f);
+  const float ladderHz=std::clamp(ageProfile.gain[3]==1.?ladderControls.cutoff*cutoffFactor:float(double(ladderControls.cutoff*cutoffFactor)*ageProfile.gain[3]),20.f,fs*.18f);
   const float k=std::clamp(ladderControls.res+std::clamp(modulation[3],-2.f,2.f)*1.9f,0.f,3.8f);
   double linear=ladder.step(x,ladderHz,k,fs);
   if(saturateLadder||saturationMix!=0.f){
@@ -1324,7 +1346,7 @@ public:
    if(analogVca&&vcaBlend==0.f)vcaDriveSmoothed=vca;
    vcaDriveSmoothed=approach(vcaDriveSmoothed,vca,vcaDriveStep);
    vcaBlend=approach(vcaBlend,analogVca?1.f:0.f,ladderRamp);
-   const float colored=AnalogVca::step(stage,env,vcaDriveSmoothed);
+   const float colored=AnalogVca::step(stage,env,ageProfile.gain[4]==1.?vcaDriveSmoothed:float(vcaDriveSmoothed*ageProfile.gain[4]));
    if(vcaBlend==1.f)last=colored*volume;
    else {
     const float legacy=clip(stage*env*vca);
@@ -1371,6 +1393,7 @@ public:
  // Read actual integrated phase for offline calibration; not present in the plugin binary.
  double testVcoPhase(int j)const{return osc[j].precision.phase;}
  double testToleranceGain(int j)const{return toleranceGain[j];}
+ double testAgeGain(int j)const{return ageProfile.gain[j];}
  double testLadderHz()const{return ladder.lastHz;}
  double testLadderK()const{return ladder.lastK;}
  uint64_t testLadderRecoveries()const{return ladder.recoveries;}
@@ -1476,7 +1499,7 @@ private:
  std::array<double,4> lfoPhase{};std::array<float,4> lfoOut{},lfoAmount{};
  float meterPeak=-60;double meterPower=0;
  std::array<float,5> sourceGate{1,1,1,1,1};
- double sr=48000;std::array<ml::VcoPair,3> osc{};ml::ThermalVco thermalVco{};std::array<float,3> thermalCorrection{};std::array<double,3> toleranceGain{1.,1.,1.};float vintageMix=0,mixerBlend=0;ml::MixerGain mixerGain{};ml::FeedbackCircuit feedbackCircuit{};float feedbackBlend=0;ml::PrecisionNoise precisionNoise{};float noiseBlend=0;std::array<float,4> filter{};ml::Ladder ladder{};ml::NonlinearLadder nonlinearLadder{};float saturationMix=0;ml::LadderControls ladderControls{};float ladderMix=0;std::array<float,7> hist{};
+ double sr=48000;std::array<ml::VcoPair,3> osc{};ml::ThermalVco thermalVco{};std::array<float,3> thermalCorrection{};std::array<double,3> toleranceGain{1.,1.,1.};ml::AgeProfile ageProfile{};float vintageMix=0,mixerBlend=0;ml::MixerGain mixerGain{};ml::FeedbackCircuit feedbackCircuit{};float feedbackBlend=0;ml::PrecisionNoise precisionNoise{};float noiseBlend=0;std::array<float,4> filter{};ml::Ladder ladder{};ml::NonlinearLadder nonlinearLadder{};float saturationMix=0;ml::LadderControls ladderControls{};float ladderMix=0;std::array<float,7> hist{};
  std::array<std::array<bool,128>,16> held{};std::array<std::array<uint64_t,128>,16> ages{};uint64_t clock=0;uint32_t rng=1234567;int lastPrecisePriority=-1;
  int note=-1,key=-1;float pitch=60,target=60,bend=0,wheel=0,pink=0,last=0,lastOsc=0,driftPhase=0;ml::Env ae{},fe{};ml::AnalogContour analogAmp{},analogFilter{},vintageAmp{},vintageFilter{};float contourBlend=0,vintageContourBlend=0,vcaBlend=0,vcaDriveSmoothed=1,outputGain=1;
  ml::ContourCache ampCache{},filterCache{},vintageAmpCache{},vintageFilterCache{};

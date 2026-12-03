@@ -194,6 +194,19 @@ jobs:
           /tmp/ml-lab-old > /tmp/ml-lab-old.raw
           /tmp/ml-lab-new > /tmp/ml-lab-new.raw
           cmp /tmp/ml-lab-old.raw /tmp/ml-lab-new.raw
+      - name: Qualify analog age and component circuit profiles
+        run: |
+          c++ -std=c++17 -O2 -I sdk/framework tests/analog_age.cpp -o /tmp/ml-analog-age -ldl
+          /tmp/ml-analog-age
+      - name: Verify zero analog age against v0.6.0
+        run: |
+          git show cfc8dbdfca44d9f75749415796caef68a3a74746:plugins/MiniLegend/src/MiniLegend.cpp > /tmp/mini_legend_v060.cpp
+          sed 's@/tmp/mini_legend_v053.cpp@/tmp/mini_legend_v060.cpp@' tests/contour_cache_neutral.cpp > tests/age_neutral.generated.cpp
+          c++ -std=c++17 -O2 -I sdk/framework -DBASELINE tests/age_neutral.generated.cpp -o /tmp/ml-age-old -ldl
+          c++ -std=c++17 -O2 -I sdk/framework tests/age_neutral.generated.cpp -o /tmp/ml-age-new -ldl
+          /tmp/ml-age-old > /tmp/ml-age-old.raw
+          /tmp/ml-age-new > /tmp/ml-age-new.raw
+          cmp /tmp/ml-age-old.raw /tmp/ml-age-new.raw
       - name: Verify neutral sound against v0.1.7
         run: |
           git show 43f0a23b11d7c4319fbdcc0f0aac6ec454d8170b:plugins/MiniLegend/src/MiniLegend.cpp > /tmp/mini_legend_v017.cpp
@@ -218,6 +231,6 @@ jobs:
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.6.0-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.6.1-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error
