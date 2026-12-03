@@ -261,12 +261,16 @@ jobs:
           c++ -std=c++17 -O2 -I sdk/framework tests/lab_cpu_compare.cpp -o /tmp/ml-lab-cpu-new -ldl
           /tmp/ml-lab-cpu-old > lab-final-cpu-baseline.csv
           /tmp/ml-lab-cpu-new > lab-final-cpu-current.csv
+      - name: Qualify repeatable random arpeggiator and factory pattern playback
+        run: |
+          c++ -std=c++17 -O2 -I sdk/framework tests/arp_repeatable.cpp -o /tmp/ml-arp-repeatable -ldl
+          /tmp/ml-arp-repeatable
       - name: Produce analog master approval dossier
         run: python tools/analog_master_approval.py
       - run: python tools/include_visual_qc.py
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.6.4-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.7.0-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error

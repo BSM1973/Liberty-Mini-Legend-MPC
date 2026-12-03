@@ -207,3 +207,7 @@ Base v0.6.2 verte (build #64, 83/83). Incréments ADSR préparés par bloc, cour
 Base v0.6.3 verte, build #65 (85/85). Aucun changement DSP ni preset hors version. Banc final : 9045 rendus (201 × 3 taux × 3 profils × 5 âges), 135 mesures de phase VCO, 12 endurances (10 à 120 s audio simulées), 24 WAV A/B, comparatif CPU/RSS v0.6.2/v0.6.4 avec 18 mesures par version. Dossier JSON de qualification actualisé, contrôle graphique et builds ARM32/64 conservés. Approbation logicielle soumise à CI verte, écoute humaine et MPC physique ouverts. Aucun passage automatique à v0.7.
 
 Revue build #66 : 87/87 verte mais 90 rendus courts au plancher de mesure sur deux programmes. Requalification complémentaire 90 rendus de deux secondes avec contrôle d'audibilité, aucun changement DSP. Voir docs/analog-lab-engine.md. Clôture suspendue avant validation.
+
+
+## v0.7.0 — Arpeggiator & Sequencer Foundation
+v0.6.4 verte, build #67 (87/87), 90 rendus étendus audibles. Autorisation explicite v0.7. Nouveau mode optionnel ALÉATOIRE FIXE (MOTIFS) : choix de note déterministe par index absolu de pas, indépendamment des seeks et buffers, avec accord et paramètres identiques. Aléatoire historique par défaut, 100 motifs et presets inchangés. 548 paramètres, 13 pages, 181 affectations Q-Links. Qualification de 100 motifs × 3 taux, 12 cas de seek et état, maintien des suites historiques. Aucun passage automatique v0.8.
