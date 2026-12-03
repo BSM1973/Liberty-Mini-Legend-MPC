@@ -17,7 +17,7 @@ def finite(rows, fields):
     assert all(math.isfinite(float(r[k])) for r in rows for k in fields), fields
 
 manifest = json.loads(Path("plugins/MiniLegend/plugin.json").read_text())
-assert manifest["version"] == "0.8.0", "Expected v0.8.0"
+assert manifest["version"] == "0.8.1", "Expected v0.8.1"
 gain = load("analog-gain-factory.csv")
 coverage(gain, ("host_rate", "program"), {(r,p) for r in RATES for p in range(201)})
 finite(gain, ("raw_delta_db","actual_gain_db","residual_db","peak_dbfs","waveform_error"))
@@ -84,6 +84,10 @@ arp_stress=load("arp-final-endurance.csv")
 coverage(arp_stress,("host_rate","block_size"),{(r,b) for r in RATES for b in (32,64,128,512)})
 finite(arp_stress,("seconds","peak","ns_per_host_sample","max_block_ns","process_peak_rss_kib","max_ppq_error"))
 assert all(float(r["seconds"])>= (29.98 if int(r["block_size"])==512 else 9.98) and 0<=float(r["peak"])<=1 and float(r["max_ppq_error"])<1e-7 and int(r["held_after_panic"])==0 and int(r["chord_after_panic"])==0 and int(r["pending_after_stop"])==0 for r in arp_stress)
+advanced=load("fx-advanced.csv")
+coverage(advanced,("host_rate","effect","order"),{(r,e,o) for r in RATES for e in range(8) for o in range(3)})
+finite(advanced,("peak","max_delta","ns_per_sample"))
+assert all(0<=float(r["peak"])<16 and float(r["ns_per_sample"])>0 and int(r["reset_exact"])==1 and int(r["capacity_stable"])==1 for r in advanced)
 result = {
     "version": manifest["version"],
     "status": "software_checks_passed",
