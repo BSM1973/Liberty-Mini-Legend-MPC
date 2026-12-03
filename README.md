@@ -166,3 +166,7 @@ VCA optionnel à saturation progressive bornée, réponse de gain dépendante de
 
 ## v0.5.3 — Legato & Retrigger Precision
 Mode de jeu Précis optionnel : notes répétées, priorité en direct, retour aux notes tenues, sélection par canal, redéclenchement conditionnel des contours et modulations. Historique par défaut. 539 paramètres, 201 presets, 13 pages. 108 scénarios MIDI, trois tests d'offset, 1206 rendus Factory et comparaison binaire à v0.5.2 prévus. Voir docs/analog-contour-engine.md.
+
+
+## v0.5.4 — Contour Final Qualification
+Candidat final de la phase v0.5 : cache exact des coefficients, 4824 rendus Factory combinés, 24 spectres instrument, 12 stress et mesures CPU/RAM hôte. Comparaison bit à bit à v0.5.3 prévue. 539 paramètres, 201 presets, 13 pages inchangés. CI et approbations humaines/physiques restent à réaliser. Aucun passage automatique à v0.6.

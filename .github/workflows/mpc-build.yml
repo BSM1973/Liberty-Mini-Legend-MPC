@@ -151,6 +151,18 @@ jobs:
           /tmp/ml-notes-old > /tmp/ml-notes-old.raw
           /tmp/ml-notes-new > /tmp/ml-notes-new.raw
           cmp /tmp/ml-notes-old.raw /tmp/ml-notes-new.raw
+      - name: Qualify combined contour engines, factory bank, spectral response and endurance
+        run: |
+          c++ -std=c++17 -O2 -I sdk/framework tests/contour_final.cpp -o /tmp/ml-contour-final -ldl
+          /tmp/ml-contour-final
+      - name: Verify exact contour cache audio against v0.5.3
+        run: |
+          git show 354ce033674365a3092035944dc3d746cab15eff:plugins/MiniLegend/src/MiniLegend.cpp > /tmp/mini_legend_v053.cpp
+          c++ -std=c++17 -O2 -I sdk/framework -DBASELINE tests/contour_cache_neutral.cpp -o /tmp/ml-cache-old -ldl
+          c++ -std=c++17 -O2 -I sdk/framework tests/contour_cache_neutral.cpp -o /tmp/ml-cache-new -ldl
+          /tmp/ml-cache-old > /tmp/ml-cache-old.raw
+          /tmp/ml-cache-new > /tmp/ml-cache-new.raw
+          cmp /tmp/ml-cache-old.raw /tmp/ml-cache-new.raw
       - name: Verify neutral sound against v0.1.7
         run: |
           git show 43f0a23b11d7c4319fbdcc0f0aac6ec454d8170b:plugins/MiniLegend/src/MiniLegend.cpp > /tmp/mini_legend_v017.cpp
@@ -173,6 +185,6 @@ jobs:
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.5.3-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.5.4-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error

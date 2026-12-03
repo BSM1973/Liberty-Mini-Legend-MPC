@@ -713,6 +713,20 @@ struct ContourTimes {
 inline ContourTimes vintageTimes(double fs,float a,float d,float r,bool filter){
  return ContourTimes(fs,a,d,r,filter?std::array<double,3>{2.2,4.0,5.4}:std::array<double,3>{1.6,5.8,6.2});
 }
+// Cache exact existing coefficient calculations by sample rate and effective
+// SDK parameter values. No dynamic allocation, no change to the DSP equations.
+struct ContourCache {
+ double rate=0;std::array<float,3> ms{};bool vintage=false,filter=false;
+ ContourTimes times{48000.,1.f,1.f,3.f};
+ const ContourTimes& get(double fs,float a,float d,float r,bool v=false,bool f=false){
+  const std::array<float,3> next{a,d,r};
+  if(rate!=fs||ms!=next||vintage!=v||filter!=f){
+   times=v?vintageTimes(fs,a,d,r,f):ContourTimes(fs,a,d,r);
+   rate=fs;ms=next;vintage=v;filter=f;
+  }
+  return times;
+ }
+};
 // Optional, experimental memoryless VCA transfer. Small-signal gain is
 // unchanged at full envelope; 0.95 internal headroom is before master/modulation.
 struct AnalogVca {
@@ -752,7 +766,7 @@ struct AnalogContour {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=503;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=504;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;
@@ -961,10 +975,10 @@ public:
  const bool contourActive=analogContours||contourBlend!=0.f;
  const bool vintageContours=analogContours&&getInt(ContourCurve)==1;
  // Coefficients are prepared once per block, not per audio sample.
- const ContourTimes ampTimes(fs,contourActive?get(AA):1.f,contourActive?get(AD):1.f,contourActive&&decay?get(AD):3.f);
- const ContourTimes filterTimes(fs,contourActive?get(FA):1.f,contourActive?get(FD):1.f,contourActive&&decay?get(FD):3.f);
- const ContourTimes vintageAmpTimes=contourActive?vintageTimes(fs,get(AA),get(AD),decay?get(AD):3.f,false):ampTimes;
- const ContourTimes vintageFilterTimes=contourActive?vintageTimes(fs,get(FA),get(FD),decay?get(FD):3.f,true):filterTimes;
+ const auto& ampTimes=ampCache.get(fs,contourActive?get(AA):1.f,contourActive?get(AD):1.f,contourActive&&decay?get(AD):3.f);
+ const auto& filterTimes=filterCache.get(fs,contourActive?get(FA):1.f,contourActive?get(FD):1.f,contourActive&&decay?get(FD):3.f);
+ const auto& vintageAmpTimes=contourActive?vintageAmpCache.get(fs,get(AA),get(AD),decay?get(AD):3.f,true,false):ampTimes;
+ const auto& vintageFilterTimes=contourActive?vintageFilterCache.get(fs,get(FA),get(FD),decay?get(FD):3.f,true,true):filterTimes;
  float glide= get(Glide)>0?1-std::exp(-1.f/(fs*get(Glide)*.001f)):1;
  float volume=std::pow(10.f,get(Volume)*.05f)*.65f;
  float drive=1+get(Drive)*.25f,vca=1+get(VcaDrive)*.2f;
@@ -1446,6 +1460,7 @@ private:
  double sr=48000;std::array<ml::VcoPair,3> osc{};ml::ThermalVco thermalVco{};std::array<float,3> thermalCorrection{};float vintageMix=0,mixerBlend=0;ml::MixerGain mixerGain{};ml::FeedbackCircuit feedbackCircuit{};float feedbackBlend=0;ml::PrecisionNoise precisionNoise{};float noiseBlend=0;std::array<float,4> filter{};ml::Ladder ladder{};ml::NonlinearLadder nonlinearLadder{};float saturationMix=0;ml::LadderControls ladderControls{};float ladderMix=0;std::array<float,7> hist{};
  std::array<std::array<bool,128>,16> held{};std::array<std::array<uint64_t,128>,16> ages{};uint64_t clock=0;uint32_t rng=1234567;int lastPrecisePriority=-1;
  int note=-1,key=-1;float pitch=60,target=60,bend=0,wheel=0,pink=0,last=0,lastOsc=0,driftPhase=0;ml::Env ae{},fe{};ml::AnalogContour analogAmp{},analogFilter{},vintageAmp{},vintageFilter{};float contourBlend=0,vintageContourBlend=0,vcaBlend=0,vcaDriveSmoothed=1;
+ ml::ContourCache ampCache{},filterCache{},vintageAmpCache{},vintageFilterCache{};
  #ifdef MINI_LEGEND_TEST
  uint64_t testMainOns=0,testMainOffs=0;
 #endif
