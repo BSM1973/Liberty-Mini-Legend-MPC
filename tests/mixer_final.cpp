@@ -90,7 +90,7 @@ int main(){
    double ns=std::chrono::duration<double,std::nano>(std::chrono::steady_clock::now()-start).count()/count;
    check(ns>0&&std::isfinite(double(sink)),"noise timing");cpu<<rate<<','<<color<<','<<version<<','<<ns<<'\n';
   }
-  MiniLegend p;check(p.numParams()==536&&p.numPrograms()==201,"factory count");
+  MiniLegend p;check(p.numParams()==Count&&p.numPrograms()==201,"factory count");
   for(int program=0;program<201;program++){
    double ref=0;
    for(int mode=0;mode<8;mode++){
