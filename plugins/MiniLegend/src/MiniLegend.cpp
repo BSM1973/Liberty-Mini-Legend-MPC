@@ -200,6 +200,8 @@ struct Effects {
  FxModule mod[8];double sr=48000;float globalGain=0,routeGain=1;
  int currentOrder=-1;
  FxConfig smooth[8]{};bool initialized[8]={};
+ float saturationDriveCache=-1.f,saturationNormCache=1.f;
+ float saturationNorm(float drive){if(drive!=saturationDriveCache){saturationDriveCache=drive;saturationNormCache=std::tanh(drive);}return saturationNormCache;}
  static void slew(float& x,float y,float a){
   if(x==y)return;const float epsilon=std::max(1e-7f,std::abs(y)*1e-5f);
   x+=a*(y-x);if(std::abs(x-y)<=epsilon)x=y;
@@ -219,13 +221,14 @@ struct Effects {
   return v;
  }
  void prepare(double rate){sr=rate;mod[0].prepare(size_t(sr*.065)+4);mod[1].prepare(size_t(sr*2.15)+4);mod[2].clear();mod[3].prepare(size_t(sr*.04)+4);}
- void clear(){for(auto& m:mod)m.clear();globalGain=0;routeGain=1;currentOrder=-1;for(auto& b:initialized)b=false;}
+ void clear(){for(auto& m:mod)m.clear();globalGain=0;routeGain=1;currentOrder=-1;saturationDriveCache=-1.f;saturationNormCache=1.f;for(auto& b:initialized)b=false;}
  bool running()const{if(globalGain>0)return true;for(const auto& m:mod)if(m.active)return true;return false;}
  Stereo step(int id,Stereo in,const FxConfig& target){
   auto& m=mod[id];
   const bool enabled=target.on&&target.mix>0;
   if(!enabled&&!m.active){initialized[id]=false;return in;}
   const auto& c=update(id,target);
+  const float satNorm=id==4?saturationNorm(c.drive):1.f;
   const float ramp=1.f/float(sr*.02);
   const bool stageChange=id==2&&c.stages!=target.stages;
   if(stageChange){
@@ -279,7 +282,7 @@ struct Effects {
     float delay=(c.delay+c.depth*std::min(4.f,c.delay*.85f)*w)*float(sr*.001);
     wet[ch]=m.lines[ch].read(delay);m.lines[ch].push(std::clamp(dry[ch]+c.feedback*wet[ch],-2.f,2.f));
    }else if(id==4){
-    float driven=m.saturator[ch].step(dry[ch]*c.drive)/std::tanh(c.drive);
+    float driven=m.saturator[ch].step(dry[ch]*c.drive)/satNorm;
     m.tone[ch]+=c.tone*(driven-m.tone[ch]);wet[ch]=m.tone[ch]*c.output;
    }else if(id==5){
     float& lo=m.z[ch][0];float& hi=m.z[ch][1];
@@ -857,7 +860,7 @@ struct AnalogContour {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=801;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=802;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;

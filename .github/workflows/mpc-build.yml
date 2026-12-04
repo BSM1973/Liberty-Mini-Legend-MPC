@@ -297,12 +297,22 @@ jobs:
         run: |
           c++ -std=c++17 -O2 -I sdk/framework tests/fx_advanced.cpp -o /tmp/ml-fx-advanced -ldl
           /tmp/ml-fx-advanced
+      - name: Qualify saturation coefficient cache and exact active effects regression
+        run: |
+          c++ -std=c++17 -O2 -I sdk/framework tests/fx_saturation_cache.cpp -o /tmp/ml-fx-saturation-cache -ldl
+          /tmp/ml-fx-saturation-cache
+          git show f1a11754dd65bf1a407b8e97d39b7fe75c17b959:plugins/MiniLegend/src/MiniLegend.cpp > /tmp/mini_legend_v081.cpp
+          c++ -std=c++17 -O2 -I sdk/framework -DBASELINE tests/fx_cache_regression.cpp -o /tmp/ml-fx-cache-old -ldl
+          c++ -std=c++17 -O2 -I sdk/framework tests/fx_cache_regression.cpp -o /tmp/ml-fx-cache-new -ldl
+          /tmp/ml-fx-cache-old > /tmp/ml-fx-cache-old.raw
+          /tmp/ml-fx-cache-new > /tmp/ml-fx-cache-new.raw
+          cmp /tmp/ml-fx-cache-old.raw /tmp/ml-fx-cache-new.raw
       - name: Produce analog and arpeggiator master approval dossier
         run: python tools/analog_master_approval.py
       - run: python tools/include_visual_qc.py
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.8.1-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.8.2-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error

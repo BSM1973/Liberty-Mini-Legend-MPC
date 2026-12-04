@@ -19,3 +19,6 @@ Le propriétaire autorise explicitement le 3 décembre 2026 la poursuite jusqu'�
 
 ## v0.8.1 — EFFECTS ADVANCED QUALITY ENGINE
 Base #74 verte 94/94. Qualification groupée de 72 scénarios d'automation (8 effets, 3 routages, 3 taux), changements de délai, modulation, feedback, étages, saturation, EQ, dynamique, bypass exact, reset reproductible et capacité des buffers stable. Rapport CSV et contrôle de couverture intégrés au dossier de validation. Aucun changement de DSP hors version : cette étape établit les mesures avant optimisation acoustique. Aucun gain CPU, aliasing ou true peak revendiqué. Tests complets précédents conservés.
+
+## v0.8.2 — EFFECTS EXACT COEFFICIENT OPTIMIZATION
+Base v0.8.1 #76 verte 95/95. Mise en cache exacte de tanh(drive) du module saturation : calcul unique commun aux deux canaux, renouvelé uniquement si drive lissé change, invalidé au reset. Aucune approximation, aucun changement de paramètres, aucune modification des presets. 2,4 millions de comparaisons exactes, 12 mesures de coût du coefficient, 27 rendus stéréo bit à bit contre v0.8.1 (saturation statique/dynamique, chaîne active, reset, bypass, trois routages et taux). Aucun gain CPU global revendiqué avant mesure, aucune réduction d'aliasing revendiquée. Tous les contrôles antérieurs restent actifs.
