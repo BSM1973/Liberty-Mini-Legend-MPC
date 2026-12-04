@@ -866,7 +866,7 @@ struct AnalogContour {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=900;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=901;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;
@@ -1566,12 +1566,14 @@ public:
   }
  }
  void loadExtraState(const uint8_t* data,size_t n)override{
-  abRebase.store(true,std::memory_order_release);
   for(auto& v:abValid)v.store(false,std::memory_order_release);
+  // Rebase after publication of the decoded snapshots (also on malformed input).
+  struct RebaseOnExit {std::atomic<bool>& flag;~RebaseOnExit(){flag.store(true,std::memory_order_release);}} rebase{abRebase};
   if(!data||n!=5+2*(1+4*ml::PresetCategory)||std::memcmp(data,"MLAB",4)!=0||data[4]!=1)return;
   size_t pos=5;
   for(int s=0;s<2;s++){
-   bool valid=data[pos++]!=0;
+   // Only the two canonical validity bytes are accepted; corrupted flags cannot enable a snapshot.
+   bool valid=data[pos++]==1;
    for(auto& x:abSlots[s]){uint32_t bits=0;for(int k=0;k<4;k++)bits|=uint32_t(data[pos++])<<(8*k);float v;std::memcpy(&v,&bits,4);if(!std::isfinite(v)||v<0||v>1){v=0;valid=false;}x.store(v,std::memory_order_relaxed);}
    abValid[s].store(valid,std::memory_order_release);
   }

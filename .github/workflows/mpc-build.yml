@@ -331,12 +331,16 @@ jobs:
         run: |
           c++ -std=c++17 -O2 -I sdk/framework tests/workflow_presets.cpp -o /tmp/ml-workflow-presets -ldl
           /tmp/ml-workflow-presets
+      - name: Qualify malformed A-B state isolation and backward compatible recovery
+        run: |
+          c++ -std=c++17 -O2 -I sdk/framework tests/workflow_state_security.cpp -o /tmp/ml-state-security -ldl
+          /tmp/ml-state-security
       - name: Produce analog and arpeggiator master approval dossier
         run: python tools/analog_master_approval.py
       - run: python tools/include_visual_qc.py
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.9.0-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.9.1-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error

@@ -9,3 +9,6 @@ Sélection de ligne par radio tactile liée à PresetRow, chargement explicite ;
 
 ## v0.9.0 — PROFESSIONAL WORKFLOW FOUNDATION
 Base #81 et cinq FX QA verts (SHA c2aa0a9ee0c460c79c365949dcc9863d921b76d6). 603 parcours couvrant chaque preset aux trois fréquences : navigateur, chargement, favoris, comparaison A/B, restauration projet, réglage global indépendant, page réduite et ligne vide. Rapport de couverture ajouté au paquet. Aucun changement de DSP ni de format d'état ; version seulement. Les cinq qualifications FX restent actives avec la compilation principale. Aucun passage à la v1.0 avant validation de la fiabilité des états, Q-Links, distribution et qualification finale. Les essais physiques restent ouverts.
+
+## v0.9.1 — PROJECT STATE SECURITY
+Base #82 et cinq FX QA verts (SHA 8cb8d9e02745b82d66f56642a7584a5e50c50e44). Validation stricte des octets de validité A/B (0/1), publication de la demande de rebase après décodage y compris erreur. Conservation du format MLAB v1, aucun changement DSP ni des identifiants. 36 scénarios aux trois taux : état valide, signature/version erronée, troncature, excédent, flags non canoniques, NaN, infini, hors plage, absence de données, isolation du slot et restauration valide. Les tests visent le bloc A/B, pas une certification de concurrence hôte ou de l'intégralité du conteneur SDK. Les six workflows restent requis.
