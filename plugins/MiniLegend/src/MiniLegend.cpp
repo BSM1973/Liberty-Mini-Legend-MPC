@@ -201,6 +201,8 @@ struct Effects {
  int currentOrder=-1;
  FxConfig smooth[8]{};bool initialized[8]={};
  float saturationDriveCache=-1.f,saturationNormCache=1.f;
+ float dynamicsRatioCache=-1.f,dynamicsExponentCache=0.f;
+ float compressorExponent(float ratio){if(ratio!=dynamicsRatioCache){dynamicsRatioCache=ratio;dynamicsExponentCache=1.f-1.f/ratio;}return dynamicsExponentCache;}
  float saturationNorm(float drive){if(drive!=saturationDriveCache){saturationDriveCache=drive;saturationNormCache=std::tanh(drive);}return saturationNormCache;}
  static void slew(float& x,float y,float a){
   if(x==y)return;const float epsilon=std::max(1e-7f,std::abs(y)*1e-5f);
@@ -221,7 +223,7 @@ struct Effects {
   return v;
  }
  void prepare(double rate){sr=rate;mod[0].prepare(size_t(sr*.065)+4);mod[1].prepare(size_t(sr*2.15)+4);mod[2].clear();mod[3].prepare(size_t(sr*.04)+4);}
- void clear(){for(auto& m:mod)m.clear();globalGain=0;routeGain=1;currentOrder=-1;saturationDriveCache=-1.f;saturationNormCache=1.f;for(auto& b:initialized)b=false;}
+ void clear(){for(auto& m:mod)m.clear();globalGain=0;routeGain=1;currentOrder=-1;saturationDriveCache=-1.f;saturationNormCache=1.f;dynamicsRatioCache=-1.f;dynamicsExponentCache=0.f;for(auto& b:initialized)b=false;}
  bool running()const{if(globalGain>0)return true;for(const auto& m:mod)if(m.active)return true;return false;}
  Stereo step(int id,Stereo in,const FxConfig& target){
   auto& m=mod[id];
@@ -253,7 +255,7 @@ struct Effects {
    if(id==6){
     float a=peak>m.envelope?c.attackCoeff:c.releaseCoeff;
     m.envelope+=a*(peak-m.envelope);
-    float desired=m.envelope>c.threshold?std::pow(c.threshold/std::max(m.envelope,1e-12f),1.f-1.f/c.ratio):1.f;
+    float desired=m.envelope>c.threshold?std::pow(c.threshold/std::max(m.envelope,1e-12f),compressorExponent(c.ratio)):1.f;
     m.dynamicsGain=desired;
     wet[0]=in.l*desired*c.makeup;wet[1]=in.r*desired*c.makeup;
    }else{
@@ -864,7 +866,7 @@ struct AnalogContour {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=803;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=804;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;
