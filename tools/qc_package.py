@@ -10,7 +10,7 @@ with zipfile.ZipFile(archives[0]) as z:
  approval=json.loads(z.read("Documentation/analog-master-approval.json"))
  assert approval["version"]==manifest["version"]=="0.9.6"
  assert approval["status"]=="software_checks_passed" and approval["phase_0_6_authorized"] is True and approval["phase_0_7_authorized"] is True and approval["phase_0_8_authorized"] is True and approval["development_through_final_authorized"] is True
- assert approval["professional_workflow"]=={"preset_cases":603,"state_security_cases":36,"browser_cases":156,"qlink_slots":224,"cross_host_cases":72,"software_only":True}
+ assert approval["professional_workflow"]=={"preset_cases":603,"state_security_cases":36,"browser_cases":156,"qlink_slots":224,"cross_host_cases":108,"software_only":True}
  assert approval["gain"]["cases"]==603 and approval["gain"]["max_abs_residual_db"]<.06
  assert approval["gain"]["max_peak_dbfs"]<=-3+1e-5 and approval["gain"]["max_waveform_error"]<2e-6
  assert approval["transition_cases"]==12 and approval["factory_cases"]==4824 and approval["endurance_cases"]==12

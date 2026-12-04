@@ -250,3 +250,6 @@ Cinq FX QA verts ; compilation du nouveau test workflow_master.cpp refusée à l
 
 ## v0.9.6 — RELEASE CANDIDATE QUALIFICATION / BUFFER MATRIX
 Base #90 et cinq FX QA #13 verts, SHA a56ea26fb4c3ba9d8502b5a31c2469ee2686babd ; artifact 15863128559 non expiré. Ajout des tailles 64 et 256 aux quatre tailles déjà qualifiées, 108 parcours (36 supplémentaires) de restauration croisée, A/B, favoris, isolation et rendu MIDI aux trois fréquences et deux profils. Couverture et cardinalité du paquet mises à jour ; toutes les autres assertions maintenues. Pas de modification DSP, format d'état ou identifiants hors version. Les six workflows doivent être verts avant la prochaine étape. Alpha d'évaluation, pas de certification MPC physique ni publication commerciale.
+
+### Correctif CI v0.9.6 — reprise #91
+Cinq FX QA #14 verts, build principal #91 arrêté au contrôle final du paquet : le dossier master contient les 108 parcours attendus, mais l'assertion de qc_package.py exigeait encore 72. Alignement de cette cardinalité sur 108, sans retrait de test ni changement DSP. La version reste v0.9.6 jusqu'à validation des six workflows et de l'artifact.
