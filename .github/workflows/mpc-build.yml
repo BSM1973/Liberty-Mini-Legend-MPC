@@ -335,12 +335,16 @@ jobs:
         run: |
           c++ -std=c++17 -O2 -I sdk/framework tests/workflow_state_security.cpp -o /tmp/ml-state-security -ldl
           /tmp/ml-state-security
+      - name: Qualify all preset categories, pages, favorite masks and empty rows
+        run: |
+          c++ -std=c++17 -O2 -I sdk/framework tests/workflow_browser.cpp -o /tmp/ml-workflow-browser -ldl
+          /tmp/ml-workflow-browser
       - name: Produce analog and arpeggiator master approval dossier
         run: python tools/analog_master_approval.py
       - run: python tools/include_visual_qc.py
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.9.1-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.9.2-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error

@@ -866,7 +866,7 @@ struct AnalogContour {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=901;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=902;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;
@@ -1609,7 +1609,8 @@ private:
   }
   int category=std::clamp(getInt(PresetCategory),0,12);
   bool changed=category!=cachedPresetCategory;
-  for(int j=0;j<13;j++){int bits=getInt(FavoriteBase+j);changed|=bits!=cachedFavorites[j];cachedFavorites[j]=bits;}
+  // The final word has only nine valid preset IDs (192..200). Canonicalize restored spare bits.
+  for(int j=0;j<13;j++){int bits=getInt(FavoriteBase+j);const int mask=j==12?0x1ff:0xffff;int canonical=bits&mask;if(canonical!=bits)set(FavoriteBase+j,float(canonical));changed|=canonical!=cachedFavorites[j];cachedFavorites[j]=canonical;}
   auto filter=[&](){
    cachedPresetCount=0;
    for(int j=0;j<int(factorySounds.size());j++)if(category==0||(category==12?(uint32_t(cachedFavorites[j/16])&(1u<<(j%16)))!=0:presetFamilies[j]==category))cachedPresetRows[cachedPresetCount++]=j;

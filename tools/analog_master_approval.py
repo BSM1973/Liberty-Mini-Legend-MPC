@@ -17,7 +17,7 @@ def finite(rows, fields):
     assert all(math.isfinite(float(r[k])) for r in rows for k in fields), fields
 
 manifest = json.loads(Path("plugins/MiniLegend/plugin.json").read_text())
-assert manifest["version"] == "0.9.1", "Expected v0.9.1"
+assert manifest["version"] == "0.9.2", "Expected v0.9.2"
 gain = load("analog-gain-factory.csv")
 coverage(gain, ("host_rate", "program"), {(r,p) for r in RATES for p in range(201)})
 finite(gain, ("raw_delta_db","actual_gain_db","residual_db","peak_dbfs","waveform_error"))
@@ -102,6 +102,9 @@ assert all(int(r["browser_load"])==1 and int(r["state_restore"])==1 and int(r["f
 statesecurity=load("workflow-state-security.csv")
 coverage(statesecurity,("host_rate","case_id"),{(r,c) for r in RATES for c in range(12)})
 assert all(int(r["flags_exact"])==1 and int(r["active_sound_unchanged"])==1 and int(r["recovery"])==1 for r in statesecurity)
+browser=load("workflow-browser.csv")
+coverage(browser,("host_rate","category","profile"),{(r,c,p) for r in RATES for c in range(13) for p in range(4)})
+assert all(int(r["pages"])>=1 and int(r["matches"])>=0 and int(r["rows_exact"])==1 and int(r["favorite_exact"])==1 and int(r["load_exact"])==1 for r in browser)
 result = {
     "version": manifest["version"],
     "status": "software_checks_passed",

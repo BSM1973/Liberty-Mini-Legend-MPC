@@ -12,3 +12,6 @@ Base #81 et cinq FX QA verts (SHA c2aa0a9ee0c460c79c365949dcc9863d921b76d6). 603
 
 ## v0.9.1 — PROJECT STATE SECURITY
 Base #82 et cinq FX QA verts (SHA 8cb8d9e02745b82d66f56642a7584a5e50c50e44). Validation stricte des octets de validité A/B (0/1), publication de la demande de rebase après décodage y compris erreur. Conservation du format MLAB v1, aucun changement DSP ni des identifiants. 36 scénarios aux trois taux : état valide, signature/version erronée, troncature, excédent, flags non canoniques, NaN, infini, hors plage, absence de données, isolation du slot et restauration valide. Les tests visent le bloc A/B, pas une certification de concurrence hôte ou de l'intégralité du conteneur SDK. Les six workflows restent requis.
+
+## v0.9.2 — ADVANCED PRESET MANAGEMENT
+Base #83 et cinq FX QA verts (SHA b68c526da502f72a767333c5c27a9e1ac3560131). Canonicalisation des sept bits favoris inutilisés du dernier mot, sans modification des 201 identifiants ni des favoris valides. 156 parcours exhaustifs (13 catégories, 4 profils favoris, 3 taux), toutes pages et lignes, bornes, marqueurs, chargement, lignes vides, normalisation des bits inutilisés. Rapport CSV intégré et couverture vérifiée. Aucun changement de DSP, format d'état ou graphisme hors version. Les cinq workflows FX et le build complet restent requis. Q-Links et essais physiques restent ouverts.
