@@ -17,7 +17,7 @@ def finite(rows, fields):
     assert all(math.isfinite(float(r[k])) for r in rows for k in fields), fields
 
 manifest = json.loads(Path("plugins/MiniLegend/plugin.json").read_text())
-assert manifest["version"] == "0.9.2", "Expected v0.9.2"
+assert manifest["version"] == "0.9.3", "Expected v0.9.3"
 gain = load("analog-gain-factory.csv")
 coverage(gain, ("host_rate", "program"), {(r,p) for r in RATES for p in range(201)})
 finite(gain, ("raw_delta_db","actual_gain_db","residual_db","peak_dbfs","waveform_error"))
@@ -105,6 +105,10 @@ assert all(int(r["flags_exact"])==1 and int(r["active_sound_unchanged"])==1 and 
 browser=load("workflow-browser.csv")
 coverage(browser,("host_rate","category","profile"),{(r,c,p) for r in RATES for c in range(13) for p in range(4)})
 assert all(int(r["pages"])>=1 and int(r["matches"])>=0 and int(r["rows_exact"])==1 and int(r["favorite_exact"])==1 and int(r["load_exact"])==1 for r in browser)
+qlinks=load("workflow-qlinks.csv")
+coverage(qlinks,("page_id","slot"),{(p,s) for p in range(14) for s in range(1,17)})
+assert sum(int(r["assigned"]) for r in qlinks)==201
+assert all(int(r["mapping_exact"])==1 and int(r["focus_exact"])==1 for r in qlinks)
 result = {
     "version": manifest["version"],
     "status": "software_checks_passed",
