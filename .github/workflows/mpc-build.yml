@@ -327,12 +327,16 @@ jobs:
         run: |
           c++ -std=c++17 -O2 -I sdk/framework tests/fx_master.cpp -o /tmp/ml-fx-master -ldl
           /tmp/ml-fx-master
+      - name: Qualify professional preset and project workflow at three sample rates
+        run: |
+          c++ -std=c++17 -O2 -I sdk/framework tests/workflow_presets.cpp -o /tmp/ml-workflow-presets -ldl
+          /tmp/ml-workflow-presets
       - name: Produce analog and arpeggiator master approval dossier
         run: python tools/analog_master_approval.py
       - run: python tools/include_visual_qc.py
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.8.5-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.9.0-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error
