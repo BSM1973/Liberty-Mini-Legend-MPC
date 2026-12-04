@@ -15,7 +15,7 @@ int main(){
   b.prepare(rate,block);check(b.internalLoadState(bytes.data(),bytes.size()),"cross rate restore");
   Host h(rate,block);h.run(b);
   check(std::abs(b.get(Cut)-777)<.03&&std::abs(b.get(OutputTrim)+3)<.001&&b.getInt(FavoriteBase)==1,"restored project");
-  for(int id:{ArpOn,ChOn,EcOn,FxBypass,FxOrder,VcoEngine,FilterEngine,VcaEngine})check(b.getInt(id)==a.getInt(id),"restored mode");
+  for(int id:std::array<int,8>{int(ArpOn),int(ChOn),int(EcOn),int(FxBypass),int(FxOrder),int(VcoEngine),int(FilterEngine),int(VcaEngine)})check(b.getInt(id)==a.getInt(id),"restored mode");
   b.set(PresetAB,1);h.run(b);check(std::abs(b.get(Cut)-1234)<.03,"restored B");
   b.set(PresetAB,0);h.run(b);check(std::abs(b.get(Cut)-777)<.03,"restored A");
   b.set(Cut,1500);b.set(FavoriteBase,2);h.run(b);

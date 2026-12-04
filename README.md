@@ -244,3 +244,6 @@ Les cinq FX QA sont verts ; le validateur ZIP a rejeté INSTALL.txt, fichier lé
 
 ## v0.9.5 — PROFESSIONAL WORKFLOW MASTER APPROVAL
 Base #88 et cinq FX QA verts (SHA 445d4bf141276346caba60bfe6569271fd8b5fc4), artifact 15857780590 disponible. 72 parcours de restauration croisée 3 taux source × 3 taux destination × 4 tailles de bloc × 2 profils (historique/analogique avec effets), A/B, favoris, préférences, isolation d'instances et rendu MIDI borné/non nul. Dossier master enrichi des couvertures 603+36+156+224+72 = 1091 lignes de qualification workflow (224 emplacements Q-Links inclus). Contrôle du dossier dans le ZIP et inventaire SHA-256 maintenus. Aucun changement de DSP ou format d'état hors version. Les six workflows et l'artifact doivent être validés avant Release Candidate. Aucun résultat MPC physique ou écoute humaine ni publication commerciale.
+
+### Correctif CI v0.9.5 — reprise #89
+Cinq FX QA verts ; compilation du nouveau test workflow_master.cpp refusée à la ligne 18 par déduction de type initializer_list entre ArpField et P. Liste de huit identifiants convertie explicitement en std::array<int,8>. Aucune assertion retirée, mêmes paramètres contrôlés, 72 scénarios conservés. Aucun changement de DSP ou du format d'état. Six workflows requis avant v0.9.6.
