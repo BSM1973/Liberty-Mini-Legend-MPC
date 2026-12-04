@@ -344,9 +344,11 @@ jobs:
       - name: Produce analog and arpeggiator master approval dossier
         run: python tools/analog_master_approval.py
       - run: python tools/include_visual_qc.py
+      - name: Seal and verify MPC distribution file inventory
+        run: python tools/qc_distribution.py
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.9.3-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.9.4-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error
