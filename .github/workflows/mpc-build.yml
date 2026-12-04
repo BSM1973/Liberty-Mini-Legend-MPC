@@ -344,7 +344,7 @@ jobs:
       - name: Produce analog and arpeggiator master approval dossier
         run: python tools/analog_master_approval.py
       - run: python tools/include_visual_qc.py
-      - name: Seal and verify MPC distribution file inventory
+      - name: Seal and verify MPC distribution file inventory (including SDK root instructions)
         run: python tools/qc_distribution.py
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4

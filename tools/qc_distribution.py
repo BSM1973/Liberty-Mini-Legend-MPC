@@ -15,7 +15,9 @@ def members(z):
   n=info.filename
   parts=n.rstrip("/").split("/")
   assert n and not n.startswith("/") and "\\" not in n and ":" not in n and all(x not in ("",".","..") for x in parts),n
-  assert parts[0] in (folder.rstrip("/"),"Documentation"),n
+  # The pinned SDK emits INSTALL.txt and optionally README.md at the root.
+  # Permit only these exact regular files, never a subtree under their names.
+  assert parts[0] in (folder.rstrip("/"),"Documentation") or (len(parts)==1 and n in ("INSTALL.txt","README.md") and not info.is_dir()),n
   key=unicodedata.normalize("NFC",n.rstrip("/")).casefold()
   assert key not in seen,("duplicate archive member",n)
   seen.add(key)
@@ -39,6 +41,9 @@ def strings(v):
 with zipfile.ZipFile(archives[0],"a",zipfile.ZIP_DEFLATED) as z:
  files=members(z)
  assert inventory not in files and guide not in files
+ assert "INSTALL.txt" in files,"missing SDK installation instructions"
+ sdk_install=z.read("INSTALL.txt").decode("utf-8")
+ assert folder.rstrip("/") in sdk_install and "VST2 Plugins" in sdk_install and manifest["version"] in sdk_install
  packed=json.loads(z.read(folder+"plugin.json"))
  for key in ("name","manufacturer","version","uid","kind","file32","file64"):
   assert packed[key]==manifest[key],key

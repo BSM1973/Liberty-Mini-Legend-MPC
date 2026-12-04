@@ -238,3 +238,6 @@ Le propriétaire autorise explicitement le 3 décembre 2026 la poursuite jusqu'�
 
 ## v0.9.4 — MPC DISTRIBUTION ENGINE
 Base #86 et cinq FX QA verts (SHA e80d10062fbfac77d6e4828ec7ba0d222fe4e06b), artifact 15844874365 non expiré. Ajout du contrôle des chemins ZIP, unicité normalisée, absence de liens symboliques et membres chiffrés, cohérence du manifeste, ELF partagés ARM32/ARM64, dépendances PNG du TUI, inventaire SHA-256 de chaque fichier et vérification après réouverture, guide d'installation d'évaluation. Le contrôle historique complet est conservé. Aucun changement DSP ni des identifiants, aucune publication commerciale. Validation physique reste ouverte. Six workflows requis avant v0.9.5.
+
+### Correctif CI v0.9.4 — reprise #87
+Les cinq FX QA sont verts ; le validateur ZIP a rejeté INSTALL.txt, fichier légitime du SDK épinglé. Inspection de tools/package.py au SHA e78bad508a305a92443758eb2bc8b428e9e7a687 : autoriser uniquement INSTALL.txt et README.md optionnel à la racine, en tant que fichiers, et contrôler le contenu du guide obligatoire. Les autres contrôles de chemins, doublons, liens, ELF, manifeste et hachage restent inchangés. Guide français précisé selon le SDK. Aucun changement DSP ni nouvelle version. Six validations et artifact requis avant v0.9.5.
