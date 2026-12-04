@@ -1,0 +1,36 @@
+name: FX QA - Saturation & EQ
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'plugins/MiniLegend/**'
+      - 'tests/**'
+      - '.github/workflows/fx-qa-colour.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: inmusic-software/mpc-plugin-builder-sdk
+          ref: e78bad508a305a92443758eb2bc8b428e9e7a687
+          path: sdk
+      - name: Prepare calibrated preset coefficients
+        run: |
+          mkdir -p plugins/MiniLegend/build
+          c++ -std=c++17 -O2 -DML_CALIBRATION_PASS -I sdk/framework tests/preset_levels.cpp -o /tmp/ml-calibrate -ldl
+          /tmp/ml-calibrate plugins/MiniLegend/src/preset_levels.generated.h preset-levels-before.csv
+      - name: Compile independent effect qualification
+        run: c++ -std=c++17 -O2 -I sdk/framework -DFX_QA_GROUP=3 tests/fx_parallel_qa.cpp -o /tmp/ml-fx-qa -ldl
+      - name: Run independent effect qualification
+        run: /tmp/ml-fx-qa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fx-qa-colour
+          path: fx-qa.csv
+          if-no-files-found: error
