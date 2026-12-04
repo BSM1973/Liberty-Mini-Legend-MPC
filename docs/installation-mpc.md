@@ -1,4 +1,4 @@
-# LIBERTY MINI LEGEND — MPC EDITION v0.9.4 ALPHA
+# LIBERTY MINI LEGEND — MPC EDITION v0.9.5 ALPHA
 
 ## Avant installation
 Version d'évaluation, pas une publication commerciale. Cible prévue : MPC OS 3.10.1+ avec prise en charge des plugins externes. La compatibilité de chaque modèle et firmware reste à vérifier sur matériel. Sauvegarder les projets et conserver la précédente version fonctionnelle.

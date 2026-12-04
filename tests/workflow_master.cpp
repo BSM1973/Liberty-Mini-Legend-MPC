@@ -1,0 +1,30 @@
+#define main contour_final_main
+#include "contour_final.cpp"
+#undef main
+int main(){
+ std::ofstream out("workflow-master.csv");check(bool(out),"master report");
+ out<<std::setprecision(12)<<"source_rate,host_rate,block_size,profile,peak,energy,state_exact,isolation\n";
+ for(int src:{44100,48000,96000})for(int rate:{44100,48000,96000})for(int block:{32,128,512,1024})for(int profile=0;profile<2;profile++){
+  MiniLegend a,b;a.prepare(src,128);Host h0(src,128);
+  a.setProgram(0);config(a,profile?7:0);
+  a.set(ArpOn,0);a.set(ChOn,profile);a.set(EcOn,profile);a.set(FxBypass,0);a.set(FxOrder,profile?2:0);
+  a.set(Cut,777);a.set(OutputTrim,-3);a.set(FavoriteBase,1);h0.run(a);
+  a.set(PresetAB,1);h0.run(a);a.set(Cut,1234);h0.run(a);
+  a.set(PresetAB,0);h0.run(a);check(std::abs(a.get(Cut)-777)<.03,"source A");
+  auto bytes=a.internalSaveState();check(!bytes.empty(),"source state");
+  b.prepare(rate,block);check(b.internalLoadState(bytes.data(),bytes.size()),"cross rate restore");
+  Host h(rate,block);h.run(b);
+  check(std::abs(b.get(Cut)-777)<.03&&std::abs(b.get(OutputTrim)+3)<.001&&b.getInt(FavoriteBase)==1,"restored project");
+  for(int id:{ArpOn,ChOn,EcOn,FxBypass,FxOrder,VcoEngine,FilterEngine,VcaEngine})check(b.getInt(id)==a.getInt(id),"restored mode");
+  b.set(PresetAB,1);h.run(b);check(std::abs(b.get(Cut)-1234)<.03,"restored B");
+  b.set(PresetAB,0);h.run(b);check(std::abs(b.get(Cut)-777)<.03,"restored A");
+  b.set(Cut,1500);b.set(FavoriteBase,2);h.run(b);
+  check(std::abs(a.get(Cut)-777)<.03&&a.getInt(FavoriteBase)==1,"independent source");
+  b.reset();auto on=mpc::MidiEvent::noteOn(0,48,100),off=mpc::MidiEvent::noteOff(0,48);
+  Stats stats;int n=std::max(4,rate/block/4);
+  for(int i=0;i<n;i++){h.run(b,i==0?&on:i==n*3/4?&off:nullptr);stats.add(h);}
+  check(stats.power>1e-8&&stats.peak>0&&stats.peak<=1,"restored audio");
+  out<<src<<','<<rate<<','<<block<<','<<profile<<','<<stats.peak<<','<<stats.power<<",1,1\n";
+ }
+ check(bool(out),"master report write");std::cout<<"PASS 72 cross-rate workflow master scenarios\n";
+}

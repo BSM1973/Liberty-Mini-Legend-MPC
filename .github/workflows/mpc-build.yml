@@ -341,6 +341,10 @@ jobs:
         run: |
           c++ -std=c++17 -O2 -I sdk/framework tests/workflow_browser.cpp -o /tmp/ml-workflow-browser -ldl
           /tmp/ml-workflow-browser
+      - name: Qualify cross-rate project restoration, independent instances and audio
+        run: |
+          c++ -std=c++17 -O2 -I sdk/framework tests/workflow_master.cpp -o /tmp/ml-workflow-master -ldl
+          /tmp/ml-workflow-master
       - name: Produce analog and arpeggiator master approval dossier
         run: python tools/analog_master_approval.py
       - run: python tools/include_visual_qc.py
@@ -349,6 +353,6 @@ jobs:
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.9.4-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.9.5-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error
