@@ -17,7 +17,7 @@ def finite(rows, fields):
     assert all(math.isfinite(float(r[k])) for r in rows for k in fields), fields
 
 manifest = json.loads(Path("plugins/MiniLegend/plugin.json").read_text())
-assert manifest["version"] == "0.9.6", "Expected v0.9.6"
+assert manifest["version"] == "0.9.7", "Expected v0.9.7"
 gain = load("analog-gain-factory.csv")
 coverage(gain, ("host_rate", "program"), {(r,p) for r in RATES for p in range(201)})
 finite(gain, ("raw_delta_db","actual_gain_db","residual_db","peak_dbfs","waveform_error"))
@@ -110,7 +110,7 @@ coverage(qlinks,("page_id","slot"),{(p,s) for p in range(14) for s in range(1,17
 assert sum(int(r["assigned"]) for r in qlinks)==201
 assert all(int(r["mapping_exact"])==1 and int(r["focus_exact"])==1 for r in qlinks)
 workflowmaster=load("workflow-master.csv")
-coverage(workflowmaster,("source_rate","host_rate","block_size","profile"),{(s,r,b,p) for s in RATES for r in RATES for b in (32,64,128,256,512,1024) for p in range(2)})
+coverage(workflowmaster,("source_rate","host_rate","block_size","profile"),{(s,r,b,p) for s in RATES for r in RATES for b in (32,64,128,256,512,1024) for p in range(3)})
 finite(workflowmaster,("peak","energy"))
 assert all(0<float(r["peak"])<=1 and float(r["energy"])>0 and int(r["state_exact"])==1 and int(r["isolation"])==1 for r in workflowmaster)
 result = {

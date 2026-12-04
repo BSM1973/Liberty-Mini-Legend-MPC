@@ -8,6 +8,7 @@ manifest=json.loads((p/"plugin.json").read_text(encoding="utf-8"))
 folder="Liberty Music Software - VST - Liberty Mini Legend/"
 guide="Documentation/INSTALLATION-MPC.md"
 inventory="Documentation/INVENTAIRE-SHA256.json"
+receipt="Documentation/RECETTE-MPC.md"
 def members(z):
  files={}
  seen=set()
@@ -40,7 +41,7 @@ def strings(v):
   for x in v:yield from strings(x)
 with zipfile.ZipFile(archives[0],"a",zipfile.ZIP_DEFLATED) as z:
  files=members(z)
- assert inventory not in files and guide not in files
+ assert inventory not in files and guide not in files and receipt not in files
  assert "INSTALL.txt" in files,"missing SDK installation instructions"
  sdk_install=z.read("INSTALL.txt").decode("utf-8")
  assert folder.rstrip("/") in sdk_install and "VST2 Plugins" in sdk_install and manifest["version"] in sdk_install
@@ -60,6 +61,8 @@ with zipfile.ZipFile(archives[0],"a",zipfile.ZIP_DEFLATED) as z:
  for asset in set(x for x in strings(tui) if x.endswith(".png")):
   assert folder+"Plugin Skins/"+asset in files,asset
  z.write(Path("docs/installation-mpc.md"),guide)
+ z.write(Path("docs/mpc-hardware-qualification.md"),receipt)
+ assert "Aucun résultat physique" in z.read(receipt).decode("utf-8")
  files=members(z)
  records=[record(z,n,files[n]) for n in sorted(files)]
  payload={"version":manifest["version"],"algorithm":"SHA-256","scope":"all regular ZIP members except this inventory","files":records}

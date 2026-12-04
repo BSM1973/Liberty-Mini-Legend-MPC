@@ -1,5 +1,5 @@
 # LIBERTY MINI LEGEND — MPC EDITION
-## Fiche de recette physique v0.1.27 (à réaliser)
+## Fiche de recette physique v0.9.7 (à réaliser)
 
 **Aucun résultat physique n'est déclaré validé par ce document.** Les captures statiques et les tests CI ne remplacent pas le firmware MPC. Relever modèle, version firmware, architecture, mode autonome ou contrôleur, date, SHA et version du ZIP utilisé. Tester au volume d'écoute modéré.
 
@@ -19,4 +19,7 @@
 | Stabilité | 30 min de jeu, changements de presets et de pages, sauvegarde puis réouverture | À tester |
 | Fidélité | Comparer les sept captures originales et les captures natives du matériel | À tester |
 
-Photographier/capturer les sept pages principales et les six sous-pages supplémentaires. Pour chaque anomalie indiquer page, geste, valeur, attendu, observé, fréquence de reproduction et photo. Ne pas considérer les 26 aperçus documentaires comme des captures natives. Le clavier intégré, les molettes graphiques, les fonctions non implémentées et les différences de proportions restent des écarts. La phase graphique ne peut être clôturée qu'après validation humaine explicite ; aucun passage automatique à la v0.2.
+Photographier/capturer les sept pages principales et les six sous-pages supplémentaires. Pour chaque anomalie indiquer page, geste, valeur, attendu, observé, fréquence de reproduction et photo. Ne pas considérer les 26 aperçus documentaires comme des captures natives. Le clavier intégré, les molettes graphiques, les fonctions non implémentées et les différences de proportions restent des écarts. La validation physique et graphique humaine reste indispensable avant publication commerciale. Les anciennes restrictions de phase sont historiques ; le développement logiciel jusqu'à la v1.0 est autorisé.
+
+## Recette Release Candidate
+Tester chaque architecture sur un appareil compatible disponible. Relever les tailles de buffers et fréquences réellement exposées par le firmware (ne pas supposer que toutes les combinaisons CI sont accessibles). Vérifier un projet avec les huit effets, les trois routages, A/B et favoris, puis redémarrer le MPC et restaurer le projet. Comparer les réglages et relever tout décrochage ou clic. Tous ces résultats restent à renseigner.

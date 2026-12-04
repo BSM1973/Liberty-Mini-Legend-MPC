@@ -4,10 +4,12 @@
 int main(){
  std::ofstream out("workflow-master.csv");check(bool(out),"master report");
  out<<std::setprecision(12)<<"source_rate,host_rate,block_size,profile,peak,energy,state_exact,isolation\n";
- for(int src:{44100,48000,96000})for(int rate:{44100,48000,96000})for(int block:{32,64,128,256,512,1024})for(int profile=0;profile<2;profile++){
+ for(int src:{44100,48000,96000})for(int rate:{44100,48000,96000})for(int block:{32,64,128,256,512,1024})for(int profile=0;profile<3;profile++){
   MiniLegend a,b;a.prepare(src,128);Host h0(src,128);
   a.setProgram(0);config(a,profile?7:0);
   a.set(ArpOn,0);a.set(ChOn,profile);a.set(EcOn,profile);a.set(FxBypass,0);a.set(FxOrder,profile?2:0);
+  for(int id:std::array<int,6>{int(PhOn),int(FlOn),int(SatOn),int(EqOn),int(CoOn),int(LiOn)})a.set(id,profile==2?1:0);
+  if(profile==2){a.set(ChMix,35);a.set(EcMix,30);a.set(PhMix,25);a.set(FlMix,25);a.set(SatMix,30);a.set(EqMix,50);a.set(CoMix,50);a.set(LiMix,100);}
   a.set(Cut,777);a.set(OutputTrim,-3);a.set(FavoriteBase,1);h0.run(a);
   a.set(PresetAB,1);h0.run(a);a.set(Cut,1234);h0.run(a);
   a.set(PresetAB,0);h0.run(a);check(std::abs(a.get(Cut)-777)<.03,"source A");
@@ -15,7 +17,8 @@ int main(){
   b.prepare(rate,block);check(b.internalLoadState(bytes.data(),bytes.size()),"cross rate restore");
   Host h(rate,block);h.run(b);
   check(std::abs(b.get(Cut)-777)<.03&&std::abs(b.get(OutputTrim)+3)<.001&&b.getInt(FavoriteBase)==1,"restored project");
-  for(int id:std::array<int,8>{int(ArpOn),int(ChOn),int(EcOn),int(FxBypass),int(FxOrder),int(VcoEngine),int(FilterEngine),int(VcaEngine)})check(b.getInt(id)==a.getInt(id),"restored mode");
+  for(int id:std::array<int,14>{int(ArpOn),int(ChOn),int(EcOn),int(FxBypass),int(FxOrder),int(VcoEngine),int(FilterEngine),int(VcaEngine),int(PhOn),int(FlOn),int(SatOn),int(EqOn),int(CoOn),int(LiOn)})check(b.getInt(id)==a.getInt(id),"restored mode");
+  for(int id:std::array<int,8>{int(ChMix),int(EcMix),int(PhMix),int(FlMix),int(SatMix),int(EqMix),int(CoMix),int(LiMix)})check(std::abs(b.get(id)-a.get(id))<.001f,"restored effect mix");
   b.set(PresetAB,1);h.run(b);check(std::abs(b.get(Cut)-1234)<.03,"restored B");
   b.set(PresetAB,0);h.run(b);check(std::abs(b.get(Cut)-777)<.03,"restored A");
   b.set(Cut,1500);b.set(FavoriteBase,2);h.run(b);
@@ -26,5 +29,5 @@ int main(){
   check(stats.power>1e-8&&stats.peak>0&&stats.peak<=1,"restored audio");
   out<<src<<','<<rate<<','<<block<<','<<profile<<','<<stats.peak<<','<<stats.power<<",1,1\n";
  }
- check(bool(out),"master report write");std::cout<<"PASS 108 cross-rate workflow master scenarios\n";
+ check(bool(out),"master report write");std::cout<<"PASS 162 cross-rate workflow master scenarios\n";
 }

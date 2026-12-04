@@ -253,3 +253,6 @@ Base #90 et cinq FX QA #13 verts, SHA a56ea26fb4c3ba9d8502b5a31c2469ee2686babd ;
 
 ### Correctif CI v0.9.6 — reprise #91
 Cinq FX QA #14 verts, build principal #91 arrêté au contrôle final du paquet : le dossier master contient les 108 parcours attendus, mais l'assertion de qc_package.py exigeait encore 72. Alignement de cette cardinalité sur 108, sans retrait de test ni changement DSP. La version reste v0.9.6 jusqu'à validation des six workflows et de l'artifact.
+
+## v0.9.7 — RELEASE CANDIDATE / FULL EFFECTS STATE
+Base #93 et cinq FX QA #15 verts, SHA 6eb607576af4e936140c5ccc8d281b4d758be237, artifact 15888302772 disponible. Extension de la matrice croisée de 108 à 162 parcours : troisième profil avec huit effets actifs, contrôle de 14 modes et huit mélanges après restauration. Cardinalités du dossier et du ZIP alignées. Ajout de la fiche de recette physique actualisée au ZIP et à l'inventaire SHA-256. Aucun changement de DSP ou format d'état hors version, aucun résultat physique déclaré. Six workflows requis avant v0.9.8. Distribution d'évaluation uniquement.
