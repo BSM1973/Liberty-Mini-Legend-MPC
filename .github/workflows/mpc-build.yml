@@ -307,12 +307,20 @@ jobs:
           /tmp/ml-fx-cache-old > /tmp/ml-fx-cache-old.raw
           /tmp/ml-fx-cache-new > /tmp/ml-fx-cache-new.raw
           cmp /tmp/ml-fx-cache-old.raw /tmp/ml-fx-cache-new.raw
+      - name: Verify stereo modulation optimization bit exact against v0.8.2
+        run: |
+          git show 51ba5637e1ae36b6d24a24bc141ccb0999e5bcf8:plugins/MiniLegend/src/MiniLegend.cpp > /tmp/mini_legend_v082.cpp
+          c++ -std=c++17 -O2 -I sdk/framework -DBASELINE tests/fx_modulation_regression.cpp -o /tmp/ml-fx-mod-old -ldl
+          c++ -std=c++17 -O2 -I sdk/framework tests/fx_modulation_regression.cpp -o /tmp/ml-fx-mod-new -ldl
+          /tmp/ml-fx-mod-old > /tmp/ml-fx-mod-old.raw
+          /tmp/ml-fx-mod-new > /tmp/ml-fx-mod-new.raw
+          cmp /tmp/ml-fx-mod-old.raw /tmp/ml-fx-mod-new.raw
       - name: Produce analog and arpeggiator master approval dossier
         run: python tools/analog_master_approval.py
       - run: python tools/include_visual_qc.py
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v0.8.2-ALPHA
+          name: Liberty-Mini-Legend-MPC-v0.8.3-ALPHA
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error

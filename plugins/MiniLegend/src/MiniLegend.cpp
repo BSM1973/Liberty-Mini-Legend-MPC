@@ -242,6 +242,11 @@ struct Effects {
   if(!enabled&&m.wetGain==0){m.clear();initialized[id]=false;return in;}
   m.active=true;
   const float p=float(m.phase);
+  // Shared stereo-invariant modulation terms: exact expressions, once per frame.
+  const float flutter=id==1?std::sin(2*pi*float(m.fastPhase)):0.f;
+  const float delayScale=float(sr*.001);
+  const float chorusDepth=id==0?c.depth*std::min(8.f,c.delay*.8f):0.f;
+  const float flangerDepth=id==3?c.depth*std::min(4.f,c.delay*.85f):0.f;
   float dry[2]={in.l,in.r},wet[2]={};
   if(id==6||id==7){
    float peak=std::max(std::abs(in.l),std::abs(in.r));
@@ -262,11 +267,10 @@ struct Effects {
   for(int ch=0;ch<2;ch++){
    float w=id<4?std::sin(2*pi*(p+(ch?c.width*.5f:0.f))):0.f;
    if(id==0){
-    float delay=(c.delay+c.depth*std::min(8.f,c.delay*.8f)*w)*float(sr*.001);
+    float delay=(c.delay+chorusDepth*w)*delayScale;
     wet[ch]=m.lines[ch].read(delay);m.lines[ch].push(dry[ch]);
    }else if(id==1){
-    const float flutter=std::sin(2*pi*float(m.fastPhase));
-    float delay=c.delay*(1.f+.008f*c.wow*w+.002f*c.flutter*flutter)*float(sr*.001);
+    float delay=c.delay*(1.f+.008f*c.wow*w+.002f*c.flutter*flutter)*delayScale;
     float delayed=m.lines[ch].read(delay);
     m.tone[ch]+=.18f*(delayed-m.tone[ch]);
     float loop=dry[ch]*m.inputGain+c.feedback*m.tone[ch];
@@ -279,7 +283,7 @@ struct Effects {
     for(int k=0;k<c.stages;k++){float y=-a*x+m.z[ch][k];m.z[ch][k]=x+a*y;x=y;}
     m.feedback[ch]=std::clamp(x,-2.f,2.f);wet[ch]=x;
    }else if(id==3){
-    float delay=(c.delay+c.depth*std::min(4.f,c.delay*.85f)*w)*float(sr*.001);
+    float delay=(c.delay+flangerDepth*w)*delayScale;
     wet[ch]=m.lines[ch].read(delay);m.lines[ch].push(std::clamp(dry[ch]+c.feedback*wet[ch],-2.f,2.f));
    }else if(id==4){
     float driven=m.saturator[ch].step(dry[ch]*c.drive)/satNorm;
@@ -860,7 +864,7 @@ struct AnalogContour {
 }
 class MiniLegend final: public mpc::Plugin {
  using P=ml::P;
- static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=802;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
+ static mpc::PluginInfo info(){mpc::PluginInfo p;p.name="Liberty Mini Legend";p.vendor="Liberty Music Software";p.uniqueId=MPC_FOURCC('L','M','l','g');p.version=803;p.isInstrument=true;p.numInputs=0;p.numOutputs=2;p.tailSamples=192000*5;return p;}
 public:
  MiniLegend():mpc::Plugin(info()){
  using namespace ml;
