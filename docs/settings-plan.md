@@ -6,3 +6,6 @@ Référence 07 examinée directement. Trois panneaux, titre Service technique, a
 
 ## v0.9.3 — Q-LINKS PROFESSIONAL INTEGRATION
 Base #84 et cinq FX QA verts (SHA 8e692ccc7537fd2eacf43a7bfdef46158da1d1d6). Contrat indépendant de correspondance des 224 emplacements (13 pages × 16 plus mode Programme), dont 201 assignés et 23 libres. Vérification des identifiants, ordre physique par colonne, touches et sous-pages, unicité, contrôles focusables et emplacements inutilisés. CSV par emplacement intégré au ZIP ; contrôle de couverture. Les affectations existantes sont conservées, aucune nouvelle commande ni modification DSP hors version. La manipulation physique des Q-Links, l'affichage natif et la recette MPC restent à tester. Les six workflows restent requis.
+
+### v0.9.3 — reprise CI #85
+Les cinq qualifications FX sont vertes. Le job principal #85 a journalisé le succès de la vérification ZIP ARM32/ARM64 et Q-Links mais a été annulé avant la publication de l'artifact, avec 100 étapes réussies sur 103. La limite du job principal passe de 30 à 45 minutes afin de laisser une marge pour les tests cumulés et l'upload. Aucun test retiré ni code DSP modifié. Les cinq workflows FX réagissent aussi aux modifications du workflow principal pour conserver une série de six validations sur le même SHA. La v0.9.3 reste ouverte jusqu'à la confirmation des six résultats et du ZIP.

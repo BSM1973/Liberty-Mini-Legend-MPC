@@ -5,6 +5,7 @@ on:
     paths:
       - 'plugins/MiniLegend/**'
       - 'tests/**'
+      - '.github/workflows/mpc-build.yml'
       - '.github/workflows/fx-qa-echo.yml'
   workflow_dispatch:
 permissions:
