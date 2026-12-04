@@ -4,7 +4,7 @@
 int main(){
  std::ofstream out("workflow-master.csv");check(bool(out),"master report");
  out<<std::setprecision(12)<<"source_rate,host_rate,block_size,profile,peak,energy,state_exact,isolation\n";
- for(int src:{44100,48000,96000})for(int rate:{44100,48000,96000})for(int block:{32,128,512,1024})for(int profile=0;profile<2;profile++){
+ for(int src:{44100,48000,96000})for(int rate:{44100,48000,96000})for(int block:{32,64,128,256,512,1024})for(int profile=0;profile<2;profile++){
   MiniLegend a,b;a.prepare(src,128);Host h0(src,128);
   a.setProgram(0);config(a,profile?7:0);
   a.set(ArpOn,0);a.set(ChOn,profile);a.set(EcOn,profile);a.set(FxBypass,0);a.set(FxOrder,profile?2:0);
@@ -26,5 +26,5 @@ int main(){
   check(stats.power>1e-8&&stats.peak>0&&stats.peak<=1,"restored audio");
   out<<src<<','<<rate<<','<<block<<','<<profile<<','<<stats.peak<<','<<stats.power<<",1,1\n";
  }
- check(bool(out),"master report write");std::cout<<"PASS 72 cross-rate workflow master scenarios\n";
+ check(bool(out),"master report write");std::cout<<"PASS 108 cross-rate workflow master scenarios\n";
 }

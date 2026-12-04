@@ -247,3 +247,6 @@ Base #88 et cinq FX QA verts (SHA 445d4bf141276346caba60bfe6569271fd8b5fc4), art
 
 ### Correctif CI v0.9.5 — reprise #89
 Cinq FX QA verts ; compilation du nouveau test workflow_master.cpp refusée à la ligne 18 par déduction de type initializer_list entre ArpField et P. Liste de huit identifiants convertie explicitement en std::array<int,8>. Aucune assertion retirée, mêmes paramètres contrôlés, 72 scénarios conservés. Aucun changement de DSP ou du format d'état. Six workflows requis avant v0.9.6.
+
+## v0.9.6 — RELEASE CANDIDATE QUALIFICATION / BUFFER MATRIX
+Base #90 et cinq FX QA #13 verts, SHA a56ea26fb4c3ba9d8502b5a31c2469ee2686babd ; artifact 15863128559 non expiré. Ajout des tailles 64 et 256 aux quatre tailles déjà qualifiées, 108 parcours (36 supplémentaires) de restauration croisée, A/B, favoris, isolation et rendu MIDI aux trois fréquences et deux profils. Couverture et cardinalité du paquet mises à jour ; toutes les autres assertions maintenues. Pas de modification DSP, format d'état ou identifiants hors version. Les six workflows doivent être verts avant la prochaine étape. Alpha d'évaluation, pas de certification MPC physique ni publication commerciale.
