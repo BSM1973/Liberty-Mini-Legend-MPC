@@ -8,6 +8,7 @@ permissions:
 jobs:
   mpc:
     runs-on: ubuntu-22.04
+    # Keep the six qualification workflows aligned on packaging-only changes.
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

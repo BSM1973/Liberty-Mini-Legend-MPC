@@ -5,6 +5,10 @@ on:
     paths:
       - 'plugins/MiniLegend/**'
       - 'tests/**'
+      - 'tools/qc_package.py'
+      - 'tools/analog_master_approval.py'
+      - 'tools/qc_distribution.py'
+      - 'tools/include_visual_qc.py'
       - '.github/workflows/mpc-build.yml'
       - '.github/workflows/fx-qa-modulation.yml'
   workflow_dispatch:
