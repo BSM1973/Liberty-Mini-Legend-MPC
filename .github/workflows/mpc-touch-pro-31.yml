@@ -1,0 +1,27 @@
+name: MPC TOUCH PRO 31 - remove SONS only
+on:
+  push:
+    branches: [fix/mpc-touch-pro-31]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pillow
+      - run: gh run download 47521883796 --repo "$GITHUB_REPOSITORY" --name Liberty-Mini-Legend-MPC-TOUCH32-EVALUATION --dir candidate
+      - run: python tools/remove_sons.py candidate/Liberty-Mini-Legend-v1.0.0-TOUCH-PRO-EVALUATION.zip release/Liberty-Mini-Legend-MPC-TOUCH-PRO-31.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Liberty-Mini-Legend-MPC-TOUCH-PRO-31
+          path: release/*.zip
+          if-no-files-found: error
