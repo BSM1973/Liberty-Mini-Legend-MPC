@@ -1,5 +1,5 @@
 # LIBERTY MINI LEGEND — MPC EDITION
-## Fiche de recette physique v0.9.9 (à réaliser)
+## Fiche de recette physique v1.0.0 RC1 (à réaliser)
 
 **Aucun résultat physique n'est déclaré validé par ce document.** Les captures statiques et les tests CI ne remplacent pas le firmware MPC. Relever modèle, version firmware, architecture, mode autonome ou contrôleur, date, SHA et version du ZIP utilisé. Tester au volume d'écoute modéré.
 
@@ -27,3 +27,6 @@ Tester chaque architecture sur un appareil compatible disponible. Relever les ta
 La matrice CI v0.9.8 vise six profils : aucun effet, chorus/écho, huit effets dans chacun des trois routages, huit effets avec bypass général. Sur MPC, vérifier également la mémorisation de chaque routage et du bypass après fermeture du projet, puis le retour du signal avec le bypass désactivé. À tester sur matériel.
 
 La v0.9.9 élargit la recette logicielle de sécurité A/B aux six tailles de buffers et porte la durée de chaque scénario combiné d'effets à trois secondes simulées. Ces tests hors ligne ne remplacent pas une session physique prolongée. Tester sauvegarde, réouverture et changements A/B pendant la session matérielle de 30 minutes.
+
+## Décision de publication
+Relever le commit du fichier PROVENANCE-RC.json et la version de firmware pour chaque essai. La RC1 est destinée exclusivement à l'évaluation. Ne pas déclarer la version commerciale validée avant approbation explicite du matériel, de l'interface et de l'écoute.

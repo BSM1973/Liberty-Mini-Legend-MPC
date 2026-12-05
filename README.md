@@ -268,3 +268,9 @@ Six workflows verts sur 7f06348e1ff912f1243001fc66eec8a11009f364 ; artifact 1592
 
 ## v0.9.9 — RELEASE CANDIDATE / FINAL QUALIFICATION
 Sécurité de sauvegarde A/B : 216 parcours (3 fréquences × 6 buffers × 12 cas), contre 36 précédemment. Endurance combinée des huit effets : 36 parcours de trois secondes simulées au lieu d'une, soit 108 secondes cumulées ; contrôle du bypass exact, réinitialisation et capacité mémoire inchangés. Dossier et cardinalités synchronisés. Aucun changement de DSP ou format d'état hors version. Les six workflows et la recette physique restent requis avant publication commerciale.
+
+### Validation v0.9.9
+Six workflows verts sur f190500e7296166d29eecf94275ed5d53a22d170 ; artifact 15929070160 disponible.
+
+## v1.0.0 RC1 — MASTER CONSOLIDATION
+Version numérique 1.0.0 réservée à l'évaluation RC1. Synchronisation de l'interface, du manifeste, du guide d'installation et de la recette physique. Ajout d'une provenance scellée (commit source, SDK épinglé, canal RC1 et indicateurs de non-approbation commerciale/physique/écoute). Contrôles de cohérence du paquet renforcés sans modifier les algorithmes DSP ni le format d'état. Six workflows requis ; aucune publication commerciale automatique. La recette physique et l'écoute restent ouvertes.

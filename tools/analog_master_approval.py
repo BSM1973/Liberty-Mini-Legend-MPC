@@ -17,7 +17,7 @@ def finite(rows, fields):
     assert all(math.isfinite(float(r[k])) for r in rows for k in fields), fields
 
 manifest = json.loads(Path("plugins/MiniLegend/plugin.json").read_text())
-assert manifest["version"] == "0.9.9", "Expected v0.9.9"
+assert manifest["version"] == "1.0.0", "Expected v1.0.0"
 gain = load("analog-gain-factory.csv")
 coverage(gain, ("host_rate", "program"), {(r,p) for r in RATES for p in range(201)})
 finite(gain, ("raw_delta_db","actual_gain_db","residual_db","peak_dbfs","waveform_error"))
@@ -118,6 +118,8 @@ result = {
     "professional_workflow": {"preset_cases":len(workflowpresets),"state_security_cases":len(statesecurity),"browser_cases":len(browser),"qlink_slots":len(qlinks),"cross_host_cases":len(workflowmaster),"software_only":True},
     "version": manifest["version"],
     "status": "software_checks_passed",
+    "release_channel": "RC1",
+    "commercial_release": False,
     "phase_0_6_authorized": True,
     "phase_0_7_authorized": True,
     "phase_0_8_authorized": True,

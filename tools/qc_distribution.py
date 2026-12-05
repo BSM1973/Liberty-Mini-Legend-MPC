@@ -1,6 +1,6 @@
 """Check package structure, then seal its payload with individual SHA-256 digests."""
 from pathlib import Path,PurePosixPath
-import hashlib,json,stat,unicodedata,zipfile,xml.etree.ElementTree as ET
+import hashlib,json,os,re,stat,subprocess,unicodedata,zipfile,xml.etree.ElementTree as ET
 p=Path("plugins/MiniLegend")
 archives=list((p/"dist").glob("*.zip"))
 assert len(archives)==1
@@ -9,6 +9,14 @@ folder="Liberty Music Software - VST - Liberty Mini Legend/"
 guide="Documentation/INSTALLATION-MPC.md"
 inventory="Documentation/INVENTAIRE-SHA256.json"
 receipt="Documentation/RECETTE-MPC.md"
+provenance="Documentation/PROVENANCE-RC.json"
+def git_head(path):
+ return subprocess.check_output(["git","-C",path,"rev-parse","HEAD"],text=True).strip()
+source_sha=git_head(".")
+sdk_sha=git_head("sdk")
+assert re.fullmatch(r"[0-9a-f]{40}",source_sha) and source_sha==os.environ["GITHUB_SHA"]
+assert sdk_sha=="e78bad508a305a92443758eb2bc8b428e9e7a687"
+provenance_data={"version":manifest["version"],"release_channel":"RC1","source_commit":source_sha,"sdk_commit":sdk_sha,"commercial_release":False,"physical_mpc_approved":False,"listening_approved":False}
 def members(z):
  files={}
  seen=set()
@@ -41,7 +49,7 @@ def strings(v):
   for x in v:yield from strings(x)
 with zipfile.ZipFile(archives[0],"a",zipfile.ZIP_DEFLATED) as z:
  files=members(z)
- assert inventory not in files and guide not in files
+ assert inventory not in files and guide not in files and provenance not in files
  # include_visual_qc.py already embeds the hardware acceptance checklist.
  assert receipt in files, "missing hardware acceptance checklist"
  assert z.read(receipt)==Path("docs/mpc-hardware-qualification.md").read_bytes(), "hardware checklist differs from source"
@@ -63,7 +71,9 @@ with zipfile.ZipFile(archives[0],"a",zipfile.ZIP_DEFLATED) as z:
  assert len(tui["pageData"]["tabs"])==13 and len(q["Screen Mode Q-Links"]["map"])==13
  for asset in set(x for x in strings(tui) if x.endswith(".png")):
   assert folder+"Plugin Skins/"+asset in files,asset
+ assert "v"+manifest["version"]+" RC1" in Path("docs/installation-mpc.md").read_text(encoding="utf-8").splitlines()[0]
  z.write(Path("docs/installation-mpc.md"),guide)
+ z.writestr(provenance,json.dumps(provenance_data,ensure_ascii=False,indent=2)+"\n")
  assert "Aucun résultat physique" in z.read(receipt).decode("utf-8")
  files=members(z)
  records=[record(z,n,files[n]) for n in sorted(files)]
@@ -71,6 +81,7 @@ with zipfile.ZipFile(archives[0],"a",zipfile.ZIP_DEFLATED) as z:
  z.writestr(inventory,json.dumps(payload,ensure_ascii=False,indent=2)+"\n")
 with zipfile.ZipFile(archives[0]) as z:
  files=members(z)
+ assert json.loads(z.read(provenance))==provenance_data
  saved=json.loads(z.read(inventory))
  assert saved["version"]==manifest["version"] and saved["algorithm"]=="SHA-256"
  assert set(files)-{inventory}=={r["path"] for r in saved["files"]}
