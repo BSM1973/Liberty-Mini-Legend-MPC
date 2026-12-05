@@ -1,0 +1,29 @@
+name: MPC Touchscreen 32-page evaluation
+on:
+  push:
+    branches: [fix/mpc-touchscreen-32-pages]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  layout:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pillow
+      - run: gh run download 47519028782 --repo "$GITHUB_REPOSITORY" --name Liberty-Mini-Legend-MPC-RC2-UI-HOTFIX1 --dir candidate
+      - name: Reflow exact physically working skin
+        run: |
+          python tools/touch_layout.py candidate/Liberty-Mini-Legend-v1.0.0-RC2-UI-HOTFIX1-MPC.zip touch
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Liberty-Mini-Legend-MPC-TOUCH32-EVALUATION
+          path: touch/*
+          if-no-files-found: error
