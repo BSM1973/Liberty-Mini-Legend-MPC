@@ -44,11 +44,14 @@ SKIN=PREFIX+"Plugin Skins/"
 INV="Documentation/INVENTAIRE-SHA256.json"
 BASE="1564fd8ddbe1ad5f8d81e036f75ad57ecd7ff6277825bebec83a603ddbc4dfc6"
 def sha(b):return hashlib.sha256(b).hexdigest()
-def reflow(tui,q,assets,numeric):
+def reflow(tui,q,assets,numeric,preset_names):
     pd=tui["pageData"]; old={t["tabName"]:t for t in pd["tabs"]}
     defs={x["key"]:x["value"] for x in pd["componentDefinitions"]["localComponentDefinitions"]}
     initial_defs=deepcopy(defs); newdefs={}; pages=[]; maps=[]; report=[]; graphics={}; previews={}; visual_report=[]
     choices={int(x['key'].split()[-1]):x['value'] for x in pd['replacementStrings']}
+    choices[486]=preset_names
+    for i in range(507,515):choices[i]=preset_names+['—']
+    choices[489]=[f'{i:02d}' for i in range(1,9)]
     def values(i):return choices.get(i) or numeric.get(i) or ['0']
     def value_size(i,w,h,maxsize=33):
         samples=values(i)
@@ -118,9 +121,10 @@ def reflow(tui,q,assets,numeric):
         im.paste(orig.crop((0,70,19,628)),(0,70))
         im.paste(orig.crop((1261,70,1280,628)),(1261,70))
         d=ImageDraw.Draw(im);d.rounded_rectangle((24,79,1256,619),radius=8,fill="#302b24",outline="#927951",width=2)
-        d.rounded_rectangle((702,12,956,61),radius=4,fill="#211e1a",outline="#927951")
-        d.text((829,24),title,font=font(fit(title,240,20)),fill="#e1be83",anchor="mm")
-        d.text((829,46),f"PAGE {sub+1}/{total}  ·  TOUCHE {bank+1}",font=font(13),fill="#d0bc99",anchor="mm")
+        d.rectangle((460,10,961,63),fill="#211e1a")
+        d.rounded_rectangle((473,12,956,61),radius=4,fill="#211e1a",outline="#927951")
+        d.text((714,25),title,font=font(fit(title,470,27)),fill="#e1be83",anchor="mm")
+        d.text((714,47),f"PAGE {sub+1}/{total}  ·  TOUCHE {bank+1}",font=font(16),fill="#d0bc99",anchor="mm")
         return im
     def child_by(children,n):return next((e for e in children if nm(e)==n),None)
     def resize_control(e,r):
@@ -234,7 +238,22 @@ def reflow(tui,q,assets,numeric):
     p="PRINCIPAL"
     groups=[("CONTRÔLEURS","CTRL",set(range(7))),("OSCILLATEURS","VCO",set(range(7,16))),("MIXEUR","MIX",set(range(16,22))|set(range(38,43))),("FILTRE ET CONTOURS","VCF/VCA",set(range(22,38)))]
     for j,(title,short,ids) in enumerate(groups):
-        page(p,title,short,0,j,4,selected(p,ids),extras(p) if j==3 else ())
+        if j==2:
+            # One physical column per mixer channel: large dial above its switch.
+            dials=selected(p,set(range(16,21)))
+            switches=selected(p,set(range(38,43)))
+            noise=selected(p,{21})
+            # Place the noise type beside the noise channel and leave generous height.
+            # Five matching columns, then a short full-width menu on the bottom.
+            custom=grid(dials,(34,89,1212,280),cols=5)+grid(switches,(34,379,1212,116),cols=5)+grid(noise,(34,505,1212,106),cols=1)
+            page(p,title,short,0,j,4,[],custom=custom)
+        elif j==0:
+            es=selected(p,ids);dials=[e for e in es if child_by(initial_defs[typ(e)]["componentsData"],"knob") is not None]
+            rest=[e for e in es if e not in dials]
+            custom=grid(dials,(34,89,1212,310),cols=len(dials))+grid(rest,(34,410,1212,201),cols=len(rest))
+            page(p,title,short,0,j,4,[],custom=custom)
+        else:
+            page(p,title,short,0,j,4,selected(p,ids),extras(p) if j==3 else ())
     p="LABO";cs=controls(p)
     page(p,"OSCILLATEURS ET CIRCUITS","CIRCUITS",1,0,2,cs[:8])
     page(p,"VOIX ET CONTOURS","VOIX",1,1,2,cs[8:])
@@ -282,7 +301,11 @@ def reflow(tui,q,assets,numeric):
         shorts=("CHORUS","ÉCHO","PHASER","FLANGER") if b==0 else ("SAT","EQ","COMP","LIMIT")
         for j in range(4):
             es=selected(p,{434,435}|set(range(starts[j],starts[j+1])))
-            page(p,names[j],shorts[j],4,b*4+j,8,es)
+            dials=[e for e in es if child_by(initial_defs[typ(e)]["componentsData"],"knob") is not None]
+            top=[e for e in es if e not in dials]
+            assert dials and top
+            custom=grid(top,(34,89,1212,147),cols=len(top))+grid(dials,(34,247,1212,364),cols=len(dials))
+            page(p,names[j],shorts[j],4,b*4+j,8,[],custom=custom)
     p="PRÉRÉGLAGES";custom=[]
     for j in range(8):
         x=40+(j//4)*414;y=94+(j%4)*126
@@ -302,10 +325,10 @@ def reflow(tui,q,assets,numeric):
     cs=controls(p)
     # Right-hand column: 7 large touch zones in two columns, four rows.
     custom.extend(grid(cs,(875,150,365,452),cols=2))
-    remaining=[e for e in extras(p) if nm(e) not in [f"presetRead{i}" for i in range(507,523)]]
-    for j,e in enumerate(remaining):
-        # Current preset and count labels placed in the right column top strip.
-        custom.append(direct(e,(875+(j%2)*181,83+(j//2)*22,176,22)))
+    for j,(label,readout) in enumerate((("countLabel","presetRead523"),("pageLabel","presetRead524"))):
+        x=875+j*181
+        custom.append(direct(next(e for e in extras(p) if nm(e)==label),(x,84,176,24)))
+        custom.append(direct(next(e for e in extras(p) if nm(e)==readout),(x,110,176,34)))
     page(p,"BIBLIOTHÈQUE DE SONS","SONS",5,0,4,[],custom=custom)
     p="RÉGLAGES";cs=controls(p)
     for j,(title,short) in enumerate((("RÉGLAGES DE JEU","JEU"),("MOTEURS ANALOGIQUES","MOTEURS"),("RÉGLAGES AVANCÉS","AVANCÉS"))):
@@ -357,6 +380,12 @@ def reflow(tui,q,assets,numeric):
                 canvas.alpha_composite(pic.resize((w,h),Image.Resampling.LANCZOS),(x,y))
             elif t=="Label":
                 txt=d.get("text") if d["type"]=="Text" else values(i if i is not None else 486)[0]
+                if i is not None and d["type"]=="Value":
+                    if 507<=i<=514:txt=preset_names[i-507]
+                    elif i==486:txt=preset_names[0]
+                    elif i==523:txt="201"
+                    elif i==524:txt="26"
+                    elif i==515:txt="★"
                 fs=int(d["textStyle"]["font"]["height"]);dd=ImageDraw.Draw(canvas);f=font(fs)
                 if f.getlength(txt)>w-2:fs=fit(txt,w,fs);f=font(fs)
                 dd.text((x+w/2,y+h/2),txt,font=f,fill="#fff1d2",anchor="mm")
@@ -400,7 +429,19 @@ def main():
     with io.StringIO(raw['Documentation/numeric-values.tsv'].decode('utf-8')) as fp:
         for row in csv.DictReader(fp,delimiter='\t'):numeric.setdefault(int(row['parameter']),set()).add(row['display'])
     numeric={k:sorted(v) for k,v in numeric.items()}
-    tui,q,graphics,report,previews=reflow(load(assets["TUI.json"]),load(assets["Q-Links.json"]),assets,numeric)
+    source=Path("plugins/MiniLegend/src/MiniLegend.cpp").read_text(encoding="utf-8")
+    def strings(pattern):
+        m=re.search(pattern,source);assert m,pattern
+        return re.findall(r'"([^"]*)"',m[1])
+    roots=strings(r'const char\* roots\[\]=\{([^}]+)\};')
+    colors=strings(r'const char\* colors\[\]=\{([^}]+)\};')
+    preset_names=strings(r'std::vector<std::string> names=\{([^}]+)\};')
+    m=re.search(r'const int counts\[\]=\{([^}]+)\};',source);assert m
+    counts=[int(x) for x in m[1].split(",")]
+    for cat,count in enumerate(counts):
+        for j in range(count-(cat<3)):preset_names.append(f"{colors[j%10]} {roots[cat]} {j//10+1}")
+    assert len(preset_names)==201
+    tui,q,graphics,report,previews=reflow(load(assets["TUI.json"]),load(assets["Q-Links.json"]),assets,numeric,preset_names)
     # Duplicate version keys on overlay data survive the ordered encoder.
     for pattern in (rb'"version"\s*:\s*2\s*,\s*"version"\s*:\s*1',rb'"version"\s*:\s*1\s*,\s*"version"\s*:\s*1'):
         assert re.search(pattern,tui),pattern
