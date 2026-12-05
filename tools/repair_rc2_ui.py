@@ -3,6 +3,7 @@ Preserve ordered JSON and duplicate overlay version keys; preserve DSP binaries.
 Output is an evaluation repair, not the previously certified RC2 archive.
 """
 import argparse
+from copy import copy
 import hashlib
 import json
 from pathlib import Path
@@ -80,7 +81,7 @@ def repair(source,destination,repair_commit):
         with zipfile.ZipFile(output,"w",zipfile.ZIP_DEFLATED) as dst:
             for info in src.infolist():
                 if info.filename==INV: continue
-                dst.writestr(info,patched if info.filename==TUI else src.read(info))
+                dst.writestr(copy(info),patched if info.filename==TUI else src.read(info))
             dst.writestr(NOTE,note_bytes)
             dst.writestr(INV,json.dumps(inv,ensure_ascii=False,indent=2)+"\n")
         with zipfile.ZipFile(output) as dst:
