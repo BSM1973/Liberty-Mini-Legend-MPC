@@ -256,3 +256,9 @@ Cinq FX QA #14 verts, build principal #91 arrêté au contrôle final du paquet 
 
 ## v0.9.7 — RELEASE CANDIDATE / FULL EFFECTS STATE
 Base #93 et cinq FX QA #15 verts, SHA 6eb607576af4e936140c5ccc8d281b4d758be237, artifact 15888302772 disponible. Extension de la matrice croisée de 108 à 162 parcours : troisième profil avec huit effets actifs, contrôle de 14 modes et huit mélanges après restauration. Cardinalités du dossier et du ZIP alignées. Ajout de la fiche de recette physique actualisée au ZIP et à l'inventaire SHA-256. Aucun changement de DSP ou format d'état hors version, aucun résultat physique déclaré. Six workflows requis avant v0.9.8. Distribution d'évaluation uniquement.
+
+### Correctif CI v0.9.7 — validation
+Six workflows verts sur 4437307cc3fe1ba8a9f494f35b0da9cc97225ba0 ; artifact 15922622544 disponible. La fiche de recette est vérifiée contre la source et incluse une seule fois dans le ZIP scellé.
+
+## v0.9.8 — RELEASE CANDIDATE / ADVANCED STABILITY
+Extension de 162 à 324 parcours interfréquences et interbuffers : six profils (sec, chorus/écho, chaîne complète dans chacun des trois routages, chaîne complète en bypass). Vérification explicite des modes source avant sérialisation, conservation de toutes les assertions de restauration, audio et isolation. Cardinalités du rapport et du paquet alignées, version synchronisée. Aucun changement de DSP ni du format de sauvegarde hors version. Validation des six workflows requise avant la suite ; résultats physiques toujours ouverts.
