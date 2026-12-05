@@ -1,0 +1,27 @@
+name: MPC v1.0.0 FINAL delivery
+on:
+  push:
+    branches: [release/v1.0.0-final]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  final:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pillow
+      - run: gh run download 47543472783 --repo "$GITHUB_REPOSITORY" --name Liberty-Mini-Legend-MPC-TOUCH-PRO-31 --dir candidate
+      - run: python tools/final_delivery.py candidate/Liberty-Mini-Legend-MPC-TOUCH-PRO-31.zip release/Liberty-Mini-Legend-MPC-v1.0.0-FINAL.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Liberty-Mini-Legend-MPC-v1.0.0-FINAL
+          path: release/*.zip
+          if-no-files-found: error
