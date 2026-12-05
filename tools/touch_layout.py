@@ -1,8 +1,8 @@
 """Reflow the working MPC native skin into 32 tactile pages, preserving bindings."""
 from copy import deepcopy
-import json,re,hashlib,zipfile,argparse
+import json,re,hashlib,zipfile,argparse,csv,math
 from pathlib import Path
-from PIL import Image,ImageDraw,ImageFont
+from PIL import Image,ImageDraw,ImageFont,ImageFilter
 import io
 class Obj(dict):
     def __init__(self,pairs=()):
@@ -44,10 +44,68 @@ SKIN=PREFIX+"Plugin Skins/"
 INV="Documentation/INVENTAIRE-SHA256.json"
 BASE="1564fd8ddbe1ad5f8d81e036f75ad57ecd7ff6277825bebec83a603ddbc4dfc6"
 def sha(b):return hashlib.sha256(b).hexdigest()
-def reflow(tui,q,assets):
+def reflow(tui,q,assets,numeric):
     pd=tui["pageData"]; old={t["tabName"]:t for t in pd["tabs"]}
     defs={x["key"]:x["value"] for x in pd["componentDefinitions"]["localComponentDefinitions"]}
-    initial_defs=deepcopy(defs); newdefs={}; pages=[]; maps=[]; report=[]; graphics={}
+    initial_defs=deepcopy(defs); newdefs={}; pages=[]; maps=[]; report=[]; graphics={}; previews={}; visual_report=[]
+    choices={int(x['key'].split()[-1]):x['value'] for x in pd['replacementStrings']}
+    def values(i):return choices.get(i) or numeric.get(i) or ['0']
+    def value_size(i,w,h,maxsize=33):
+        samples=values(i)
+        size=min(maxsize,int(h*.83))
+        while size>12 and max(font(size).getlength(x) for x in samples)>w-12:size-=1
+        return size
+    def asset(name,im):
+        if name not in graphics:graphics[name]=png(im)
+        return name
+    def make_label(text,w,h):
+        name='T3-label-'+sha(f'{text}|{w}|{h}'.encode())[:16]+'.png'
+        if name not in graphics:
+            im=Image.new('RGBA',(w,h));d=ImageDraw.Draw(im)
+            fs=fit(text,w-8,min(32,h-6))
+            d.text((w/2,h/2),text,font=font(fs),fill='#f4e3bf',anchor='mm')
+            asset(name,im)
+        return name
+    def image_data(e,file):
+        e['componentData']['type']='Image';e['componentData']['data']={'version':2,'imageType':'Regular','colour':'0','image':file}
+    def artwork(e,text,r):
+        w,h=r[2:];image_data(e,make_label(text,w,h));move(e,r)
+    def knob_strip(original,w,h,frames):
+        # Cap total strip height for texture compatibility; keep all six discrete positions.
+        n=frames if frames<=6 else min(frames, max(2, 16000//h))
+        file=f'T3-{original[:-4]}-{w}x{h}-{n}.png'
+        if file not in graphics:
+            src=Image.open(io.BytesIO(assets[original])).convert('RGBA');fh=src.height//frames
+            strip=Image.new('RGBA',(w,h*n))
+            for k in range(n):
+                j=round(k*(frames-1)/max(1,n-1));im=src.crop((0,j*fh,src.width,(j+1)*fh)).resize((w,h),Image.Resampling.LANCZOS)
+                strip.paste(im,(0,k*h))
+            asset(file,strip)
+        return file,n
+    def switch_face(w,h,state):
+        file=f'T3-switch-{w}x{h}-{state}.png'
+        if file not in graphics:
+            im=Image.new('RGBA',(w,h));d=ImageDraw.Draw(im)
+            d.rounded_rectangle((1,1,w-2,h-2),radius=max(6,h//9),fill='#191714',outline='#be9a61',width=3)
+            d.rounded_rectangle((8,8,w-9,h-9),radius=max(4,h//12),fill='#b7732e' if state else '#39342b',outline='#6c5636',width=2)
+            r=max(6,min(h//8,w//13));cx=18+r;cy=h//2
+            d.ellipse((cx-r,cy-r,cx+r,cy+r),fill='#ffe4a0' if state else '#74604a',outline='#1e1a15',width=2)
+            t='ON' if state else 'OFF';d.text((w*.58,h/2),t,font=font(fit(t,int(w*.62),min(36,h//2))),fill='#fff2d6',anchor='mm')
+            asset(file,im)
+        return file
+    def selector_face(w,h,menu):
+        file=f'T3-selector-{int(menu)}-{w}x{h}.png'
+        if file not in graphics:
+            im=Image.new('RGBA',(w,h));d=ImageDraw.Draw(im);reserve=min(50,max(32,w//5))
+            d.rounded_rectangle((1,1,w-2,h-2),radius=8,fill='#191714',outline='#c0a16c',width=3)
+            d.rounded_rectangle((6,6,w-7,h-7),radius=5,outline='#534837',width=1)
+            x=w-reserve;d.line((x,8,x,h-9),fill='#927951',width=2)
+            cx=x+reserve/2;cy=h/2
+            if menu:d.line((cx-9,cy-5,cx,cy+5,cx+9,cy-5),fill='#f0dbaf',width=4)
+            else:
+                d.ellipse((cx-10,cy-10,cx+10,cy+10),outline='#f0dbaf',width=2);d.line((cx,cy,cx+5,cy-7),fill='#f0dbaf',width=3)
+            asset(file,im)
+        return file,min(50,max(32,w//5))
     def entries(p):return old[p]["componentDefinition"]["componentsData"]
     def controls(p):return [e for e in entries(p) if focus(e) and typ(e) in defs and not cond(e)]
     def extras(p):return [e for e in entries(p) if not focus(e) and nm(e)!="headerPatch"]
@@ -66,36 +124,48 @@ def reflow(tui,q,assets):
         return im
     def child_by(children,n):return next((e for e in children if nm(e)==n),None)
     def resize_control(e,r):
-        e=deepcopy(e); oldtype=typ(e); d=deepcopy(initial_defs[oldtype]); x,y,w,h=r
-        cs=d["componentsData"]; ring=child_by(cs,"focus"); k=child_by(cs,"knob"); name=child_by(cs,"name"); value=child_by(cs,"value"); sw=child_by(cs,"switch"); face=child_by(cs,"face")
+        e=deepcopy(e);oldtype=typ(e);d=deepcopy(initial_defs[oldtype]);x,y,w,h=r
+        cs=d["componentsData"];ring=child_by(cs,"focus");k=child_by(cs,"knob");name=child_by(cs,"name");value=child_by(cs,"value");sw=child_by(cs,"switch");face=child_by(cs,"face")
         assert name is not None,oldtype
+        i=bind(e)[0];title=dat(name)["text"]
+        # Real label image, in its own region below the graphic. Value remains live.
         if ring:move(ring,(0,0,w,h))
-        # Standardize the mixer dial, preserving its actual parameter and actions.
+        label_h=min(44,max(28,round(h*.19)))
         if k is not None:
-            film=dat(k)["filmStrip"]
-            if film in ("knob_small.png","knob.png"):dat(k)["filmStrip"]="knob_large.png"
-            if film=="wave.png":
-                hh=min(h-30,138);ww=min(w-12,round(hh*62/80))
-            else:hh=ww=min(h-52 if value else h-28,132,w-20)
-            move(k,((w-ww)//2,2,ww,hh))
-            move(name,(4,hh+3,w-8,25))
-            labelsize(name,fit(dat(name).get("text",""),w-8,19))
+            v_h=min(42,max(23,round(h*.17))) if value else 0
+            area_h=h-label_h-v_h-14
+            film=dat(k)["filmStrip"];frames=dat(k)["numFrames"]
+            if film in ("knob_small.png","knob.png","knob_large.png"):film="knob_lab.png"
+            ratio=62/80 if film=="wave.png" else 1
+            hh=min(area_h,int((w-16)/ratio));ww=round(hh*ratio)
+            # No fixed 132 px cap. Size is calculated from available space.
+            top=max(4,(area_h-hh)//2+4)
+            file,n=knob_strip(film,ww,hh,frames)
+            dat(k)["filmStrip"]=file;dat(k)["numFrames"]=n
+            move(k,((w-ww)//2,top,ww,hh))
+            label_y=top+hh+3
+            artwork(name,title,(4,label_y,w-8,label_h))
             if value:
-                move(value,(4,hh+28,w-8,24));labelsize(value,min(22,max(15,round(dat(value)["textStyle"]["font"]["height"]*1.35))))
+                move(value,(5,label_y+label_h,w-10,v_h))
+                labelsize(value,value_size(i,w-10,v_h));dat(value)["textStyle"]["font"]["style"]="Bold"
         elif sw is not None:
-            hh=min(h-32,68);ww=min(w-12,hh*2)
-            move(sw,((w-ww)//2,3,ww,hh));move(name,(4,hh+5,w-8,26));labelsize(name,fit(dat(name).get("text",""),w-8,20))
+            hh=min(h-label_h-12,round(w*.48));ww=min(w-14,round(hh*2.35))
+            top=max(4,(h-label_h-hh-10)//2)
+            move(sw,((w-ww)//2,top,ww,hh))
+            dat(sw)["onImage"]=switch_face(ww,hh,True);dat(sw)["offImage"]=switch_face(ww,hh,False)
+            artwork(name,title,(4,top+hh+5,w-8,label_h))
         elif face is not None:
-            hh=min(62,h-35);ww=min(w-14,270)
-            move(name,(4,2,w-8,29));labelsize(name,fit(dat(name).get("text",""),w-8,20))
-            move(face,((w-ww)//2,34,ww,hh))
+            hh=min(h-label_h-13, max(60,round(h*.60)));ww=w-14
+            top=max(4,(h-label_h-hh-10)//2)
+            menu=oldtype.endswith("_menu") or "selector_menu" in dat(face).get("image","")
+            file,reserve=selector_face(ww,hh,menu)
+            move(face,(7,top,ww,hh));dat(face)["image"]=file
+            artwork(name,title,(4,top+hh+5,w-8,label_h))
             if value:
-                oldw=box(value)[2];oldh=box(value)[3]
-                move(value,((w-ww)//2+5,34,ww-35,hh))
-                fs=dat(value)["textStyle"]["font"]["height"]
-                labelsize(value,max(11,min(23,round(fs*min((ww-35)/oldw,hh/oldh)))))
+                move(value,(13,top+4,ww-reserve-10,hh-8))
+                labelsize(value,value_size(i,ww-reserve-10,hh-8));dat(value)["textStyle"]["font"]["style"]="Bold"
         else:raise AssertionError(oldtype)
-        newtype="touch_"+oldtype+"_"+str(w)+"_"+str(h)
+        newtype="touch3_"+oldtype+"_"+str(w)+"_"+str(h)
         newdefs[newtype]=d
         e["componentData"]["type"]=newtype
         move(e,r)
@@ -104,16 +174,27 @@ def reflow(tui,q,assets):
         e=deepcopy(e);ow=box(e)[2];oh=box(e)[3];move(e,r)
         if typ(e)=="Label":
             fs=dat(e)["textStyle"]["font"]["height"]
-            labelsize(e,max(11,min(24,round(fs*min(r[2]/ow,r[3]/oh)))))
+            if dat(e).get('type')=='Text':
+                artwork(e,dat(e).get('text',''),r)
+            else:
+                labelsize(e,value_size(bind(e)[0] if bind(e) else 486,r[2],r[3],32));dat(e)['textStyle']['font']['style']='Bold'
         return e
     def grid(es,area,cols=None):
         n=len(es)
         if not n:return []
-        cols=cols or (3 if n<=6 else 4 if n<=16 else 5)
+        # Balanced rows fill the entire width, including the final row.
+        # Dense matrix uses four 4-control rows; other banks use 1–3 rows.
+        cols=cols or (n if n<=4 else math.ceil(n/2) if n<=12 else math.ceil(n/3))
         rows=(n+cols-1)//cols;x,y,w,h=area
-        gap=10;cw=(w-(cols-1)*gap)//cols;ch=(h-(rows-1)*gap)//rows
+        gap=9;ch=(h-(rows-1)*gap)//rows
         assert ch>=100,(n,area,cols,ch)
-        return [resize_control(e,(x+(i%cols)*(cw+gap),y+(i//cols)*(ch+gap),cw,ch)) for i,e in enumerate(es)]
+        result=[];offset=0
+        for row in range(rows):
+            count=n//rows+(row<n%rows)
+            for col in range(count):
+                left=x+round(col*(w+gap)/count);right=x+round((col+1)*(w+gap)/count)-gap
+                result.append(resize_control(es[offset],(left,y+row*(ch+gap),right-left,ch)));offset+=1
+        return result
     def simple_extras(es):
         if not es:return []
         # Each readout occupies its own unobstructed slot in a dedicated strip.
@@ -126,7 +207,7 @@ def reflow(tui,q,assets):
         for state in ("focussed","unfocussed"):root["backgroundData"][state]["image"]=fname
         im=bg(src,title,bank,sub,total)
         # A fresh layout with an explicit larger hit area. Native actions and handles are untouched.
-        result=custom if custom is not None else grid(es,(40,146 if read else 92,1200,460 if read else 514),cols)+simple_extras(read)
+        result=custom if custom is not None else grid(es,(34,146 if read else 89,1212,465 if read else 522),cols)+simple_extras(read)
         header=next(e for e in entries(src) if nm(e)=="headerPatch")
         result.append(direct(header,(972,32,270,24)))
         root["componentsData"]=result
@@ -138,7 +219,16 @@ def reflow(tui,q,assets):
         assert len(qids)<=16,(title,qids)
         qmap={f"Q-Link {i+1}":qids[i] if i<len(qids) else -1 for i in range(16)}
         maps.append({"Tab":bank+1,"SubTab":sub+1,"Bank Direction":"RowTopDown","Q-Links":qmap})
-        pages.append(t);graphics[fname]=png(im)
+        pages.append(t)
+        # Paint panel divisions at actual control bounds. Conditional editors share one panel per slot.
+        draw=ImageDraw.Draw(im);seen=set()
+        for e in result:
+            if not focus(e):continue
+            x,y,w,h=box(e)
+            if (x,y,w,h) in seen:continue
+            seen.add((x,y,w,h));draw.rounded_rectangle((x,y,x+w-1,y+h-1),radius=7,fill='#211e1a',outline='#69573e',width=2)
+            draw.line((x+9,y+3,x+w-10,y+3),fill='#9d8055',width=1)
+        graphics[fname]=png(im)
         hit=[box(e) for e in result if focus(e)]
         report.append({"title":title,"tab":short,"bank":bank,"sub":sub,"focusable":len(hit),"minimum_width":min(r[2] for r in hit),"minimum_height":min(r[3] for r in hit),"qlinks":len(qids)})
     p="PRINCIPAL"
@@ -172,8 +262,15 @@ def reflow(tui,q,assets):
                 ix=k-j*8;x=40+(ix%4)*302;y=91+(ix//4)*105
                 button=next(e for e in entries(p) if nm(e)==f"stepSelect{k}")
                 marker=next(e for e in entries(p) if nm(e)==f"arpMarker{k}")
-                custom.append(direct(button,(x,y,286,94)))
-                custom.append(direct(marker,(x+8,y+56,270,30)))
+                be=direct(button,(x,y,286,94))
+                for key,state in (("onImage",True),("offImage",False)):
+                    file=f"T3-step-{b*16+k+1}-{state}.png"
+                    im=Image.new("RGBA",(286,94));dd=ImageDraw.Draw(im)
+                    dd.rounded_rectangle((1,1,284,92),radius=8,fill="#9a612c" if state else "#302b24",outline="#d3ab6e",width=3)
+                    dd.text((143,29),f"PAS {b*16+k+1:02d}",font=font(30),fill="#fff1d2",anchor="mm")
+                    asset(file,im);dat(be)[key]=file
+                custom.append(be)
+                custom.append(direct(marker,(x+8,y+52,270,35)))
                 group=[e for e in entries(p) if cond(e) and f"IndexedEnabling/{k}/16/Parameter 432" in cond(e)]
                 assert len(group)==6,(p,k,len(group))
                 custom.extend(grid(group,(40,307,1200,299),cols=3))
@@ -190,14 +287,21 @@ def reflow(tui,q,assets):
     for j in range(8):
         x=40+(j//4)*414;y=94+(j%4)*126
         row=next(e for e in entries(p) if nm(e)==f"presetRow{j}")
-        custom.append(direct(row,(x,y,400,110)))
+        be=direct(row,(x,y,400,110))
+        for key,state in (("onImage",True),("offImage",False)):
+            file=f"T3-preset-row-{j}-{state}.png"
+            im=Image.new("RGBA",(400,110));dd=ImageDraw.Draw(im)
+            dd.rounded_rectangle((1,1,398,108),radius=8,fill="#795326" if state else "#302b24",outline="#c4a26c",width=3)
+            dd.line((345,8,345,102),fill="#927951",width=2)
+            asset(file,im);dat(be)[key]=file
+        custom.append(be)
         for i,dx,w in ((507+j,15,328),(515+j,351,38)):
             lab=next(e for e in entries(p) if nm(e)==f"presetRead{i}")
             custom.append(direct(lab,(x+dx,y+21,w,66)))
     # Seven browser controls, including current preset, category and A/B, plus counts.
     cs=controls(p)
     # Right-hand column: 7 large touch zones in two columns, four rows.
-    custom.extend(grid(cs,(875,150,365,442),cols=2))
+    custom.extend(grid(cs,(875,150,365,452),cols=2))
     remaining=[e for e in extras(p) if nm(e) not in [f"presetRead{i}" for i in range(507,523)]]
     for j,e in enumerate(remaining):
         # Current preset and count labels placed in the right column top strip.
@@ -234,7 +338,57 @@ def reflow(tui,q,assets):
     # Keep overlay definitions byte-semantically intact, discard old unused custom controls.
     pd["componentDefinitions"]["localComponentDefinitions"]=[{"key":k,"value":v} for k,v in initial_defs.items() if k in ("knob overlay","menu overlay")]+[{"key":k,"value":v} for k,v in newdefs.items()]
     pd["tabs"]=pages;q["Screen Mode Q-Links"]["map"]=maps
-    return enc(tui),enc(q),graphics,report
+    # Offline composition uses exact generated backgrounds, art and widget bounds.
+    # Values are representative strings, not a claim about the physical host's font.
+    def getim(name):return Image.open(io.BytesIO(graphics.get(name,assets.get(name)))).convert("RGBA")
+    def draw_tree(canvas,es,origin=(0,0),parent_id=None):
+        for e in es:
+            if cond(e) and not re.search(r"IndexedEnabling/0/16",cond(e)[0]) and not re.search(r"IndexedEnabling/8/16",cond(e)[0]):continue
+            x,y,w,h=box(e);x+=origin[0];y+=origin[1];t=typ(e);d=dat(e);i=bind(e)[0] if bind(e) else parent_id
+            if t in newdefs:
+                draw_tree(canvas,newdefs[t]["componentsData"],(x,y),i)
+            elif t=="Focus":continue
+            elif t in ("Image","Knob","Button","Meter"):
+                file=d.get("image") if t=="Image" else d.get("filmStrip") if t=="Knob" else d.get("offImage") if t=="Button" else d.get("inactiveImage")
+                if not file:continue
+                pic=getim(file)
+                if t=="Knob":
+                    fh=pic.height//d["numFrames"];k=d["numFrames"]//2;pic=pic.crop((0,k*fh,pic.width,(k+1)*fh))
+                canvas.alpha_composite(pic.resize((w,h),Image.Resampling.LANCZOS),(x,y))
+            elif t=="Label":
+                txt=d.get("text") if d["type"]=="Text" else values(i if i is not None else 486)[0]
+                fs=int(d["textStyle"]["font"]["height"]);dd=ImageDraw.Draw(canvas);f=font(fs)
+                if f.getlength(txt)>w-2:fs=fit(txt,w,fs);f=font(fs)
+                dd.text((x+w/2,y+h/2),txt,font=f,fill="#fff1d2",anchor="mm")
+            elif t=="Plotter":
+                dd=ImageDraw.Draw(canvas);dd.rectangle((x,y,x+w-1,y+h-1),fill="#191714",outline="#80694a")
+                dd.line((x+3,y+h-5,x+w*.25,y+5,x+w*.45,y+h*.6,x+w*.75,y+h*.6,x+w-4,y+h-5),fill="#d7a765",width=2)
+    for t,r in zip(pages,report):
+        fname=f'TOUCH-{r["bank"]+1}-{r["sub"]+1}.png'
+        canvas=getim(fname)
+        # Select first step editor of this particular subpage for previews.
+        es=t["componentDefinition"]["componentsData"]
+        c=[cond(e)[0] for e in es if cond(e)]
+        if c:
+            first=c[0]
+            es=[e for e in es if not cond(e) or cond(e)[0]==first]
+        draw_tree(canvas,es)
+        previews[f'{r["bank"]+1:02d}-{r["sub"]+1:02d}.png']=png(canvas.convert("RGB"))
+        actual=[]
+        for e in es:
+            if typ(e) not in newdefs:continue
+            children=newdefs[typ(e)]["componentsData"]
+            name=child_by(children,"name");art=child_by(children,"knob") or child_by(children,"switch") or child_by(children,"face")
+            ax,ay,aw,ah=box(art);lx,ly,lw,lh=box(name)
+            assert ly>=ay+ah+2,(r["title"],nm(e),"label overlaps graphic")
+            if typ(art)=="Knob":
+                image=getim(dat(art)["filmStrip"]);assert image.size==(aw,ah*dat(art)["numFrames"])
+            else:
+                file=dat(art).get("offImage") or dat(art).get("image");assert getim(file).size==(aw,ah)
+            actual.append({"parameter":bind(e)[0],"graphic":typ(art),"width":aw,"height":ah,"label_height":lh})
+        r["actual_graphics"]=actual
+        r["layout_preview"]=fname
+    return enc(tui),enc(q),graphics,report,previews
 def main():
     p=argparse.ArgumentParser();p.add_argument("source",type=Path);p.add_argument("output",type=Path);a=p.parse_args()
     assert sha(a.source.read_bytes())==BASE
@@ -242,7 +396,11 @@ def main():
         assert z.testzip() is None
         raw={n:z.read(n) for n in z.namelist() if not n.endswith("/")}
     assets={n[len(SKIN):]:v for n,v in raw.items() if n.startswith(SKIN)}
-    tui,q,graphics,report=reflow(load(assets["TUI.json"]),load(assets["Q-Links.json"]),assets)
+    numeric={}
+    with io.StringIO(raw['Documentation/numeric-values.tsv'].decode('utf-8')) as fp:
+        for row in csv.DictReader(fp,delimiter='\t'):numeric.setdefault(int(row['parameter']),set()).add(row['display'])
+    numeric={k:sorted(v) for k,v in numeric.items()}
+    tui,q,graphics,report,previews=reflow(load(assets["TUI.json"]),load(assets["Q-Links.json"]),assets,numeric)
     # Duplicate version keys on overlay data survive the ordered encoder.
     for pattern in (rb'"version"\s*:\s*2\s*,\s*"version"\s*:\s*1',rb'"version"\s*:\s*1\s*,\s*"version"\s*:\s*1'):
         assert re.search(pattern,tui),pattern
@@ -250,16 +408,21 @@ def main():
     raw.update({SKIN+n:v for n,v in graphics.items()})
     raw["Documentation/TOUCH-32-QA.json"]=enc({"base_sha256":BASE,"pages":report,"physical_mpc_approved":False,"commercial_release":False})
     # Prior qualification files describe the base archive, not this new native layout.
-    raw["Documentation/TOUCH-32-README.txt"]=("Évaluation tactile : 32 pages. Binaires DSP inchangés. Les rapports visuels de la RC2 décrivent l'ancienne interface. Nouvelle validation physique indispensable. Les pages sont accessibles par pressions successives sur les six touches de fonction.\n").encode()
+    raw["Documentation/TOUCH-32-README.txt"]=("TOUCH PRO : 32 pages reconstruites, graphismes à leur taille native, titres sous les commandes. Binaires DSP inchangés. Les aperçus TOUCH-PRO sont des compositions hors ligne ; les rapports RC2 décrivent l'ancienne interface. Nouvelle validation physique indispensable.\n").encode()
+    raw.update({'Documentation/TOUCH-PRO/'+n:b for n,b in previews.items()})
     inv=json.loads(raw[INV]);inv["files"]=[{"path":n,"size":len(v),"sha256":sha(v)} for n,v in sorted(raw.items()) if n!=INV];raw[INV]=enc(inv)
     a.output.mkdir(parents=True,exist_ok=True)
-    dest=a.output/"Liberty-Mini-Legend-v1.0.0-TOUCH32-EVALUATION.zip"
+    dest=a.output/"Liberty-Mini-Legend-v1.0.0-TOUCH-PRO-EVALUATION.zip"
     with zipfile.ZipFile(dest,"w",zipfile.ZIP_DEFLATED) as z:
         for n,v in raw.items():z.writestr(n,v)
     with zipfile.ZipFile(dest) as z:
         assert z.testzip() is None
         for r in inv["files"]:assert sha(z.read(r["path"]))==r["sha256"]
     (a.output/"TOUCH-32-QA.json").write_bytes(raw["Documentation/TOUCH-32-QA.json"])
+    previewdir=a.output/"PREVIEWS-32";previewdir.mkdir(exist_ok=True)
+    for n,b in previews.items():(previewdir/n).write_bytes(b)
+    for r in report:
+        print("GRAPHICS",r["title"],[(x["graphic"],x["width"],x["height"]) for x in r["actual_graphics"]])
     print("PASS 32 tabs, original parameter coverage and conditional editor bindings, touch hit areas, Q-Links, ZIP inventory")
     print("Touch areas:",[(r["title"],r["minimum_width"],r["minimum_height"]) for r in report])
     print("SHA256:",sha(dest.read_bytes()))
