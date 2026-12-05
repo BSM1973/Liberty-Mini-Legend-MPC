@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "source_commit": "2275cbfe3dc1a027f8ce02dcd5a5292a3f1928e1",
+  "artifact_id": 15929999638,
+  "archive_sha256": "80361e14cb47de07d8032fa14a963a09fb5574b62f17578e38c00bf9c0031c64",
+  "device_model": null,
+  "firmware": null,
+  "architecture": null,
+  "test_date": null,
+  "tester": null,
+  "host_configuration": {
+    "sample_rate_hz": null,
+    "buffer_samples": null,
+    "mode": null,
+    "notes": null
+  },
+  "tests": [
+    {
+      "id": "H01",
+      "domain": "Installation",
+      "criterion": "Reconnaissance du plugin et chargement d'un programme Init",
+      "result": "not_tested",
+      "observations": null,
+      "evidence": []
+    },
+    {
+      "id": "H02",
+      "domain": "Interface",
+      "criterion": "13 pages, accents, valeurs longues, zéro texte tronqué ou chevauchement",
+      "result": "not_tested",
+      "observations": null,
+      "evidence": []
+    },
+    {
+      "id": "H03",
+      "domain": "Q-Links",
+      "criterion": "Correspondance de chaque banque physique avec les commandes affichées",
+      "result": "not_tested",
+      "observations": null,
+      "evidence": []
+    },
+    {
+      "id": "H04",
+      "domain": "Synthèse",
+      "criterion": "3 VCO, six positions, filtre, mixeur, enveloppes, modulations ; son stable",
+      "result": "not_tested",
+      "observations": null,
+      "evidence": []
+    },
+    {
+      "id": "H05",
+      "domain": "Presets",
+      "criterion": "Parcourir les 201 presets, vérifier chargement, favoris et A/B",
+      "result": "not_tested",
+      "observations": null,
+      "evidence": []
+    },
+    {
+      "id": "H06",
+      "domain": "Arpégiateur",
+      "criterion": "32 pas, 100 motifs, tempo, start/stop, aucune note bloquée",
+      "result": "not_tested",
+      "observations": null,
+      "evidence": []
+    },
+    {
+      "id": "H07",
+      "domain": "Effets",
+      "criterion": "8 effets, 3 routages, bypass et queues d'écho, absence de clic anormal",
+      "result": "not_tested",
+      "observations": null,
+      "evidence": []
+    },
+    {
+      "id": "H08",
+      "domain": "Sauvegarde",
+      "criterion": "Sauvegarder et rouvrir le projet, redémarrer, comparer les réglages",
+      "result": "not_tested",
+      "observations": null,
+      "evidence": []
+    },
+    {
+      "id": "H09",
+      "domain": "MIDI",
+      "criterion": "Pads, clavier externe si disponible, pitch bend, modulation et sustain selon les fonctions existantes",
+      "result": "not_tested",
+      "observations": null,
+      "evidence": []
+    },
+    {
+      "id": "H10",
+      "domain": "Endurance",
+      "criterion": "30 minutes minimum avec changement de presets et pages ; relever décrochages, CPU si disponible, crashs",
+      "result": "not_tested",
+      "observations": null,
+      "evidence": []
+    },
+    {
+      "id": "H11",
+      "domain": "Écoute",
+      "criterion": "Comparaison à niveau égalisé, absence de défaut audible ; observations de fidélité distinctes",
+      "result": "not_tested",
+      "observations": null,
+      "evidence": []
+    }
+  ],
+  "duration_minutes": null,
+  "unresolved_anomalies": [],
+  "physical_mpc_approved": false,
+  "listening_approved": false,
+  "commercial_release": false
+}
