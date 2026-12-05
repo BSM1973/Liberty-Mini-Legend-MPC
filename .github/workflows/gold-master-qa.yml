@@ -1,0 +1,21 @@
+name: Gold Master independent verification QA
+on:
+  push:
+    branches: [qa/gold-master-preparation]
+permissions:
+  contents: read
+jobs:
+  verify:
+    name: Gold QA / ${{ matrix.group }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [valid, integrity, inventory, provenance, approval, binary]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tests/gold_candidate_verifier.py ${{ matrix.group }}
