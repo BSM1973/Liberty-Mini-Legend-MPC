@@ -1,7 +1,7 @@
 name: Liberty Mini Legend MPC
 on:
   push:
-    branches: [main]
+    branches: [main, qa/rc2-final-master]
   workflow_dispatch:
 permissions:
   contents: read
@@ -354,6 +354,6 @@ jobs:
       - run: python tools/qc_package.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Liberty-Mini-Legend-MPC-v1.0.0-RC1-EVALUATION
+          name: Liberty-Mini-Legend-MPC-v1.0.0-RC2-EVALUATION
           path: plugins/MiniLegend/dist/*.zip
           if-no-files-found: error

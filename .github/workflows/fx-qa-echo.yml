@@ -1,7 +1,7 @@
 name: FX QA - Écho à bande
 on:
   push:
-    branches: [main]
+    branches: [main, qa/rc2-final-master]
     paths:
       - 'plugins/MiniLegend/**'
       - 'tests/**'

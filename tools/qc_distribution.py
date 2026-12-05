@@ -16,10 +16,11 @@ source_sha=git_head(".")
 sdk_sha=git_head("sdk")
 assert re.fullmatch(r"[0-9a-f]{40}",source_sha) and source_sha==os.environ["GITHUB_SHA"]
 assert sdk_sha=="e78bad508a305a92443758eb2bc8b428e9e7a687"
-provenance_data={"version":manifest["version"],"release_channel":"RC1","source_commit":source_sha,"sdk_commit":sdk_sha,"commercial_release":False,"physical_mpc_approved":False,"listening_approved":False}
+provenance_data={"version":manifest["version"],"release_channel":"RC2","source_commit":source_sha,"sdk_commit":sdk_sha,"commercial_release":False,"physical_mpc_approved":False,"listening_approved":False}
 def members(z):
  files={}
  seen=set()
+ regular=set()
  for info in z.infolist():
   n=info.filename
   parts=n.rstrip("/").split("/")
@@ -30,9 +31,16 @@ def members(z):
   key=unicodedata.normalize("NFC",n.rstrip("/")).casefold()
   assert key not in seen,("duplicate archive member",n)
   seen.add(key)
+  mode=stat.S_IFMT(info.external_attr>>16)
   assert not stat.S_ISLNK(info.external_attr>>16),n
+  assert mode in (0,stat.S_IFDIR if info.is_dir() else stat.S_IFREG),("unsupported archive member type",n)
   assert not info.flag_bits&1,n
-  if not info.is_dir():files[n]=info
+  if not info.is_dir():
+   files[n]=info
+   regular.add(key)
+ for key in seen:
+  parts=key.split("/")
+  assert not any("/".join(parts[:i]) in regular for i in range(1,len(parts))),("file used as directory",key)
  return files
 def record(z,name,info):
  h=hashlib.sha256();size=0
@@ -71,7 +79,7 @@ with zipfile.ZipFile(archives[0],"a",zipfile.ZIP_DEFLATED) as z:
  assert len(tui["pageData"]["tabs"])==13 and len(q["Screen Mode Q-Links"]["map"])==13
  for asset in set(x for x in strings(tui) if x.endswith(".png")):
   assert folder+"Plugin Skins/"+asset in files,asset
- assert "v"+manifest["version"]+" RC1" in Path("docs/installation-mpc.md").read_text(encoding="utf-8").splitlines()[0]
+ assert "v"+manifest["version"]+" RC2" in Path("docs/installation-mpc.md").read_text(encoding="utf-8").splitlines()[0]
  z.write(Path("docs/installation-mpc.md"),guide)
  z.writestr(provenance,json.dumps(provenance_data,ensure_ascii=False,indent=2)+"\n")
  assert "Aucun résultat physique" in z.read(receipt).decode("utf-8")

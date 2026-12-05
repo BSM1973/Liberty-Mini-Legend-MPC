@@ -1,0 +1,21 @@
+name: RC2 distribution guard QA
+on:
+  push:
+    branches: [main, qa/rc2-final-master]
+permissions:
+  contents: read
+jobs:
+  guard:
+    name: Guard / ${{ matrix.group }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [valid, paths, documentation, binaries, resources, provenance]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tests/rc2_distribution_guard.py ${{ matrix.group }}

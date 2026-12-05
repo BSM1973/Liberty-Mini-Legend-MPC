@@ -11,12 +11,12 @@ with zipfile.ZipFile(archives[0]) as z:
  assert approval["version"]==manifest["version"]=="1.0.0"
  assert approval["status"]=="software_checks_passed" and approval["phase_0_6_authorized"] is True and approval["phase_0_7_authorized"] is True and approval["phase_0_8_authorized"] is True and approval["development_through_final_authorized"] is True
  assert approval["physical_mpc_approved"] is False and approval["listening_approved"] is False
- assert approval["release_channel"]=="RC1" and approval["commercial_release"] is False
+ assert approval["release_channel"]=="RC2" and approval["commercial_release"] is False
  import os
  provenance=json.loads(z.read("Documentation/PROVENANCE-RC.json"))
- assert provenance=={"version":manifest["version"],"release_channel":"RC1","source_commit":os.environ["GITHUB_SHA"],"sdk_commit":"e78bad508a305a92443758eb2bc8b428e9e7a687","commercial_release":False,"physical_mpc_approved":False,"listening_approved":False}
- assert "v1.0.0 RC1" in z.read("Documentation/INSTALLATION-MPC.md").decode("utf-8").splitlines()[0]
- assert "v1.0.0 RC1" in z.read("Documentation/RECETTE-MPC.md").decode("utf-8").splitlines()[1]
+ assert provenance=={"version":manifest["version"],"release_channel":"RC2","source_commit":os.environ["GITHUB_SHA"],"sdk_commit":"e78bad508a305a92443758eb2bc8b428e9e7a687","commercial_release":False,"physical_mpc_approved":False,"listening_approved":False}
+ assert "v1.0.0 RC2" in z.read("Documentation/INSTALLATION-MPC.md").decode("utf-8").splitlines()[0]
+ assert "v1.0.0 RC2" in z.read("Documentation/RECETTE-MPC.md").decode("utf-8").splitlines()[1]
  assert approval["professional_workflow"]=={"preset_cases":603,"state_security_cases":216,"browser_cases":156,"qlink_slots":224,"cross_host_cases":324,"software_only":True}
  assert approval["gain"]["cases"]==603 and approval["gain"]["max_abs_residual_db"]<.06
  assert approval["gain"]["max_peak_dbfs"]<=-3+1e-5 and approval["gain"]["max_waveform_error"]<2e-6

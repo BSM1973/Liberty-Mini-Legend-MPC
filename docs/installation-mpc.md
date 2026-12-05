@@ -1,4 +1,4 @@
-# LIBERTY MINI LEGEND — MPC EDITION v1.0.0 RC1
+# LIBERTY MINI LEGEND — MPC EDITION v1.0.0 RC2
 
 ## Avant installation
 Version d'évaluation, pas une publication commerciale. Cible prévue : MPC OS 3.10.1+ avec prise en charge des plugins externes. La compatibilité de chaque modèle et firmware reste à vérifier sur matériel. Sauvegarder les projets et conserver la précédente version fonctionnelle.
@@ -15,5 +15,7 @@ INVENTAIRE-SHA256.json répertorie chaque fichier régulier du ZIP sauf l'invent
 ## Recette
 Suivre RECETTE-MPC.md. Aucun test matériel ni écoute humaine n'est déclaré réussi. Les aperçus sont des rendus de contrôle, pas des captures natives.
 
-## Traçabilité de la RC1
-Le fichier PROVENANCE-RC.json identifie le commit source, le commit du SDK et le canal RC1. La version numérique interne 1.0.0 n'est pas une autorisation de vente : les indicateurs d'approbation physique et d'écoute restent faux. Comparer les empreintes avec un exemplaire de confiance ; ni l'inventaire ni la provenance ne constituent une signature numérique.
+## Traçabilité de la RC2
+Le fichier PROVENANCE-RC.json identifie le commit source, le commit du SDK et le canal RC2. La version numérique interne 1.0.0 n'est pas une autorisation de vente : les indicateurs d'approbation physique et d'écoute restent faux. Comparer les empreintes avec un exemplaire de confiance ; ni l'inventaire ni la provenance ne constituent une signature numérique.
+
+La RC2 vérifie également les conflits de chemins fichier/dossier et rejette les types de fichiers spéciaux dans le ZIP. Les résultats des essais sur matériel restent à renseigner.

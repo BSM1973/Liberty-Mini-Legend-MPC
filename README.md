@@ -274,3 +274,6 @@ Six workflows verts sur f190500e7296166d29eecf94275ed5d53a22d170 ; artifact 1592
 
 ## v1.0.0 RC1 — MASTER CONSOLIDATION
 Version numérique 1.0.0 réservée à l'évaluation RC1. Synchronisation de l'interface, du manifeste, du guide d'installation et de la recette physique. Ajout d'une provenance scellée (commit source, SDK épinglé, canal RC1 et indicateurs de non-approbation commerciale/physique/écoute). Contrôles de cohérence du paquet renforcés sans modifier les algorithmes DSP ni le format d'état. Six workflows requis ; aucune publication commerciale automatique. La recette physique et l'écoute restent ouvertes.
+
+## v1.0.0 RC2 — FINAL MASTER APPROVAL
+Candidate isolée de main tant que les six workflows RC1 ne sont pas verts. Intégration de la suite QA de distribution validée sur d5b1abfde2e21e6a20b7b990191b5c274b1622c4 ; ajout du rejet des conflits fichier/dossier et des types de fichiers spéciaux. Canal RC2 synchronisé dans le paquet, les guides et l'interface, version numérique 1.0.0 conservée. Six qualifications DSP et six groupes QA de distribution requis. Aucune modification du moteur audio, aucune approbation physique ou commerciale déclarée.

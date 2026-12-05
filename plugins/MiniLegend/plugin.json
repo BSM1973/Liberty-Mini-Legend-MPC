@@ -10,7 +10,7 @@
   "category": "Synth",
   "file32": "VST/liberty-mini-legend-arm32.so",
   "file64": "VST/liberty-mini-legend-arm64.so",
-  "description": "Vintage analog synthesizer RC1, for hardware evaluation only",
+  "description": "Vintage analog synthesizer RC2, for hardware evaluation only",
   "author": "Liberty Music Software",
   "license": "Proprietary"
 }
