@@ -24,3 +24,6 @@ Statut : préparation uniquement, aucune autorisation commerciale. La version RC
 | Écoute | Comparaisons niveau égalisé, absence de défaut audible | À tester |
 
 Le contrôle SHA-256 détecte les écarts par rapport à l'inventaire ; il ne constitue pas une signature d'authenticité. Les tests synthétiques ne démontrent ni le chargement ARM réel ni la qualité sonore. Un résultat CI vert ne remplace jamais l'approbation physique.
+
+## GOLD MASTER FINAL VALIDATION — automatisation CI
+Le workflow `gold-master-final.yml` contrôle les identifiants et SHA exacts des 13 workflows RC1/RC2, attend leurs conclusions vertes pendant au maximum 35 minutes, puis télécharge uniquement l'artifact RC2 d'évaluation. Il vérifie le ZIP en lecture seule et produit deux rapports JSON. Échec, annulation, délai dépassé, artifact absent ou erreur d'intégrité bloquent la validation. Le workflow ne fusionne aucune branche, ne publie aucun produit et ne déclare aucune approbation physique ou acoustique.

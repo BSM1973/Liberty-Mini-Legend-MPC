@@ -1,0 +1,46 @@
+name: Gold Master final validation
+on:
+  push:
+    branches: [qa/gold-master-preparation]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Require exact successful RC1 and RC2 campaigns
+        run: python tools/gold_ci_gate.py
+      - name: Download exact RC2 evaluation artifact
+        run: |
+          gh run download 47512522879 --repo "$GITHUB_REPOSITORY" --name Liberty-Mini-Legend-MPC-v1.0.0-RC2-EVALUATION --dir candidate
+      - name: Verify the actual sealed ZIP in read-only mode
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          import sys
+          sys.path.insert(0,"tools")
+          from verify_gold_candidate import verify
+          archives=list(Path("candidate").rglob("*.zip"))
+          if len(archives)!=1:
+              raise RuntimeError(f"Expected exactly one candidate ZIP, got {len(archives)}")
+          result=verify(archives[0],"2275cbfe3dc1a027f8ce02dcd5a5292a3f1928e1")
+          Path("gold-package-evidence.json").write_text(json.dumps(result,indent=2)+"\n",encoding="utf-8")
+          print(json.dumps(result,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Liberty-Mini-Legend-Gold-Master-SOFTWARE-EVIDENCE
+          path: |
+            gold-ci-evidence.json
+            gold-package-evidence.json
+          if-no-files-found: error
