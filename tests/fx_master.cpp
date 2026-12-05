@@ -3,11 +3,11 @@
 #undef main
 int main(){
  std::ofstream out("fx-master.csv");check(bool(out),"master report");
- out<<std::setprecision(12)<<"host_rate,order,profile,peak,max_delta,ns_per_sample,bypass_exact,reset_exact,capacity_stable\n";
+ out<<std::setprecision(12)<<"host_rate,order,profile,simulated_seconds,peak,max_delta,ns_per_sample,bypass_exact,reset_exact,capacity_stable\n";
  for(int rate:{44100,48000,96000})for(int order=0;order<3;order++)for(int profile=0;profile<4;profile++){
   Effects e;e.prepare(rate);FxConfig c[8];setupFx(c,rate);for(auto& x:c)x.on=true;
   size_t caps[16];for(int j=0;j<8;j++)for(int k=0;k<2;k++)caps[j*2+k]=e.mod[j].lines[k].data.capacity();
-  double peak=0,delta=0;Stereo prev{0,0};int n=rate;
+  double peak=0,delta=0;Stereo prev{0,0};const int n=3*rate;
   auto t=std::chrono::steady_clock::now();
   for(int i=0;i<n;i++){
    if(profile>=1&&i%257==0){
@@ -30,7 +30,7 @@ int main(){
   e.clear();auto x=e.process(dry,c,order,false);e.clear();y=e.process(dry,c,order,false);
   check(x.l==y.l&&x.r==y.r,"master reset");
   for(int j=0;j<8;j++)for(int k=0;k<2;k++)check(caps[j*2+k]==e.mod[j].lines[k].data.capacity(),"master capacity");
-  out<<rate<<','<<order<<','<<profile<<','<<peak<<','<<delta<<','<<ns<<",1,1,1\n";
+  out<<rate<<','<<order<<','<<profile<<','<<double(n)/rate<<','<<peak<<','<<delta<<','<<ns<<",1,1,1\n";
  }
- check(bool(out),"master report write");std::cout<<"PASS 36 combined effects master scenarios\n";
+ check(bool(out),"master report write");std::cout<<"PASS 36 combined effects master scenarios (3 seconds each)\n";
 }

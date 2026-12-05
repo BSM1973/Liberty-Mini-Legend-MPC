@@ -262,3 +262,9 @@ Six workflows verts sur 4437307cc3fe1ba8a9f494f35b0da9cc97225ba0 ; artifact 1592
 
 ## v0.9.8 — RELEASE CANDIDATE / ADVANCED STABILITY
 Extension de 162 à 324 parcours interfréquences et interbuffers : six profils (sec, chorus/écho, chaîne complète dans chacun des trois routages, chaîne complète en bypass). Vérification explicite des modes source avant sérialisation, conservation de toutes les assertions de restauration, audio et isolation. Cardinalités du rapport et du paquet alignées, version synchronisée. Aucun changement de DSP ni du format de sauvegarde hors version. Validation des six workflows requise avant la suite ; résultats physiques toujours ouverts.
+
+### Validation v0.9.8
+Six workflows verts sur 7f06348e1ff912f1243001fc66eec8a11009f364 ; artifact 15926431277 disponible.
+
+## v0.9.9 — RELEASE CANDIDATE / FINAL QUALIFICATION
+Sécurité de sauvegarde A/B : 216 parcours (3 fréquences × 6 buffers × 12 cas), contre 36 précédemment. Endurance combinée des huit effets : 36 parcours de trois secondes simulées au lieu d'une, soit 108 secondes cumulées ; contrôle du bypass exact, réinitialisation et capacité mémoire inchangés. Dossier et cardinalités synchronisés. Aucun changement de DSP ou format d'état hors version. Les six workflows et la recette physique restent requis avant publication commerciale.

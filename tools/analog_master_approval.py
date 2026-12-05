@@ -17,7 +17,7 @@ def finite(rows, fields):
     assert all(math.isfinite(float(r[k])) for r in rows for k in fields), fields
 
 manifest = json.loads(Path("plugins/MiniLegend/plugin.json").read_text())
-assert manifest["version"] == "0.9.8", "Expected v0.9.8"
+assert manifest["version"] == "0.9.9", "Expected v0.9.9"
 gain = load("analog-gain-factory.csv")
 coverage(gain, ("host_rate", "program"), {(r,p) for r in RATES for p in range(201)})
 finite(gain, ("raw_delta_db","actual_gain_db","residual_db","peak_dbfs","waveform_error"))
@@ -94,13 +94,14 @@ finite(satcache,("max_error","reference_ns","cached_ns"))
 assert all(int(r["comparisons"])==200000 and float(r["max_error"])==0 and float(r["reference_ns"])>0 and float(r["cached_ns"])>0 for r in satcache)
 fxmaster=load("fx-master.csv")
 coverage(fxmaster,("host_rate","order","profile"),{(r,o,p) for r in RATES for o in range(3) for p in range(4)})
-finite(fxmaster,("peak","max_delta","ns_per_sample"))
+finite(fxmaster,("simulated_seconds","peak","max_delta","ns_per_sample"))
+assert all(float(r["simulated_seconds"])==3 for r in fxmaster)
 assert all(0<=float(r["peak"])<16 and float(r["ns_per_sample"])>0 and int(r["bypass_exact"])==1 and int(r["reset_exact"])==1 and int(r["capacity_stable"])==1 for r in fxmaster)
 workflowpresets=load("workflow-presets.csv")
 coverage(workflowpresets,("host_rate","preset"),{(r,p) for r in RATES for p in range(201)})
 assert all(int(r["browser_load"])==1 and int(r["state_restore"])==1 and int(r["favorite_restore"])==1 and int(r["ab_restore"])==1 and int(r["project_preference"])==1 for r in workflowpresets)
 statesecurity=load("workflow-state-security.csv")
-coverage(statesecurity,("host_rate","case_id"),{(r,c) for r in RATES for c in range(12)})
+coverage(statesecurity,("host_rate","block_size","case_id"),{(r,b,c) for r in RATES for b in (32,64,128,256,512,1024) for c in range(12)})
 assert all(int(r["flags_exact"])==1 and int(r["active_sound_unchanged"])==1 and int(r["recovery"])==1 for r in statesecurity)
 browser=load("workflow-browser.csv")
 coverage(browser,("host_rate","category","profile"),{(r,c,p) for r in RATES for c in range(13) for p in range(4)})
