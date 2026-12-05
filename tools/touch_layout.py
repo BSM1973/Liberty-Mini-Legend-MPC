@@ -73,9 +73,9 @@ def reflow(tui,q,assets):
         # Standardize the mixer dial, preserving its actual parameter and actions.
         if k is not None:
             film=dat(k)["filmStrip"]
-            if film=="knob_small.png":dat(k)["filmStrip"]="knob_large.png"
+            if film in ("knob_small.png","knob.png"):dat(k)["filmStrip"]="knob_large.png"
             if film=="wave.png":
-                hh=min(h-28,126);ww=round(hh*62/80)
+                hh=min(h-30,138);ww=min(w-12,round(hh*62/80))
             else:hh=ww=min(h-52 if value else h-28,132,w-20)
             move(k,((w-ww)//2,2,ww,hh))
             move(name,(4,hh+3,w-8,25))
@@ -152,12 +152,12 @@ def reflow(tui,q,assets):
     for j in range(2):
         es=selected(p,set(range(45+j*14,45+(j+1)*14))|set(range(173+j*2,175+j*2)))
         read=[e for e in extras(p) if bind(e) and bind(e)[0] in range(73+j*2,75+j*2)]
-        page(p,f"LFO {2*j+1}–{2*j+2}",f"LFO {2*j+1}-{2*j+2}",2,j,8,es,read,cols=4)
+        page(p,f"LFO {2*j+1}–{2*j+2}",f"LFO {2*j+1}-{2*j+2}",2,j,8,es,read,cols=8)
     p="ADSR"
     for j in range(2):
         es=selected(p,set(range(77+j*14,77+(j+1)*14)))
         read=[e for e in extras(p) if (nm(e) in [f"envPlot{k}" for k in range(j*2,j*2+2)]+[f"envRead{k}" for k in range(j*2,j*2+2)])]
-        page(p,f"ADSR {2*j+1}–{2*j+2}",f"ENV {2*j+1}-{2*j+2}",2,j+2,8,es,read,cols=4)
+        page(p,f"ADSR {2*j+1}–{2*j+2}",f"ENV {2*j+1}-{2*j+2}",2,j+2,8,es,read,cols=7)
     for b,p in enumerate(("MATRICE 01-08","MATRICE 09-16")):
         cs=controls(p)
         for j in range(2):
@@ -220,6 +220,10 @@ def reflow(tui,q,assets):
         for e in es:
             x,y,w,h=box(e);assert 0<=x<x+w<=1280 and 0<=y<y+h<=628,(t["tabName"],nm(e),box(e))
             if focus(e):assert w>=88 and h>=94,(t["tabName"],nm(e),box(e))
+            if typ(e) in newdefs:
+                for child in newdefs[typ(e)]["componentsData"]:
+                    cx,cy,cw,ch=box(child)
+                    assert 0<=cx<cx+cw<=w and 0<=cy<cy+ch<=h,(t["tabName"],nm(e),nm(child),box(child),w,h)
         for i,a in enumerate(es):
             if not focus(a):continue
             for b in es[:i]:
