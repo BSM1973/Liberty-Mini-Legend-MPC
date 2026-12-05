@@ -1,0 +1,37 @@
+name: MPC UI hotfix - RC2 native skin repair
+on:
+  push:
+    branches: [fix/mpc-native-ui-rc2]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  repair:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch immutable tested RC2 archive
+        run: gh run download 47512522879 --repo "$GITHUB_REPOSITORY" --name Liberty-Mini-Legend-MPC-v1.0.0-RC2-EVALUATION --dir candidate
+      - name: Reproduce missing required field and repair exact TUI
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import os,sys
+          sys.path.insert(0,"tools")
+          from repair_rc2_ui import repair
+          z=list(Path("candidate").rglob("*.zip"))
+          assert len(z)==1,z
+          repair(z[0],Path("ui-repair"),os.environ["GITHUB_SHA"])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Liberty-Mini-Legend-MPC-RC2-UI-HOTFIX1
+          path: ui-repair/*
+          if-no-files-found: error

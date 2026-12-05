@@ -491,7 +491,7 @@ def adsr_read_entries():
  result=[]
  for j in range(4):
   x=22+j*310;handle=by[105+j].handle
-  plot=o(("version",1),("backgroundColour","ff201b15"),("lineColourStart","ffe6b36c"),("lineColourEnd","ffe6b36c"),("horizLineGradient",False),("lineWidth",2.0),("fillColourStart","40e6b36c"),("fillColourEnd","00000000"),("fillZero",0.0),("dataHandle",handle),("dataMin",0.0),("dataMax",1.0),("drawHistory",True),("historyDirection","Left"),("historyTime",3.0),("historySkipFrames",1))
+  plot=o(("version",1),("backgroundColour","ff201b15"),("lineColourStart","ffe6b36c"),("lineColourEnd","ffe6b36c"),("horizLineGradient",False),("lineWidth",2.0),("fillColourStart","40e6b36c"),("fillColourEnd","00000000"),("horizFillGradient",False),("fillZero",0.0),("dataHandle",handle),("dataMin",0.0),("dataMax",1.0),("drawHistory",True),("historyDirection","Left"),("historyTime",3.0),("historySkipFrames",1))
   result.append(g.entry("envPlot"+str(j),"Plotter",plot,rect(x+15,226,276,44),"No","Hide","Always"))
   data=g.label_data("Value","fff0e2c7",choice_size(105+j,276,12,"ADSR"),"horizontallyCentred verticallyCentred")
   result.append(g.entry("envRead"+str(j),"Label",data,rect(x+15,270,276,14),"No","Hide","Always",remap=[("Data",handle)]))
