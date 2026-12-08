@@ -13,3 +13,6 @@ pitch bend, channel pressure, zero-velocity note-off, overflow, invalid
 events and explicit reset. AUv3 wrapper behavior needs separate native
 host tests; these bridge tests alone are insufficient.
 Do not promote before registration and this candidate are both green.
+
+Consolidated with validated registration commit 84d89ca4ba2253af0d97e6129e7604f559fda4df.
+Three parallel jobs: bridge MIDI matrix, device build, simulator discovery and MIDI rendering in AVAudioEngine offline host. No physical device or realtime deadline claim. Simulator test requires actual note energy and silence after release and all-notes-off; not a substitute for precise host offset qualification.
