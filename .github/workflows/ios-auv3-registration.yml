@@ -53,6 +53,14 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild -project ios/LibertyMiniLegend.xcodeproj -scheme LibertyMiniLegend -configuration Debug -destination "id=$ML_SIM" -derivedDataPath "$RUNNER_TEMP/ml-simulator" -resultBundlePath "$RUNNER_TEMP/registration.xcresult" -parallel-testing-enabled NO test | tee "$RUNNER_TEMP/ml-build.log"
+      - name: Capture simulator extension diagnostics
+        if: always() && matrix.target == 'simulator'
+        run: |
+          if [ -n "${ML_SIM:-}" ]; then
+            xcrun simctl spawn "$ML_SIM" log show --last 20m --style compact --predicate 'process CONTAINS[c] "MiniLegend" OR eventMessage CONTAINS[c] "com.libertymusicsoftware.minilegend" OR eventMessage CONTAINS[c] "MiniLegendFactory"' > "$RUNNER_TEMP/auv3-system.log" 2>&1 || true
+            mkdir -p "$RUNNER_TEMP/auv3-crashes"
+            find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 2 -iname '*MiniLegend*' -type f -exec cp {} "$RUNNER_TEMP/auv3-crashes/" \; 2>/dev/null || true
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -61,4 +69,6 @@ jobs:
             ${{ runner.temp }}/ml-build.log
             ${{ runner.temp }}/LibertyMiniLegend-unsigned-device.zip
             ${{ runner.temp }}/registration.xcresult
+            ${{ runner.temp }}/auv3-system.log
+            ${{ runner.temp }}/auv3-crashes
           if-no-files-found: warn
