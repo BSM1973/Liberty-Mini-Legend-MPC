@@ -1,0 +1,36 @@
+name: iOS v0.1.1 - DSP Bridge Foundation
+on:
+  push:
+    branches: ['ios/v0.1.1-port-foundation']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: inmusic-software/mpc-plugin-builder-sdk
+          ref: e78bad508a305a92443758eb2bc8b428e9e7a687
+          path: sdk
+      - name: Generate the original preset calibration
+        run: |
+          c++ -std=c++17 -O2 -DML_CALIBRATION_PASS -I sdk/framework tests/preset_levels.cpp -o /tmp/ml-calibrate
+          /tmp/ml-calibrate plugins/MiniLegend/src/preset_levels.generated.h /tmp/preset-levels.csv
+      - name: Native smoke and isolation
+        run: |
+          c++ -std=c++17 -O2 -I sdk/framework ios/Engine/MiniLegendBridge.cpp ios/tests/bridge_smoke.cpp -o /tmp/ml-ios-test
+          /tmp/ml-ios-test
+      - name: Compile C++ bridge for iPhone and iPad device and simulator
+        run: |
+          mkdir -p build/ios
+          xcrun --sdk iphoneos clang++ -std=c++17 -O2 -arch arm64 -miphoneos-version-min=16.0 -I sdk/framework -c ios/Engine/MiniLegendBridge.cpp -o build/ios/device.o
+          xcrun --sdk iphonesimulator clang++ -std=c++17 -O2 -arch arm64 -mios-simulator-version-min=16.0 -I sdk/framework -c ios/Engine/MiniLegendBridge.cpp -o build/ios/simulator.o
+          xcrun libtool -static -o build/ios/libMiniLegendDevice.a build/ios/device.o
+          xcrun libtool -static -o build/ios/libMiniLegendSimulator.a build/ios/simulator.o
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MiniLegend-iOS-DSP-foundation
+          path: build/ios/*.a

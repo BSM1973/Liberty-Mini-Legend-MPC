@@ -1682,6 +1682,6 @@ private:
  else if(e.isController()&&e.controller()==1)wheel=e.controllerValue()/127.f;
  }
 };
-#ifndef MINI_LEGEND_TEST
+#if !defined(MINI_LEGEND_TEST) && !defined(MINI_LEGEND_EMBEDDED)
 MPC_PLUGIN_ENTRY(MiniLegend)
 #endif
