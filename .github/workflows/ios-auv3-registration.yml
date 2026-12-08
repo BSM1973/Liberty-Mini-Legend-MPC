@@ -1,0 +1,64 @@
+name: iOS v0.1.2.1 - AUv3 Registration
+on:
+  push:
+    branches: ['ios/v0.1.2.1-auv3-registration']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [device, simulator]
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: inmusic-software/mpc-plugin-builder-sdk
+          ref: e78bad508a305a92443758eb2bc8b428e9e7a687
+          path: sdk
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          command -v xcodegen || brew install xcodegen
+          xcodegen --version
+      - name: Original calibrated DSP
+        run: |
+          c++ -std=c++17 -O2 -DML_CALIBRATION_PASS -I sdk/framework tests/preset_levels.cpp -o /tmp/ml-calibrate
+          /tmp/ml-calibrate plugins/MiniLegend/src/preset_levels.generated.h /tmp/preset-levels.csv
+      - name: Generate Xcode project
+        run: cd ios && xcodegen generate
+      - name: Build unsigned device app and embedded AUv3
+        if: matrix.target == 'device'
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/LibertyMiniLegend.xcodeproj -scheme LibertyMiniLegend -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/ml-device" CODE_SIGNING_ALLOWED=NO build | tee "$RUNNER_TEMP/ml-build.log"
+          APP="$RUNNER_TEMP/ml-device/Build/Products/Debug-iphoneos/LibertyMiniLegend.app"
+          test -d "$APP/PlugIns/MiniLegendAU.appex"
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$APP/PlugIns/MiniLegendAU.appex/Info.plist" | grep -Fx com.apple.AudioUnit
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionAttributes:AudioComponents:0:type' "$APP/PlugIns/MiniLegendAU.appex/Info.plist" | grep -Fx aumu
+          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/LibertyMiniLegend-unsigned-device.zip"
+      - name: Choose iPhone simulator
+        if: matrix.target == 'simulator'
+        run: |
+          SIM="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k in sorted(d,reverse=True) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone") and x["isAvailable"]))')"
+          echo "ML_SIM=$SIM" >> "$GITHUB_ENV"
+          xcrun simctl boot "$SIM" || xcrun simctl list devices booted | grep -F "$SIM"
+          xcrun simctl bootstatus "$SIM" -b
+      - name: Simulator registration and actual host instantiation
+        if: matrix.target == 'simulator'
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/LibertyMiniLegend.xcodeproj -scheme LibertyMiniLegend -configuration Debug -destination "id=$ML_SIM" -derivedDataPath "$RUNNER_TEMP/ml-simulator" -resultBundlePath "$RUNNER_TEMP/registration.xcresult" -parallel-testing-enabled NO test | tee "$RUNNER_TEMP/ml-build.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: auv3-registration-${{ matrix.target }}
+          path: |
+            ${{ runner.temp }}/ml-build.log
+            ${{ runner.temp }}/LibertyMiniLegend-unsigned-device.zip
+            ${{ runner.temp }}/registration.xcresult
+          if-no-files-found: warn
