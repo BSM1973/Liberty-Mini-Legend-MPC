@@ -27,4 +27,19 @@ final class RegistrationUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 180), .completed, result.label)
         XCTAssertEqual(result.label, "PASS AUv3 MIDI audio")
     }
+    func testInstalledExtensionAutomationAudio() {
+        let app = XCUIApplication()
+        app.launch()
+        let verify = app.buttons["verifyAudioUnit"]
+        XCTAssertTrue(verify.waitForExistence(timeout: 20))
+        verify.tap()
+        let reg = app.staticTexts["registrationStatus"]
+        let registration = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "PASS AUv3 registration"), object: reg)
+        XCTAssertEqual(XCTWaiter.wait(for: [registration], timeout: 45), .completed, reg.label)
+        app.buttons["verifyAutomation"].tap()
+        let result = app.staticTexts["automationStatus"]
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@ OR label BEGINSWITH %@", "PASS AUv3 automation audio", "FAIL"), object: result)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 180), .completed, result.label)
+        XCTAssertEqual(result.label, "PASS AUv3 automation audio")
+    }
 }

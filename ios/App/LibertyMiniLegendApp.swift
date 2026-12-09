@@ -12,6 +12,7 @@ struct RegistrationView: View {
     @State private var instrument: AVAudioUnit?
     @State private var busy = false
     @State private var midiStatus = "Not tested"
+    @State private var automationStatus = "Not tested"
     var body: some View {
         VStack(spacing: 20) {
             Text("LIBERTY MINI LEGEND").font(.title2.bold())
@@ -23,6 +24,10 @@ struct RegistrationView: View {
             Text(midiStatus).accessibilityIdentifier("midiStatus")
             Button("Verify MIDI Audio") { verifyMIDI() }
                 .accessibilityIdentifier("verifyMIDI")
+                .disabled(busy || instrument == nil)
+            Text(automationStatus).accessibilityIdentifier("automationStatus")
+            Button("Verify Automation") { verifyAutomation() }
+                .accessibilityIdentifier("verifyAutomation")
                 .disabled(busy || instrument == nil)
         }.padding()
     }
@@ -135,5 +140,97 @@ struct RegistrationView: View {
         } catch {
             return "FAIL render: \(error.localizedDescription)"
         }
+    }
+
+    private func verifyAutomation() {
+        guard let unit = instrument else { return }
+        busy = true
+        automationStatus = "Rendering"
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = Self.renderAutomationTest(unit)
+            DispatchQueue.main.async {
+                automationStatus = result
+                busy = false
+            }
+        }
+    }
+
+    private static func renderAutomationTest(_ unit: AVAudioUnit) -> String {
+        let engine = AVAudioEngine()
+        let au = unit.auAudioUnit
+        guard let tree = au.parameterTree,
+              let volume = tree.allParameters.first(where: { $0.identifier == "volume" }),
+              let cutoff = tree.allParameters.first(where: { $0.identifier == "cut" }),
+              let arp = tree.allParameters.first(where: { $0.identifier == "arpon" }),
+              volume.flags.contains(.flag_CanRamp), cutoff.flags.contains(.flag_CanRamp),
+              !arp.flags.contains(.flag_CanRamp) else { return "FAIL automation metadata" }
+        guard let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 2),
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 512)
+              else { return "FAIL automation format" }
+        engine.attach(unit)
+        engine.connect(unit, to: engine.mainMixerNode, format: format)
+        defer { engine.stop(); engine.disableManualRenderingMode(); engine.detach(unit) }
+        do {
+            try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 512)
+            try engine.start()
+            let schedule = au.scheduleParameterBlock
+            guard let midi = au.scheduleMIDIEventBlock else { return "FAIL MIDI block" }
+            func send(_ bytes: [UInt8]) {
+                bytes.withUnsafeBufferPointer {
+                    midi(AUEventSampleTimeImmediate, 0, $0.count, $0.baseAddress!)
+                }
+            }
+            func set(_ parameter: AUParameter, _ value: AUValue, _ duration: AUAudioFrameCount = 0) {
+                schedule(AUEventSampleTimeImmediate, duration, parameter.address, value)
+            }
+            func energy(_ blocks: Int) throws -> Double {
+                var e = 0.0
+                for _ in 0..<blocks {
+                    guard try engine.renderOffline(512, to: buffer) == .success,
+                          buffer.frameLength == 512, let channels = buffer.floatChannelData
+                          else { throw NSError(domain: "MiniLegendAutomation", code: 1) }
+                    for c in 0..<2 {
+                        for i in 0..<Int(buffer.frameLength) {
+                            let x = channels[c][i]
+                            guard x.isFinite else { throw NSError(domain: "MiniLegendAutomation", code: 2) }
+                            e += Double(x) * Double(x)
+                        }
+                    }
+                }
+                return e / Double(blocks)
+            }
+            set(arp, 0)
+            set(volume, 1)
+            set(cutoff, 0.85)
+            send([0x90, 48, 100])
+            _ = try energy(32)
+            let high = try energy(8)
+            guard high > 0.001 else { return "FAIL automation reference audio: \(high)" }
+            // Long enough to span 16 host blocks; two simultaneous ramps.
+            set(volume, 0, 8192)
+            set(cutoff, 0.65, 4096)
+            let early = try energy(4)
+            let middle = try energy(8)
+            let late = try energy(4)
+            _ = try energy(8)
+            let low = try energy(8)
+            guard early > late * 2, middle > late, low < high * 0.04
+                else { return "FAIL ramp response: \(high),\(early),\(middle),\(late),\(low)" }
+            // A new immediate event must cancel an in-flight ramp.
+            set(volume, 1, 8192)
+            _ = try energy(2)
+            set(volume, 0)
+            _ = try energy(24)
+            let cancelled = try energy(8)
+            guard cancelled < high * 0.04 else { return "FAIL ramp cancellation: \(cancelled)" }
+            set(volume, 1)
+            _ = try energy(8)
+            let restored = try energy(8)
+            guard restored > low * 4, restored > 0.001
+                else { return "FAIL immediate parameter: \(restored)" }
+            send([0x80, 48, 0])
+            _ = try energy(350)
+            return "PASS AUv3 automation audio"
+        } catch { return "FAIL automation render: \(error.localizedDescription)" }
     }
 }
