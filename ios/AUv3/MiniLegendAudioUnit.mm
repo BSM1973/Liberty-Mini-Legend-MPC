@@ -1,6 +1,7 @@
 #import "MiniLegendAudioUnit.h"
 #include "../Engine/MiniLegendBridge.h"
 #include "../Engine/HostTransport.h"
+#include "../Engine/AutomationTimeline.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -11,7 +12,8 @@
 namespace {
 struct State {
     MLInstrument* engine=ml_create();
-    std::array<MLMidi,1024> midi{};
+    std::array<MLMidi,1024> midi{}, segmentMidi{};
+    mlauto::Timeline automation{unsigned(ml_parameter_count(engine))};
     std::vector<float> left,right;
     double rate=0;
     AUAudioFrameCount maxFrames=0;
@@ -67,7 +69,8 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
         AUParameter* p=[AUParameterTree createParameterWithIdentifier:identifier
             name:name address:AUParameterAddress(i) min:0 max:1
             unit:kAudioUnitParameterUnit_Generic unitName:nil
-            flags:(kAudioUnitParameterFlag_IsReadable|kAudioUnitParameterFlag_IsWritable)
+            flags:(kAudioUnitParameterFlag_IsReadable|kAudioUnitParameterFlag_IsWritable|
+                   (ml_parameter_continuous(state->engine,i)?kAudioUnitParameterFlag_CanRamp:0))
             valueStrings:nil dependentParameters:nil];
         p.value=ml_get_normalized(state->engine,i);
         [params addObject:p];
@@ -96,7 +99,7 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
         if(n==0||n>65536)throw std::bad_alloc();
         s.left.resize(n);s.right.resize(n);
         if(!ml_prepare(s.engine,_output.format.sampleRate,int(n)))throw std::bad_alloc();
-        s.maxFrames=n;s.rate=_output.format.sampleRate;s.recoverMidi=false;
+        s.maxFrames=n;s.rate=_output.format.sampleRate;s.recoverMidi=false;s.automation.clear();
         s.musical=self.musicalContextBlock;s.transport=self.transportStateBlock;
     } catch(...) {
         s.maxFrames=0;s.musical=nil;s.transport=nil;
@@ -106,13 +109,14 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
     return YES;
 }
 - (void)deallocateRenderResources {
-    _state->maxFrames=0;_state->musical=nil;_state->transport=nil;
+    _state->maxFrames=0;_state->musical=nil;_state->transport=nil;_state->automation.clear();
     [super deallocateRenderResources];
 }
 - (void)reset {
     [super reset];
     ml_reset(_state->engine);
     _state->recoverMidi=false;
+    _state->automation.clear();
 }
 - (AUInternalRenderBlock)internalRenderBlock {
     auto state=_state;
@@ -168,24 +172,41 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
                    m.data[1]>127||(m.length==3&&m.data[2]>127)){
                     return reject();
                 }
-            }else if(e->head.eventType==AURenderEventParameter){
+            }else if(e->head.eventType==AURenderEventParameter||e->head.eventType==AURenderEventParameterRamp){
                 const auto& p=e->parameter;
                 if(p.parameterAddress>=AUParameterAddress(ml_parameter_count(s.engine))||
                    !ml_parameter_automatable(s.engine,int(p.parameterAddress))||
                    !std::isfinite(p.value)||p.value<0||p.value>1){
                     return reject();
                 }
-            }else if(e->head.eventType==AURenderEventParameterRamp){
-                // No ramp capability advertised. Do not silently flatten ramps.
-                return reject();
+                if(e->head.eventType==AURenderEventParameterRamp&&
+                   (!ml_parameter_continuous(s.engine,int(p.parameterAddress))||p.rampDurationSampleFrames==0))
+                    return reject();
             }
         }
         // Recover from a previously rejected event list at the next valid render.
-        if(s.recoverMidi){ml_reset(s.engine);s.recoverMidi=false;}
+        if(s.recoverMidi){ml_reset(s.engine);s.automation.clear();s.recoverMidi=false;}
         auto render=[&](int from,int to,int count){
             if(to==from)return count==0;
-            const MLTransport segment=mlhost::segment(tr,from,s.rate);
-            return ml_render(s.engine,l+from,r+from,to-from,s.midi.data(),count,&segment)!=0;
+            if(!s.automation.active()){
+                const MLTransport segment=mlhost::segment(tr,from,s.rate);
+                return ml_render(s.engine,l+from,r+from,to-from,s.midi.data(),count,&segment)!=0;
+            }
+            int offset=0,index=0;
+            while(offset<to-from){
+                const int size=int(s.automation.next(unsigned(to-from-offset)));
+                int localCount=0;
+                while(index<count&&s.midi[index].offset<offset+size){
+                    auto m=s.midi[index++];m.offset-=offset;
+                    s.segmentMidi[localCount++]=m;
+                }
+                const MLTransport segment=mlhost::segment(tr,from+offset,s.rate);
+                if(!ml_render(s.engine,l+from+offset,r+from+offset,size,s.segmentMidi.data(),localCount,&segment))
+                    return false;
+                s.automation.advance(unsigned(size),[&](unsigned i,float v){ml_set_normalized(s.engine,int(i),v);});
+                offset+=size;
+            }
+            return index==count;
         };
         // Preserve the original DSP block for MIDI-only traffic; the core
         // already schedules MIDI at sample offsets. Split only for parameter
@@ -196,7 +217,7 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
             const AURenderEvent* group=e;
             bool hasParam=false;
             do {
-                hasParam|=e->head.eventType==AURenderEventParameter;
+                hasParam|=e->head.eventType==AURenderEventParameter||e->head.eventType==AURenderEventParameterRamp;
                 e=e->head.next;
             }while(e&&eventOffset(e,ts,frames)==pos);
             if(hasParam&&pos>cursor){
@@ -205,9 +226,15 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
             }
             // Same-sample parameters precede MIDI by design.
             for(auto* p=group;p!=e;p=p->head.next){
-                if(p->head.eventType==AURenderEventParameter)
-                    ml_set_normalized(s.engine,int(p->parameter.parameterAddress),p->parameter.value);
-                else if(p->head.eventType==AURenderEventMIDI){
+                if(p->head.eventType==AURenderEventParameter){
+                    const auto i=unsigned(p->parameter.parameterAddress);
+                    s.automation.cancel(i);
+                    ml_set_normalized(s.engine,int(i),p->parameter.value);
+                }else if(p->head.eventType==AURenderEventParameterRamp){
+                    const auto i=unsigned(p->parameter.parameterAddress);
+                    if(!s.automation.start(i,ml_get_normalized(s.engine,int(i)),p->parameter.value,
+                        p->parameter.rampDurationSampleFrames))return reject();
+                }else if(p->head.eventType==AURenderEventMIDI){
                     const auto& m=p->MIDI;
                     s.midi[count++]={pos-cursor,m.data[0],m.data[1],uint8_t(m.length==3?m.data[2]:0),uint8_t(m.length)};
                 }
