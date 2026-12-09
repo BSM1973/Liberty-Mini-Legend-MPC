@@ -13,6 +13,7 @@ struct RegistrationView: View {
     @State private var busy = false
     @State private var midiStatus = "Not tested"
     @State private var automationStatus = "Not tested"
+    @State private var presetStatus = "Not tested"
     var body: some View {
         VStack(spacing: 20) {
             Text("LIBERTY MINI LEGEND").font(.title2.bold())
@@ -28,6 +29,10 @@ struct RegistrationView: View {
             Text(automationStatus).accessibilityIdentifier("automationStatus")
             Button("Verify Automation") { verifyAutomation() }
                 .accessibilityIdentifier("verifyAutomation")
+                .disabled(busy || instrument == nil)
+            Text(presetStatus).accessibilityIdentifier("presetStatus")
+            Button("Verify Factory Presets") { verifyPresets() }
+                .accessibilityIdentifier("verifyPresets")
                 .disabled(busy || instrument == nil)
         }.padding()
     }
@@ -240,5 +245,29 @@ struct RegistrationView: View {
             _ = try energy(350)
             return "PASS AUv3 automation audio"
         } catch { return "FAIL automation render: \(error.localizedDescription)" }
+    }
+
+    private func verifyPresets() {
+        guard let au = instrument?.auAudioUnit,
+              let presets = au.factoryPresets, presets.count == 201,
+              Set(presets.map { $0.name }).count == 201,
+              Set(presets.map { $0.number }) == Set(0..<201),
+              let params = au.parameterTree?.allParameters else {
+            presetStatus = "FAIL factory catalogue"; return
+        }
+        var signatures = Set<[UInt32]>()
+        for preset in presets {
+            au.currentPreset = preset
+            guard au.currentPreset?.number == preset.number else {
+                presetStatus = "FAIL preset selection \(preset.number)"; return
+            }
+            let values = params.map { $0.value }
+            guard values.allSatisfy({ $0.isFinite && $0 >= 0 && $0 <= 1 }),
+                  signatures.insert(values.map { $0.bitPattern }).inserted else {
+                presetStatus = "FAIL preset values \(preset.number)"; return
+            }
+        }
+        au.currentPreset = presets[0]
+        presetStatus = "PASS 201 AUv3 factory presets"
     }
 }

@@ -8,6 +8,8 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
+#include <mutex>
+#include <atomic>
 #include <vector>
 
 namespace {
@@ -17,6 +19,15 @@ struct State {
     mlauto::Timeline automation{unsigned(ml_parameter_count(engine))};
     mlauto::ParameterMailbox mailbox{unsigned(ml_parameter_count(engine))};
     std::vector<unsigned> exposed;
+    std::mutex lifecycle;
+    std::atomic<int> selected{-1};
+    int pendingPreset=-1;
+    void applyPreset(int index){
+        if(!ml_select_program(engine,index))return;
+        automation.clear();
+        for(unsigned i:exposed){float ignored;mailbox.consume(i,ignored);mailbox.publish(i,ml_get_normalized(engine,int(i)));}
+        selected.store(index,std::memory_order_release);
+    }
     std::vector<float> left,right;
     double rate=0;
     AUAudioFrameCount maxFrames=0;
@@ -48,6 +59,7 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
     AUAudioUnitBusArray* _inputs;
     AUAudioUnitBusArray* _outputs;
     AUParameterTree* _tree;
+    NSArray<AUAudioUnitPreset*>* _factoryPresets;
 }
 - (instancetype)initWithComponentDescription:(AudioComponentDescription)desc
                                      options:(AudioComponentInstantiationOptions)options
@@ -80,9 +92,18 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
         state->exposed.push_back(unsigned(i));
         [params addObject:p];
     }
+    NSMutableArray<AUAudioUnitPreset*>* presets=[NSMutableArray array];
+    for(int i=0;i<ml_program_count(state->engine);++i){
+        AUAudioUnitPreset* preset=[[AUAudioUnitPreset alloc] init];
+        preset.number=i;
+        preset.name=[NSString stringWithUTF8String:ml_program_name(state->engine,i)];
+        [presets addObject:preset];
+    }
+    _factoryPresets=[presets copy];
     _tree=[AUParameterTree createTreeWithChildren:params];
+    state->applyPreset(0);
     _tree.implementorValueObserver=^(AUParameter* p,AUValue v){
-        state->mailbox.request(unsigned(p.address),v);
+        if(state->mailbox.request(unsigned(p.address),v))state->selected.store(-1,std::memory_order_release);
     };
     _tree.implementorValueProvider=^AUValue(AUParameter* p){
         return state->mailbox.get(unsigned(p.address));
@@ -92,6 +113,21 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
 - (AUAudioUnitBusArray*)inputBusses{return _inputs;}
 - (AUAudioUnitBusArray*)outputBusses{return _outputs;}
 - (AUParameterTree*)parameterTree{return _tree;}
+- (NSArray<AUAudioUnitPreset*>*)factoryPresets{return _factoryPresets;}
+- (AUAudioUnitPreset*)currentPreset {
+    int index=_state->selected.load(std::memory_order_acquire);
+    if(index<0||index>=int(_factoryPresets.count))return nil;
+    return _factoryPresets[NSUInteger(index)];
+}
+- (void)setCurrentPreset:(AUAudioUnitPreset*)preset {
+    if(!preset||preset.number<0||preset.number>=NSInteger(_factoryPresets.count))return;
+    auto& s=*_state;
+    std::lock_guard<std::mutex> guard(s.lifecycle);
+    // Loading a program resets voices and effect tails. Never do this in
+    // the render callback; allocated hosts apply the request on reallocation.
+    if(s.maxFrames){s.pendingPreset=int(preset.number);return;}
+    s.pendingPreset=-1;s.applyPreset(int(preset.number));
+}
 - (BOOL)shouldChangeToFormat:(AVAudioFormat*)format forBus:(AUAudioUnitBus*)bus {
     return bus==_output && supported(format) && [super shouldChangeToFormat:format forBus:bus];
 }
@@ -99,10 +135,12 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
     if(!supported(_output.format)){if(error)*error=errorFor(kAudioUnitErr_FormatNotSupported);return NO;}
     if(![super allocateRenderResourcesAndReturnError:error])return NO;
     auto& s=*_state;
+    std::lock_guard<std::mutex> guard(s.lifecycle);
     const auto n=self.maximumFramesToRender;
     try {
         if(n==0||n>65536)throw std::bad_alloc();
         s.left.resize(n);s.right.resize(n);
+        if(s.pendingPreset>=0){s.applyPreset(s.pendingPreset);s.pendingPreset=-1;}
         if(!ml_prepare(s.engine,_output.format.sampleRate,int(n)))throw std::bad_alloc();
         s.maxFrames=n;s.rate=_output.format.sampleRate;s.recoverMidi=false;s.automation.clear();
         s.musical=self.musicalContextBlock;s.transport=self.transportStateBlock;
@@ -114,6 +152,7 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
     return YES;
 }
 - (void)deallocateRenderResources {
+    std::lock_guard<std::mutex> guard(_state->lifecycle);
     _state->maxFrames=0;_state->musical=nil;_state->transport=nil;_state->automation.clear();
     [super deallocateRenderResources];
 }
@@ -236,10 +275,12 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
             for(auto* p=group;p!=e;p=p->head.next){
                 if(p->head.eventType==AURenderEventParameter){
                     const auto i=unsigned(p->parameter.parameterAddress);
+                    s.selected.store(-1,std::memory_order_release);
                     s.automation.cancel(i);
                     ml_set_normalized(s.engine,int(i),p->parameter.value);
                 }else if(p->head.eventType==AURenderEventParameterRamp){
                     const auto i=unsigned(p->parameter.parameterAddress);
+                    s.selected.store(-1,std::memory_order_release);
                     if(!s.automation.start(i,ml_get_normalized(s.engine,int(i)),p->parameter.value,
                         p->parameter.rampDurationSampleFrames))return reject();
                 }else if(p->head.eventType==AURenderEventMIDI){
