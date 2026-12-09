@@ -26,6 +26,9 @@ float ml_parameter_min(const MLInstrument* s,int i){return valid(s,i)?s->synth.p
 float ml_parameter_max(const MLInstrument* s,int i){return valid(s,i)?s->synth.param(i).max:0;}
 float ml_parameter_default(const MLInstrument* s,int i){return valid(s,i)?s->synth.param(i).def:0;}
 int ml_parameter_automatable(const MLInstrument* s,int i){return valid(s,i)&&s->synth.param(i).automatable;}
+int ml_parameter_persistent(const MLInstrument* s,int i){
+    return valid(s,i)&&(s->synth.param(i).automatable||i>=ml::VcoEngine);
+}
 int ml_parameter_continuous(const MLInstrument* s,int i){
     return valid(s,i)&&s->synth.param(i).automatable&&s->synth.param(i).kind==mpc::Param::Kind::Float;
 }

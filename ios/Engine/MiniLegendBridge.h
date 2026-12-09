@@ -20,6 +20,8 @@ float ml_parameter_min(const MLInstrument*, int index);
 float ml_parameter_max(const MLInstrument*, int index);
 float ml_parameter_default(const MLInstrument*, int index);
 int ml_parameter_automatable(const MLInstrument*, int index);
+/* Sound and project settings, excluding meters, transient triggers and browser UI. */
+int ml_parameter_persistent(const MLInstrument*, int index);
 int ml_parameter_continuous(const MLInstrument*, int index);
 float ml_get_normalized(const MLInstrument*, int index);
 int ml_set_normalized(MLInstrument*, int index, float value);

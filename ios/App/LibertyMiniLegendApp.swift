@@ -356,6 +356,34 @@ struct RegistrationView: View {
                   readA.count == valuesA.count,
                   valuesA.allSatisfy({ abs((readA[$0.key] ?? -1) - $0.value) < 0.00001 }),
                   try render(16) > 0.000001 else { return "FAIL live snapshot A readback" }
+            // Internal preferences are saved with the actual audio-block state.
+            guard let internalA = stateA["MLInternal"] as? [String: Float],
+                  let age = internalA["analogage"], internalA["vcoengine"] != nil,
+                  internalA["outputtrim"] != nil else { return "FAIL internal state metadata" }
+            var internalB = internalA
+            internalB["analogage"] = age > 0.5 ? 0.25 : 0.75
+            var extended = stateA
+            extended["MLInternal"] = internalB
+            au.fullState = extended
+            _ = try render(24)
+            guard let actual = au.fullState?["MLInternal"] as? [String: Float],
+                  actual.count == internalB.count,
+                  internalB.allSatisfy({ abs((actual[$0.key] ?? -1) - $0.value) < 0.00001 })
+                else { return "FAIL internal state restore" }
+            // Legacy v1 restores exposed values without resetting internal preferences.
+            var legacy = stateA
+            legacy["MLSnapshotVersion"] = 1
+            legacy.removeValue(forKey: "MLInternal")
+            au.fullState = legacy
+            _ = try render(24)
+            guard let legacyRead = au.fullState?["MLInternal"] as? [String: Float],
+                  abs((legacyRead["analogage"] ?? -1) - (internalB["analogage"] ?? -2)) < 0.00001
+                else { return "FAIL legacy internal compatibility" }
+            au.fullState = stateA
+            _ = try render(24)
+            guard let restoredInternal = au.fullState?["MLInternal"] as? [String: Float],
+                  internalA.allSatisfy({ abs((restoredInternal[$0.key] ?? -1) - $0.value) < 0.00001 })
+                else { return "FAIL internal A restore" }
             // Malformed state must not change the current sound.
             var bad = stateB
             bad["MLValues"] = ["volume": 2.0]

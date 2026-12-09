@@ -23,7 +23,15 @@ struct State {
     std::array<MLMidi,1024> midi{}, segmentMidi{};
     mlauto::Timeline automation{unsigned(ml_parameter_count(engine))};
     mlauto::ParameterMailbox mailbox{unsigned(ml_parameter_count(engine))};
-    std::vector<unsigned> exposed;
+    std::vector<unsigned> exposed, persistent, internal;
+    std::vector<float> captureScratch=std::vector<float>(unsigned(ml_parameter_count(engine)),0.f);
+    std::vector<float> captureCache=std::vector<float>(unsigned(ml_parameter_count(engine)),0.f);
+    int capturedBase=0;
+    mlpreset::Requests publications{unsigned(ml_parameter_count(engine))};
+    void publishState() noexcept {
+        for(unsigned i:persistent)captureScratch[i]=ml_get_normalized(engine,int(i));
+        publications.submit(basePreset.load(std::memory_order_acquire),captureScratch.data());
+    }
     std::mutex lifecycle;
     std::atomic<int> selected{-1};
     std::atomic<int> basePreset{0};
@@ -32,9 +40,9 @@ struct State {
     void applyPreset(int index,const float* values=nullptr,bool live=false){
         if(!(live?ml_select_program_live(engine,index):ml_select_program(engine,index)))return;
         automation.clear();
+        for(unsigned i:persistent)if(values&&values[i]>=0.f)ml_set_normalized(engine,int(i),values[i]);
         for(unsigned i:exposed){
             if(!live){float ignored;mailbox.consume(i,ignored);}
-            if(values)ml_set_normalized(engine,int(i),values[i]);
             mailbox.publish(i,ml_get_normalized(engine,int(i)));
         }
         basePreset.store(index,std::memory_order_release);
@@ -72,6 +80,7 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
     AUAudioUnitBusArray* _outputs;
     AUParameterTree* _tree;
     NSArray<AUAudioUnitPreset*>* _factoryPresets;
+    NSDictionary<NSString*,NSNumber*>* _internalAddresses;
 }
 - (instancetype)initWithComponentDescription:(AudioComponentDescription)desc
                                      options:(AudioComponentInstantiationOptions)options
@@ -89,8 +98,16 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
     self.maximumFramesToRender=1024;
     NSMutableArray<AUParameter*>* params=[NSMutableArray array];
     auto state=_state;
+    NSMutableDictionary* internalAddresses=[NSMutableDictionary dictionary];
     for(int i=0;i<ml_parameter_count(state->engine);++i){
-        if(!ml_parameter_automatable(state->engine,i))continue;
+        if(ml_parameter_persistent(state->engine,i))state->persistent.push_back(unsigned(i));
+        if(!ml_parameter_automatable(state->engine,i)){
+            if(ml_parameter_persistent(state->engine,i)){
+                state->internal.push_back(unsigned(i));
+                internalAddresses[[NSString stringWithUTF8String:ml_parameter_id(state->engine,i)]]=@(i);
+            }
+            continue;
+        }
         NSString* identifier=[NSString stringWithUTF8String:ml_parameter_id(state->engine,i)];
         NSString* name=[NSString stringWithUTF8String:ml_parameter_name(state->engine,i)];
         AUParameter* p=[AUParameterTree createParameterWithIdentifier:identifier
@@ -112,6 +129,7 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
         [presets addObject:preset];
     }
     _factoryPresets=[presets copy];
+    _internalAddresses=[internalAddresses copy];
     _tree=[AUParameterTree createTreeWithChildren:params];
     state->applyPreset(0);
     _tree.implementorValueObserver=^(AUParameter* p,AUValue v){
@@ -139,13 +157,26 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
     if(s.maxFrames){s.requests.submit(int(preset.number));return;}
     s.requests.discard();s.applyPreset(int(preset.number));
 }
-// Versioned partial state: factory base and exposed AU values only.
-// Full internal DSP state and coherent live capture are later milestones.
+// Version 2 saves a coherent completed render-block snapshot, including
+// internal sound engine preferences. Version 1 remains accepted.
 - (NSDictionary<NSString*,id>*)fullState {
     auto& s=*_state;
+    std::lock_guard<std::mutex> guard(s.lifecycle);
+    if(s.maxFrames){
+        s.publications.consume([&](int base,const float* values){
+            if(values){std::copy_n(values,s.captureCache.size(),s.captureCache.begin());s.capturedBase=base;}
+        });
+    }else{
+        s.capturedBase=s.basePreset.load(std::memory_order_acquire);
+        for(unsigned i:s.persistent)s.captureCache[i]=ml_get_normalized(s.engine,int(i));
+        // Before allocation, manual edits exist in the mailbox rather than DSP.
+        for(unsigned i:s.exposed)s.captureCache[i]=s.mailbox.get(i);
+    }
     NSMutableDictionary* values=[NSMutableDictionary dictionaryWithCapacity:s.exposed.size()];
-    for(AUParameter* p in _tree.allParameters)values[p.identifier]=@(s.mailbox.get(unsigned(p.address)));
-    return @{@"MLSnapshotVersion":@1,@"MLBase":@(s.basePreset.load(std::memory_order_acquire)),@"MLValues":values,
+    NSMutableDictionary* internal=[NSMutableDictionary dictionaryWithCapacity:s.internal.size()];
+    for(AUParameter* p in _tree.allParameters)values[p.identifier]=@(s.captureCache[unsigned(p.address)]);
+    for(NSString* key in _internalAddresses)internal[key]=@(s.captureCache[_internalAddresses[key].unsignedIntValue]);
+    return @{@"MLSnapshotVersion":@2,@"MLBase":@(s.capturedBase),@"MLValues":values,@"MLInternal":internal,
              @"type":@(self.componentDescription.componentType),@"subtype":@(self.componentDescription.componentSubType),
              @"manufacturer":@(self.componentDescription.componentManufacturer),@"version":@1};
 }
@@ -153,18 +184,28 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
     NSNumber* version=state[@"MLSnapshotVersion"];
     NSNumber* base=state[@"MLBase"];
     NSDictionary* values=state[@"MLValues"];
-    if(![version isKindOfClass:NSNumber.class]||version.doubleValue!=1||
+    if(![version isKindOfClass:NSNumber.class]||(version.doubleValue!=1&&version.doubleValue!=2)||
        ![base isKindOfClass:NSNumber.class]||!std::isfinite(base.doubleValue)||
        base.doubleValue<0||base.doubleValue>=double(_factoryPresets.count)||
        base.doubleValue!=std::floor(base.doubleValue)||
        ![values isKindOfClass:NSDictionary.class]||values.count!=_tree.allParameters.count)return;
+    const bool v2=version.doubleValue==2;
+    NSDictionary* internal=state[@"MLInternal"];
+    if(v2&&(![internal isKindOfClass:NSDictionary.class]||internal.count!=_internalAddresses.count))return;
     auto& s=*_state;
     std::lock_guard<std::mutex> guard(s.lifecycle);
-    std::vector<float> snapshot(unsigned(ml_parameter_count(s.engine)),0.f);
+    // Negative sentinel means legacy snapshot leaves internal preference intact.
+    std::vector<float> snapshot(unsigned(ml_parameter_count(s.engine)),-1.f);
+    auto validValue=[](NSNumber* v){return [v isKindOfClass:NSNumber.class]&&std::isfinite(v.doubleValue)&&v.doubleValue>=0&&v.doubleValue<=1;};
     for(AUParameter* p in _tree.allParameters){
         NSNumber* v=values[p.identifier];
-        if(![v isKindOfClass:NSNumber.class]||!std::isfinite(v.doubleValue)||v.doubleValue<0||v.doubleValue>1)return;
+        if(!validValue(v))return;
         snapshot[unsigned(p.address)]=v.floatValue;
+    }
+    if(v2)for(NSString* key in _internalAddresses){
+        NSNumber* v=internal[key];
+        if(!validValue(v))return;
+        snapshot[_internalAddresses[key].unsignedIntValue]=v.floatValue;
     }
     if(s.maxFrames){s.requests.submit(base.intValue,snapshot.data());return;}
     s.requests.discard();s.applyPreset(base.intValue,snapshot.data());
@@ -185,6 +226,9 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
         if(!ml_prepare(s.engine,_output.format.sampleRate,int(n)))throw std::bad_alloc();
         s.maxFrames=n;s.rate=_output.format.sampleRate;s.recoverMidi=false;s.automation.clear();
         s.transition.prepare(s.rate,ML_PRESET_FADE_MS);
+        s.publications.discard();
+        s.mailbox.drain([&](unsigned i,float v){ml_set_normalized(s.engine,int(i),v);s.selected.store(-1,std::memory_order_release);});
+        s.publishState();
         s.musical=self.musicalContextBlock;s.transport=self.transportStateBlock;
     } catch(...) {
         s.maxFrames=0;s.musical=nil;s.transport=nil;
@@ -340,6 +384,7 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
         if(!render(cursor,int(frames),count))return reject();
         s.transition.process(l,r,int(frames),s.requests.waiting());
         for(unsigned i:s.exposed)s.mailbox.publish(i,ml_get_normalized(s.engine,int(i)));
+        s.publishState();
         if(flags)*flags&=~kAudioUnitRenderAction_OutputIsSilence;
         return noErr;
     };
