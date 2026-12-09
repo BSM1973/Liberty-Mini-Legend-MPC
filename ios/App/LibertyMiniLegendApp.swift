@@ -14,6 +14,7 @@ struct RegistrationView: View {
     @State private var midiStatus = "Not tested"
     @State private var automationStatus = "Not tested"
     @State private var presetStatus = "Not tested"
+    @State private var showPresets = false
     var body: some View {
         VStack(spacing: 20) {
             Text("LIBERTY MINI LEGEND").font(.title2.bold())
@@ -34,7 +35,13 @@ struct RegistrationView: View {
             Button("Verify Factory Presets") { verifyPresets() }
                 .accessibilityIdentifier("verifyPresets")
                 .disabled(busy || instrument == nil)
+            Button("PRÉRÉGLAGES — 201 sons") { showPresets = true }
+                .accessibilityIdentifier("openPresetBrowser")
+                .disabled(busy || instrument == nil)
         }.padding()
+        .sheet(isPresented: $showPresets) {
+            if let unit = instrument { FactoryPresetBrowser(audioUnit: unit.auAudioUnit) }
+        }
     }
     private func verify() {
         busy = true

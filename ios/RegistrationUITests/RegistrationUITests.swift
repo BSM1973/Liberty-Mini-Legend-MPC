@@ -57,4 +57,38 @@ final class RegistrationUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 180), .completed, result.label)
         XCTAssertEqual(result.label, "PASS 201 AUv3 factory presets")
     }
+    func testFactoryPresetBrowserSearchAndSelection() {
+        let app = XCUIApplication()
+        app.launch()
+        let verify = app.buttons["verifyAudioUnit"]
+        XCTAssertTrue(verify.waitForExistence(timeout: 20))
+        verify.tap()
+        let reg = app.staticTexts["registrationStatus"]
+        let registration = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "PASS AUv3 registration"), object: reg)
+        XCTAssertEqual(XCTWaiter.wait(for: [registration], timeout: 45), .completed, reg.label)
+        app.buttons["openPresetBrowser"].tap()
+        let count = app.staticTexts["presetCount"]
+        XCTAssertTrue(count.waitForExistence(timeout: 15))
+        XCTAssertEqual(count.label, "201 / 201 sons")
+        app.buttons["presetFamily_1"].tap()
+        XCTAssertEqual(count.label, "40 / 201 sons")
+        app.buttons["presetFamily_-1"].tap()
+        let search = app.textFields["presetSearch"]
+        search.tap()
+        search.typeText("Walnut Lead")
+        XCTAssertEqual(count.label, "1 / 201 sons")
+        let row = app.buttons["factoryPreset_2"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.tap()
+        XCTAssertEqual(app.staticTexts["browserCurrent"].label, "02 Walnut Lead")
+        XCTAssertEqual(app.staticTexts["presetSelectionStatus"].label, "Son chargé")
+        app.buttons["closePresetBrowser"].tap()
+        app.buttons["openPresetBrowser"].tap()
+        XCTAssertEqual(app.staticTexts["browserCurrent"].label, "02 Walnut Lead")
+        let again = app.textFields["presetSearch"]
+        again.tap()
+        again.typeText("zzzznomexistant")
+        XCTAssertEqual(app.staticTexts["presetCount"].label, "0 / 201 sons")
+        XCTAssertTrue(app.staticTexts["presetEmpty"].exists)
+    }
 }
