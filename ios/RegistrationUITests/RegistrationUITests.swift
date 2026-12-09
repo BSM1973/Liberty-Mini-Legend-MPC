@@ -100,4 +100,45 @@ final class RegistrationUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["presetCount"].label, "0 / 201 sons")
         XCTAssertTrue(app.staticTexts["presetEmpty"].exists)
     }
+    func testPersistentFavoritesAndUserSound() {
+        let app = XCUIApplication()
+        func openBrowser(reset: Bool) {
+            app.launchArguments = ["-MLPresetLibraryTest"] + (reset ? ["-MLResetTestLibrary"] : [])
+            app.launch()
+            let verify = app.buttons["verifyAudioUnit"]
+            XCTAssertTrue(verify.waitForExistence(timeout: 20))
+            verify.tap()
+            let reg = app.staticTexts["registrationStatus"]
+            let registration = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "PASS AUv3 registration"), object: reg)
+            XCTAssertEqual(XCTWaiter.wait(for: [registration], timeout: 45), .completed, reg.label)
+            app.buttons["openPresetBrowser"].tap()
+            XCTAssertTrue(app.staticTexts["presetCount"].waitForExistence(timeout: 15))
+        }
+        openBrowser(reset: true)
+        let search = app.textFields["presetSearch"]
+        search.tap(); search.typeText("Walnut Lead")
+        app.buttons["finishPresetSearch"].tap()
+        let row = app.buttons["factoryPreset_2"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
+        XCTAssertEqual(app.staticTexts["browserCurrent"].label, "02 Walnut Lead")
+        app.buttons["favoritePreset_2"].tap()
+        app.buttons["favoritesMode"].tap()
+        XCTAssertEqual(app.staticTexts["presetCount"].label, "1 / 201 sons")
+        app.buttons["saveUserSound"].tap()
+        let alert = app.alerts["Enregistrer le son"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        alert.textFields.firstMatch.typeText("CI Walnut Custom")
+        alert.buttons["Enregistrer"].tap()
+        XCTAssertEqual(app.staticTexts["presetCount"].label, "1 sons utilisateur")
+        app.terminate()
+        openBrowser(reset: false)
+        app.buttons["favoritesMode"].tap()
+        XCTAssertEqual(app.staticTexts["presetCount"].label, "1 / 201 sons")
+        XCTAssertTrue(app.buttons["factoryPreset_2"].exists)
+        app.buttons["userMode"].tap()
+        let custom = app.buttons["userPreset_CI Walnut Custom"]
+        XCTAssertTrue(custom.waitForExistence(timeout: 10)); custom.tap()
+        XCTAssertEqual(app.staticTexts["browserCurrent"].label, "CI Walnut Custom")
+        XCTAssertEqual(app.staticTexts["presetSelectionStatus"].label, "Son utilisateur chargé")
+    }
 }

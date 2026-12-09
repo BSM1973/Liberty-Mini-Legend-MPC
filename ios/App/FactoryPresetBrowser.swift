@@ -49,6 +49,13 @@ struct FactoryPresetBrowser: View {
     @State private var currentName = "Son personnalisé"
     @State private var selected: Int? = nil
     @State private var selectionStatus = ""
+    @StateObject private var library = PresetLibrary()
+    @State private var favoritesOnly = false
+    @State private var showUsers = false
+    @State private var showSave = false
+    @State private var newName = ""
+    @State private var baseNumber: Int? = nil
+    @State private var deleteSound: UserSound? = nil
     private let amber = Color(red: 0.96, green: 0.69, blue: 0.31)
     private let panel = Color(red: 0.075, green: 0.082, blue: 0.095)
 
@@ -60,10 +67,15 @@ struct FactoryPresetBrowser: View {
         return catalogue.filter { preset in
             let category = PresetFamily.forNumber(preset.number)
             guard family == .all || category == family else { return false }
+            guard !favoritesOnly || library.favorites.contains(preset.number) else { return false }
             return term.isEmpty ||
                 preset.name.range(of: term, options: [.caseInsensitive, .diacriticInsensitive]) != nil ||
                 (category?.title.range(of: term, options: [.caseInsensitive, .diacriticInsensitive]) != nil)
         }
+    }
+    private var filteredUsers: [UserSound] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return library.sounds.filter { term.isEmpty || $0.name.range(of: term, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
     }
     var body: some View {
         NavigationStack {
@@ -86,6 +98,20 @@ struct FactoryPresetBrowser: View {
                             .accessibilityIdentifier("finishPresetSearch")
                     }
                 }
+                HStack(spacing: 8) {
+                    Button("Usine") { showUsers = false; favoritesOnly = false; family = .all }
+                        .accessibilityIdentifier("factoryMode")
+                    Button("Favoris") { showUsers = false; favoritesOnly = true; family = .all }
+                        .accessibilityIdentifier("favoritesMode")
+                    Button("Utilisateur") { showUsers = true; query = "" }
+                        .accessibilityIdentifier("userMode")
+                    Spacer()
+                    Button("Sauver") { searchFocused = false; newName = ""; showSave = true }
+                        .accessibilityIdentifier("saveUserSound")
+                        .disabled(baseNumber == nil || audioUnit.renderResourcesAllocated || library.warning != nil)
+                }.font(.caption).buttonStyle(.bordered)
+                if let warning = library.warning { Text(warning).font(.caption).foregroundStyle(.orange) }
+                if !showUsers {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(PresetFamily.allCases) { category in
@@ -105,7 +131,8 @@ struct FactoryPresetBrowser: View {
                         }
                     }
                 }
-                Text("\(filtered.count) / \(catalogue.count) sons")
+                }
+                Text(showUsers ? "\(filteredUsers.count) sons utilisateur" : "\(filtered.count) / \(catalogue.count) sons")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("presetCount")
@@ -113,7 +140,33 @@ struct FactoryPresetBrowser: View {
                     Text(selectionStatus).font(.caption)
                         .accessibilityIdentifier("presetSelectionStatus")
                 }
-                if filtered.isEmpty {
+                if showUsers {
+                    ScrollView {
+                        LazyVStack(spacing: 4) {
+                            ForEach(filteredUsers) { sound in
+                                HStack {
+                                    Button {
+                                        searchFocused = false
+                                        if PresetLibrary.restore(sound, into: audioUnit) {
+                                            currentName = sound.name
+                                            baseNumber = sound.base
+                                            selected = nil
+                                            selectionStatus = "Son utilisateur chargé"
+                                        } else { selectionStatus = "Échec de restauration du son" }
+                                    } label: {
+                                        Text(sound.name).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                                            .contentShape(Rectangle())
+                                    }.buttonStyle(.plain)
+                                    .accessibilityIdentifier("userPreset_\(sound.name)")
+                                    Button { deleteSound = sound } label: {
+                                        Image(systemName: "trash").frame(width: 44, height: 44)
+                                    }.buttonStyle(.plain)
+                                    .accessibilityLabel("Supprimer \(sound.name)")
+                                }
+                            }
+                        }
+                    }.frame(maxHeight: .infinity)
+                } else if filtered.isEmpty {
                     Spacer()
                     Text("Aucun son trouvé").frame(maxWidth: .infinity)
                         .accessibilityIdentifier("presetEmpty")
@@ -122,6 +175,7 @@ struct FactoryPresetBrowser: View {
                     ScrollView {
                         LazyVStack(spacing: 4) {
                             ForEach(filtered, id: \.number) { preset in
+                        HStack(spacing: 4) {
                         Button {
                             searchFocused = false
                             audioUnit.currentPreset = preset
@@ -130,6 +184,7 @@ struct FactoryPresetBrowser: View {
                             currentName = applied?.name ?? "Son personnalisé"
                             selected = applied?.number
                             if applied?.number == preset.number {
+                                baseNumber = applied?.number
                                 selectionStatus = "Son chargé"
                             } else {
                                 selectionStatus = "Sélection différée — moteur audio actif"
@@ -157,6 +212,15 @@ struct FactoryPresetBrowser: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("factoryPreset_\(preset.number)")
                         .accessibilityAddTraits(selected == preset.number ? .isSelected : [])
+                        Button {
+                            _ = library.toggle(preset.number)
+                        } label: {
+                            Image(systemName: library.favorites.contains(preset.number) ? "star.fill" : "star")
+                                .foregroundStyle(amber).frame(width: 44, height: 52).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                        .accessibilityIdentifier("favoritePreset_\(preset.number)")
+                        .accessibilityLabel(library.favorites.contains(preset.number) ? "Retirer des favoris" : "Ajouter aux favoris")
+                        }
                             }
                         }
                     }.scrollDismissesKeyboard(.interactively)
@@ -174,9 +238,30 @@ struct FactoryPresetBrowser: View {
                         .accessibilityIdentifier("closePresetBrowser")
                 }
             }
+            .alert("Enregistrer le son", isPresented: $showSave) {
+                TextField("Nom du son", text: $newName).accessibilityIdentifier("userSoundName")
+                Button("Enregistrer") {
+                    if let base = baseNumber, !audioUnit.renderResourcesAllocated,
+                       let values = PresetLibrary.snapshot(audioUnit),
+                       library.save(name: newName, base: base, parameters: values) {
+                        showUsers = true; query = ""; selectionStatus = "Son utilisateur enregistré"
+                    } else { selectionStatus = "Échec de sauvegarde" }
+                }
+                Button("Annuler", role: .cancel) {}
+            }
+            .confirmationDialog("Supprimer ce son ?", isPresented: Binding(
+                get: { deleteSound != nil }, set: { if !$0 { deleteSound = nil } }),
+                titleVisibility: .visible) {
+                Button("Supprimer", role: .destructive) {
+                    if let sound = deleteSound { _ = library.remove(sound.id) }
+                    deleteSound = nil
+                }
+                Button("Annuler", role: .cancel) { deleteSound = nil }
+            }
             .onAppear {
                 let applied = audioUnit.currentPreset
                 selected = applied?.number
+                baseNumber = applied?.number
                 currentName = applied?.name ?? "Son personnalisé"
             }
         }
