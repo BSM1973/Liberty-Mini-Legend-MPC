@@ -6,7 +6,7 @@ extern "C" {
 #endif
 typedef struct MLInstrument MLInstrument;
 typedef struct { int32_t offset; uint8_t status, data1, data2, size; } MLMidi;
-typedef struct { double bpm, ppq; int32_t tempoValid, ppqValid, playing; } MLTransport;
+typedef struct { double bpm, ppq; int32_t tempoValid, ppqValid, playing, transportValid; } MLTransport;
 /* Lifecycle, program and parameter metadata calls: outside the audio callback.
    Prepare, reset, destroy and program selection must not overlap rendering. */
 MLInstrument* ml_create(void);

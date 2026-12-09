@@ -1,4 +1,5 @@
 #include "MiniLegendBridge.h"
+#include "HostTransport.h"
 #define MINI_LEGEND_EMBEDDED
 #include "../../plugins/MiniLegend/src/MiniLegend.cpp"
 #include <new>
@@ -52,12 +53,15 @@ int ml_render(MLInstrument* s,float* l,float* r,int n,const MLMidi* events,int c
     float* outputs[]={l,r};
     mpc::ProcessContext c;c.outputs=outputs;c.numOutputs=2;c.numFrames=n;
     c.sampleRate=s->rate;c.midi=s->midi.data();c.numMidiEvents=count;
-    if(t){c.transport.tempoValid=t->tempoValid&&std::isfinite(t->bpm)&&t->bpm>0;
-          c.transport.ppqValid=t->ppqValid&&std::isfinite(t->ppq);
-          c.transport.valid=c.transport.tempoValid||c.transport.ppqValid;
-          c.transport.playing=t->playing!=0;
-          if(c.transport.tempoValid)c.transport.bpm=t->bpm;
-          if(c.transport.ppqValid)c.transport.ppqPos=t->ppq;}
+    if(t){
+        const auto host=mlhost::sanitize(*t);
+        c.transport.tempoValid=host.tempoValid;
+        c.transport.ppqValid=host.ppqValid;
+        c.transport.valid=host.transportValid;
+        c.transport.playing=host.playing;
+        c.transport.bpm=host.bpm;
+        c.transport.ppqPos=host.ppq;
+    }
     mpc::ScopedDenormalsOff guard;
     s->synth.process(c);return 1;
 }

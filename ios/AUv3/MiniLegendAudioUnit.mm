@@ -1,5 +1,6 @@
 #import "MiniLegendAudioUnit.h"
 #include "../Engine/MiniLegendBridge.h"
+#include "../Engine/HostTransport.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -141,14 +142,16 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
         if(s.musical){
             double tempo=120,beat=0;
             if(s.musical(&tempo,nullptr,nullptr,&beat,nullptr,nullptr)){
-                tr.bpm=tempo;tr.ppq=beat;tr.tempoValid=std::isfinite(tempo)&&tempo>0;
-                tr.ppqValid=std::isfinite(beat);
+                tr.bpm=tempo;tr.ppq=beat;tr.tempoValid=1;
+                tr.ppqValid=1;
             }
         }
         if(s.transport){
             AUHostTransportStateFlags transportFlags=0;
-            if(s.transport(&transportFlags,nullptr,nullptr,nullptr))
+            if(s.transport(&transportFlags,nullptr,nullptr,nullptr)){
+                tr.transportValid=1;
                 tr.playing=(transportFlags&AUHostTransportStateMoving)!=0;
+            }
         }
         // Validate order and bounds before touching synth state. MIDI 1.0 only.
         int last=0,eventCount=0,midiCount=0;
@@ -181,9 +184,7 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
         if(s.recoverMidi){ml_reset(s.engine);s.recoverMidi=false;}
         auto render=[&](int from,int to,int count){
             if(to==from)return count==0;
-            MLTransport segment=tr;
-            if(segment.ppqValid&&segment.tempoValid&&segment.playing)
-                segment.ppq+=double(from)*segment.bpm/(60.*s.rate);
+            const MLTransport segment=mlhost::segment(tr,from,s.rate);
             return ml_render(s.engine,l+from,r+from,to-from,s.midi.data(),count,&segment)!=0;
         };
         // Preserve the original DSP block for MIDI-only traffic; the core
