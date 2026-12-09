@@ -228,6 +228,14 @@ struct RegistrationView: View {
             let restored = try energy(8)
             guard restored > low * 4, restored > 0.001
                 else { return "FAIL immediate parameter: \(restored)" }
+            // Manual parameter tree write must cancel a scheduled ramp.
+            set(volume, 0, 16384)
+            _ = try energy(4)
+            volume.value = 1
+            _ = try energy(40)
+            let manual = try energy(8)
+            guard manual > low * 4, manual > 0.001
+                else { return "FAIL manual override: \(manual)" }
             send([0x80, 48, 0])
             _ = try energy(350)
             return "PASS AUv3 automation audio"

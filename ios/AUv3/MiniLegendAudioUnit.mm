@@ -2,6 +2,7 @@
 #include "../Engine/MiniLegendBridge.h"
 #include "../Engine/HostTransport.h"
 #include "../Engine/AutomationTimeline.h"
+#include "../Engine/ParameterMailbox.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -14,6 +15,8 @@ struct State {
     MLInstrument* engine=ml_create();
     std::array<MLMidi,1024> midi{}, segmentMidi{};
     mlauto::Timeline automation{unsigned(ml_parameter_count(engine))};
+    mlauto::ParameterMailbox mailbox{unsigned(ml_parameter_count(engine))};
+    std::vector<unsigned> exposed;
     std::vector<float> left,right;
     double rate=0;
     AUAudioFrameCount maxFrames=0;
@@ -73,14 +76,16 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
                    (ml_parameter_continuous(state->engine,i)?kAudioUnitParameterFlag_CanRamp:0))
             valueStrings:nil dependentParameters:nil];
         p.value=ml_get_normalized(state->engine,i);
+        state->mailbox.initialize(unsigned(i),p.value);
+        state->exposed.push_back(unsigned(i));
         [params addObject:p];
     }
     _tree=[AUParameterTree createTreeWithChildren:params];
     _tree.implementorValueObserver=^(AUParameter* p,AUValue v){
-        ml_set_normalized(state->engine,int(p.address),v);
+        state->mailbox.request(unsigned(p.address),v);
     };
     _tree.implementorValueProvider=^AUValue(AUParameter* p){
-        return ml_get_normalized(state->engine,int(p.address));
+        return state->mailbox.get(unsigned(p.address));
     };
     return self;
 }
@@ -186,6 +191,9 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
         }
         // Recover from a previously rejected event list at the next valid render.
         if(s.recoverMidi){ml_reset(s.engine);s.automation.clear();s.recoverMidi=false;}
+        // Manual edits are applied at the next valid host block boundary.
+        // Scheduled events in that block retain precedence at their sample positions.
+        s.mailbox.drain([&](unsigned i,float v){s.automation.cancel(i);ml_set_normalized(s.engine,int(i),v);});
         auto render=[&](int from,int to,int count){
             if(to==from)return count==0;
             if(!s.automation.active()){
@@ -241,6 +249,7 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
             }
         }
         if(!render(cursor,int(frames),count))return reject();
+        for(unsigned i:s.exposed)s.mailbox.publish(i,ml_get_normalized(s.engine,int(i)));
         if(flags)*flags&=~kAudioUnitRenderAction_OutputIsSilence;
         return noErr;
     };
