@@ -1,0 +1,107 @@
+name: iOS v0.1.2.4.3 - Automation Precision Candidates
+on:
+  push:
+    branches: ['ios/v0.1.2.4.3-automation-precision']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [precision-16, precision-8, precision-4, precision-1, native-midi, host-sync, legacy-sync, device, simulator]
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: inmusic-software/mpc-plugin-builder-sdk
+          ref: e78bad508a305a92443758eb2bc8b428e9e7a687
+          path: sdk
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          command -v xcodegen || brew install xcodegen
+          xcodegen --version
+      - name: Original calibrated DSP
+        run: |
+          c++ -std=c++17 -O2 -DML_CALIBRATION_PASS -I sdk/framework tests/preset_levels.cpp -o /tmp/ml-calibrate
+          /tmp/ml-calibrate plugins/MiniLegend/src/preset_levels.generated.h /tmp/preset-levels.csv
+      - name: Automation precision, regression and CPU measurements
+        if: startsWith(matrix.target, 'precision-')
+        run: |
+          set -o pipefail
+          Q="${TARGET#precision-}"
+          c++ -std=c++17 -O2 -DML_AUTOMATION_QUANTUM="$Q" -I sdk/framework ios/Engine/MiniLegendBridge.cpp ios/tests/automation.cpp -o /tmp/ml-automation
+          /tmp/ml-automation | tee "$RUNNER_TEMP/ml-build.log"
+          c++ -std=c++17 -O2 -DML_AUTOMATION_QUANTUM="$Q" -I sdk/framework ios/Engine/MiniLegendBridge.cpp ios/tests/automation_precision.cpp -o /tmp/ml-precision
+          /tmp/ml-precision | tee "$RUNNER_TEMP/automation-precision.csv"
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Native MIDI regression matrix
+        if: matrix.target == 'native-midi'
+        run: |
+          set -o pipefail
+          c++ -std=c++17 -O2 -I sdk/framework ios/Engine/MiniLegendBridge.cpp ios/tests/midi_realtime.cpp -o /tmp/ml-midi-test
+          /tmp/ml-midi-test | tee "$RUNNER_TEMP/ml-build.log"
+      - name: Bridge host transport matrix
+        if: matrix.target == 'host-sync'
+        run: |
+          set -o pipefail
+          c++ -std=c++17 -O2 -I sdk/framework ios/Engine/MiniLegendBridge.cpp ios/tests/host_transport.cpp -o /tmp/ml-host-sync
+          /tmp/ml-host-sync | tee "$RUNNER_TEMP/ml-build.log"
+      - name: Original arpeggiator LFO and effect regression
+        if: matrix.target == 'legacy-sync'
+        run: |
+          set -o pipefail
+          for test in arp_transport modulation_precision effects; do
+            c++ -std=c++17 -O2 -I sdk/framework "tests/$test.cpp" -o "/tmp/ml-$test"
+            "/tmp/ml-$test" | tee -a "$RUNNER_TEMP/ml-build.log"
+          done
+      - name: Generate Xcode project
+        if: matrix.target == 'device' || matrix.target == 'simulator'
+        run: cd ios && xcodegen generate
+      - name: Build unsigned device app and embedded AUv3
+        if: matrix.target == 'device'
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/LibertyMiniLegend.xcodeproj -scheme LibertyMiniLegend -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/ml-device" CODE_SIGNING_ALLOWED=NO build | tee "$RUNNER_TEMP/ml-build.log"
+          APP="$RUNNER_TEMP/ml-device/Build/Products/Debug-iphoneos/LibertyMiniLegend.app"
+          test -d "$APP/PlugIns/MiniLegendAU.appex"
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$APP/PlugIns/MiniLegendAU.appex/Info.plist" | grep -Fx com.apple.AudioUnit
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionAttributes:AudioComponents:0:type' "$APP/PlugIns/MiniLegendAU.appex/Info.plist" | grep -Fx aumu
+          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/LibertyMiniLegend-unsigned-device.zip"
+      - name: Choose iPhone simulator
+        if: matrix.target == 'simulator'
+        run: |
+          SIM="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k in sorted(d,reverse=True) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone") and x["isAvailable"]))')"
+          echo "ML_SIM=$SIM" >> "$GITHUB_ENV"
+          xcrun simctl boot "$SIM" || xcrun simctl list devices booted | grep -F "$SIM"
+          xcrun simctl bootstatus "$SIM" -b
+      - name: Simulator registration and actual host instantiation
+        if: matrix.target == 'simulator'
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/LibertyMiniLegend.xcodeproj -scheme LibertyMiniLegend -configuration Debug -destination "id=$ML_SIM" -derivedDataPath "$RUNNER_TEMP/ml-simulator" -resultBundlePath "$RUNNER_TEMP/registration.xcresult" -parallel-testing-enabled NO test | tee "$RUNNER_TEMP/ml-build.log"
+      - name: Capture simulator extension diagnostics
+        if: always() && matrix.target == 'simulator'
+        run: |
+          if [ -n "${ML_SIM:-}" ]; then
+            xcrun simctl spawn "$ML_SIM" log show --last 20m --style compact --predicate 'process CONTAINS[c] "MiniLegend" OR eventMessage CONTAINS[c] "com.libertymusicsoftware.minilegend" OR eventMessage CONTAINS[c] "MiniLegendFactory"' > "$RUNNER_TEMP/auv3-system.log" 2>&1 || true
+            mkdir -p "$RUNNER_TEMP/auv3-crashes"
+            find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 2 -iname '*MiniLegend*' -type f -exec cp {} "$RUNNER_TEMP/auv3-crashes/" \; 2>/dev/null || true
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: auv3-precision-${{ matrix.target }}
+          path: |
+            ${{ runner.temp }}/ml-build.log
+            ${{ runner.temp }}/automation-precision.csv
+            ${{ runner.temp }}/LibertyMiniLegend-unsigned-device.zip
+            ${{ runner.temp }}/registration.xcresult
+            ${{ runner.temp }}/auv3-system.log
+            ${{ runner.temp }}/auv3-crashes
+          if-no-files-found: warn

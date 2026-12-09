@@ -23,16 +23,19 @@ int main(){
         while(pos<160){
             const unsigned n=t.next(std::min(unsigned(buffer)-pos%buffer,160-pos));
             assert(n>0);t.advance(n,set);pos+=n;
-            unsigned a=pos>=101?101:pos/16*16;
-            unsigned b=pos>=47?47:pos/16*16;
+            unsigned a=pos>=101?101:pos/Timeline::quantum*Timeline::quantum;
+            unsigned b=pos>=47?47:pos/Timeline::quantum*Timeline::quantum;
             assert(std::abs(values[0]-(.2+.6*a/101.))<1e-6);
             assert(std::abs(values[1]-(.9-.8*b/47.))<1e-6);
         }
         assert(!t.active()&&values[0]==.8f&&values[1]==.1f);
         assert(t.start(2,.4f,.9f,100));
-        t.advance(t.next(16),set);const float current=values[2];
+        unsigned elapsed=0;
+        while(elapsed<16){auto n=t.next(16-elapsed);t.advance(n,set);elapsed+=n;}
+        const float current=values[2];
         assert(t.start(2,current,.2f,19));
-        t.advance(t.next(16),set);t.advance(t.next(3),set);
+        elapsed=0;
+        while(elapsed<19){auto n=t.next(19-elapsed);t.advance(n,set);elapsed+=n;}
         assert(values[2]==.2f&&!t.active());
         assert(t.start(0,.8f,.1f,100));t.cancel(0);assert(!t.active());
         assert(t.start(1,.1f,.9f,100));t.clear();assert(!t.active());
