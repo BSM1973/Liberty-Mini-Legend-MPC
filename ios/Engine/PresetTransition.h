@@ -7,7 +7,10 @@ namespace mlpreset {
 class Transition {
     float gain_=1.f, step_=1.f;
 public:
-    void prepare(double rate) noexcept {gain_=1.f;step_=1.f/float(std::max(1.,std::round(rate*.005)));}
+    void prepare(double rate, double milliseconds=5.) noexcept {
+        gain_=1.f;
+        step_=1.f/float(std::max(1.,std::round(rate*milliseconds*.001)));
+    }
     bool silent() const noexcept {return gain_==0.f;}
     float gain() const noexcept {return gain_;}
     void process(float* l,float* r,int n,bool pending) noexcept {
