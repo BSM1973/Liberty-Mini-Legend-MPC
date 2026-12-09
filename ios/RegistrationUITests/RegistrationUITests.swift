@@ -141,4 +141,47 @@ final class RegistrationUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["browserCurrent"].label, "CI Walnut Custom")
         XCTAssertEqual(app.staticTexts["presetSelectionStatus"].label, "Son utilisateur chargé")
     }
+    func testPresetComparisonABAndCopy() {
+        let app = XCUIApplication()
+        app.launch()
+        let verify = app.buttons["verifyAudioUnit"]
+        XCTAssertTrue(verify.waitForExistence(timeout: 20)); verify.tap()
+        let reg = app.staticTexts["registrationStatus"]
+        let registration = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "PASS AUv3 registration"), object: reg)
+        XCTAssertEqual(XCTWaiter.wait(for: [registration], timeout: 45), .completed, reg.label)
+        app.buttons["openPresetBrowser"].tap()
+        let current = app.staticTexts["browserCurrent"]
+        XCTAssertTrue(current.waitForExistence(timeout: 15))
+        func select(_ term: String, _ id: Int, _ name: String) {
+            let search = app.textFields["presetSearch"]
+            search.tap()
+            if let value = search.value as? String, value != "Rechercher un son", !value.isEmpty {
+                search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: value.count))
+            }
+            search.typeText(term)
+            app.buttons["finishPresetSearch"].tap()
+            let row = app.buttons["factoryPreset_\(id)"]
+            XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
+            XCTAssertEqual(current.label, name)
+        }
+        select("Walnut Lead", 2, "02 Walnut Lead")
+        app.buttons["compare_B"].tap()
+        XCTAssertEqual(app.staticTexts["compareActive"].label, "Mémoire B")
+        XCTAssertEqual(current.label, "02 Walnut Lead")
+        select("Copper Funk", 3, "03 Copper Funk")
+        app.buttons["compare_A"].tap()
+        XCTAssertEqual(current.label, "02 Walnut Lead")
+        app.buttons["compare_B"].tap()
+        XCTAssertEqual(current.label, "03 Copper Funk")
+        app.buttons["compareCopy"].tap()
+        XCTAssertEqual(app.staticTexts["presetSelectionStatus"].label, "Mémoire copiée")
+        app.buttons["compare_A"].tap()
+        XCTAssertEqual(current.label, "03 Copper Funk")
+        app.buttons["closePresetBrowser"].tap()
+        app.buttons["openPresetBrowser"].tap()
+        XCTAssertEqual(app.staticTexts["browserCurrent"].label, "03 Copper Funk")
+        XCTAssertEqual(app.staticTexts["compareActive"].label, "Mémoire A")
+        app.buttons["compare_B"].tap()
+        XCTAssertEqual(app.staticTexts["browserCurrent"].label, "03 Copper Funk")
+    }
 }

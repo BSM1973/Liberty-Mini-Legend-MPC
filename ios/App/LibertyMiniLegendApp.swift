@@ -15,6 +15,7 @@ struct RegistrationView: View {
     @State private var automationStatus = "Not tested"
     @State private var presetStatus = "Not tested"
     @State private var showPresets = false
+    @StateObject private var comparison = PresetComparison()
     var body: some View {
         VStack(spacing: 20) {
             Text("LIBERTY MINI LEGEND").font(.title2.bold())
@@ -40,7 +41,7 @@ struct RegistrationView: View {
                 .disabled(busy || instrument == nil)
         }.padding()
         .fullScreenCover(isPresented: $showPresets) {
-            if let unit = instrument { FactoryPresetBrowser(audioUnit: unit.auAudioUnit) }
+            if let unit = instrument { FactoryPresetBrowser(audioUnit: unit.auAudioUnit, comparison: comparison) }
         }
     }
     private func verify() {
@@ -69,6 +70,7 @@ struct RegistrationView: View {
                     status = "FAIL buses or parameters"
                     return
                 }
+                comparison.reset()
                 instrument = unit
                 status = "PASS AUv3 registration"
             }

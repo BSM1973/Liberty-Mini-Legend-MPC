@@ -42,6 +42,7 @@ enum PresetFamily: Int, CaseIterable, Identifiable {
 
 struct FactoryPresetBrowser: View {
     let audioUnit: AUAudioUnit
+    @ObservedObject var comparison: PresetComparison
     @Environment(\.dismiss) private var dismiss
     @State private var family: PresetFamily = .all
     @State private var query = ""
@@ -58,6 +59,18 @@ struct FactoryPresetBrowser: View {
     @State private var deleteSound: UserSound? = nil
     private let amber = Color(red: 0.96, green: 0.69, blue: 0.31)
     private let panel = Color(red: 0.075, green: 0.082, blue: 0.095)
+
+    private func switchComparison(_ slot: PresetComparison.Slot) {
+        guard let base = baseNumber,
+              comparison.switchTo(slot, unit: audioUnit, base: base, name: currentName),
+              let sound = comparison.current else {
+            selectionStatus = "Comparaison indisponible"; return
+        }
+        baseNumber = sound.base
+        currentName = sound.name
+        selected = audioUnit.currentPreset?.number
+        selectionStatus = "Mémoire \(slot.rawValue) chargée"
+    }
 
     private var catalogue: [AUAudioUnitPreset] {
         (audioUnit.factoryPresets ?? []).sorted { $0.number < $1.number }
@@ -84,6 +97,25 @@ struct FactoryPresetBrowser: View {
                 Text(currentName)
                     .font(.subheadline)
                     .accessibilityIdentifier("browserCurrent")
+                HStack(spacing: 8) {
+                    ForEach(PresetComparison.Slot.allCases, id: \.self) { slot in
+                        Button(slot.rawValue) { switchComparison(slot) }
+                            .buttonStyle(.bordered)
+                            .tint(comparison.active == slot ? amber : .gray)
+                            .accessibilityIdentifier("compare_\(slot.rawValue)")
+                            .accessibilityAddTraits(comparison.active == slot ? .isSelected : [])
+                    }
+                    Button(comparison.active == .a ? "A → B" : "B → A") {
+                        if let base = baseNumber,
+                           comparison.copyToOther(unit: audioUnit, base: base, name: currentName) {
+                            selectionStatus = "Mémoire copiée"
+                        } else { selectionStatus = "Copie indisponible" }
+                    }.buttonStyle(.bordered)
+                     .accessibilityIdentifier("compareCopy")
+                    Spacer()
+                    Text("Mémoire \(comparison.active.rawValue)")
+                        .font(.caption).accessibilityIdentifier("compareActive")
+                }.disabled(baseNumber == nil || audioUnit.renderResourcesAllocated)
                 HStack {
                     TextField("Rechercher un son", text: $query)
                         .textFieldStyle(.roundedBorder)
@@ -261,8 +293,21 @@ struct FactoryPresetBrowser: View {
             .onAppear {
                 let applied = audioUnit.currentPreset
                 selected = applied?.number
-                baseNumber = applied?.number
-                currentName = applied?.name ?? "Son personnalisé"
+                // Reopen against actual AU values. A saved slot is only a
+                // display/base fallback if it still matches the current AU.
+                if let sound = comparison.current,
+                   PresetLibrary.snapshot(audioUnit) == sound.parameters {
+                    baseNumber = sound.base
+                    currentName = sound.name
+                } else {
+                    baseNumber = applied?.number
+                    currentName = applied?.name ?? "Son personnalisé"
+                }
+            }
+            .onDisappear {
+                if let base = baseNumber {
+                    _ = comparison.switchTo(comparison.active, unit: audioUnit, base: base, name: currentName)
+                }
             }
         }
     }
