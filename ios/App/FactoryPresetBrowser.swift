@@ -274,8 +274,9 @@ struct FactoryPresetBrowser: View {
                 TextField("Nom du son", text: $newName).accessibilityIdentifier("userSoundName")
                 Button("Enregistrer") {
                     if let base = baseNumber, !audioUnit.renderResourcesAllocated,
-                       let values = PresetLibrary.snapshot(audioUnit),
-                       library.save(name: newName, base: base, parameters: values) {
+                       let sound = PresetLibrary.captureSound(audioUnit, name: newName.trimmingCharacters(in: .whitespacesAndNewlines)),
+                       sound.base == base,
+                       library.save(name: newName, base: base, parameters: sound.parameters, internalValues: sound.internalValues) {
                         showUsers = true; query = ""; selectionStatus = "Son utilisateur enregistré"
                     } else { selectionStatus = "Échec de sauvegarde" }
                 }
@@ -296,7 +297,7 @@ struct FactoryPresetBrowser: View {
                 // Reopen against actual AU values. A saved slot is only a
                 // display/base fallback if it still matches the current AU.
                 if let sound = comparison.current,
-                   PresetLibrary.snapshot(audioUnit) == sound.parameters {
+                   PresetLibrary.matches(sound, in: audioUnit) {
                     baseNumber = sound.base
                     currentName = sound.name
                 } else {

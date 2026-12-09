@@ -15,9 +15,10 @@ struct RegistrationView: View {
     @State private var automationStatus = "Not tested"
     @State private var presetStatus = "Not tested"
     @State private var showPresets = false
+    @State private var projectStatus = "Projet local" 
     @StateObject private var comparison = PresetComparison()
     var body: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 12) {
             Text("LIBERTY MINI LEGEND").font(.title2.bold())
             Text("iOS AUv3 — registration diagnostic")
             Text(status).accessibilityIdentifier("registrationStatus")
@@ -39,6 +40,20 @@ struct RegistrationView: View {
             Button("PRÉRÉGLAGES — 201 sons") { showPresets = true }
                 .accessibilityIdentifier("openPresetBrowser")
                 .disabled(busy || instrument == nil)
+            HStack {
+                Button("Sauver projet") {
+                    if let unit = instrument, comparison.saveProject(unit: unit.auAudioUnit) {
+                        projectStatus = "Projet enregistré"
+                    } else { projectStatus = "Échec de sauvegarde" }
+                }.accessibilityIdentifier("saveLocalProject")
+                Button("Rouvrir projet") {
+                    if let unit = instrument, comparison.restoreProject(unit: unit.auAudioUnit) {
+                        projectStatus = "Projet restauré"
+                    } else { projectStatus = "Échec de restauration" }
+                }.accessibilityIdentifier("restoreLocalProject")
+            }.font(.caption).buttonStyle(.bordered)
+             .disabled(busy || instrument == nil)
+            Text(projectStatus).font(.caption).accessibilityIdentifier("projectStatus")
         }.padding()
         .fullScreenCover(isPresented: $showPresets) {
             if let unit = instrument { FactoryPresetBrowser(audioUnit: unit.auAudioUnit, comparison: comparison) }

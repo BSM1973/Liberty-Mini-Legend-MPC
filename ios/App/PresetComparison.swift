@@ -3,7 +3,7 @@ import Combine
 import AudioToolbox
 
 // Owned by one containing-app instrument instance, not shared globally.
-// Until fullState exists, only factory base and exposed AU values are captured.
+// Version 2 captures exposed parameters and internal engine preferences.
 final class PresetComparison: ObservableObject {
     enum Slot: String, CaseIterable { case a = "A", b = "B" }
     @Published private(set) var active: Slot = .a
@@ -13,9 +13,10 @@ final class PresetComparison: ObservableObject {
     func reset() { slots = [:]; active = .a }
 
     func capture(_ unit: AUAudioUnit, base: Int, name: String) -> UserSound? {
-        guard !unit.renderResourcesAllocated, (0..<201).contains(base),
-              let values = PresetLibrary.snapshot(unit) else { return nil }
-        return UserSound(id: UUID(), name: name, base: base, parameters: values)
+        guard !unit.renderResourcesAllocated,
+              let sound = PresetLibrary.captureSound(unit, name: name),
+              sound.base == base else { return nil }
+        return sound
     }
 
     // Save edits to the outgoing slot before switching. First visit to an
@@ -40,6 +41,61 @@ final class PresetComparison: ObservableObject {
         guard let sound = capture(unit, base: base, name: name) else { return false }
         slots[active] = sound
         slots[active == .a ? .b : .a] = sound
+        return true
+    }
+
+    struct Project: Codable {
+        let version: Int
+        let active: String
+        let a: UserSound?
+        let b: UserSound?
+        let current: UserSound
+    }
+
+    private var projectDefaults: UserDefaults {
+        if ProcessInfo.processInfo.arguments.contains("-MLProjectTest") {
+            return UserDefaults(suiteName: "com.libertymusicsoftware.minilegend.testproject")!
+        }
+        return .standard
+    }
+    private var projectKey: String { "LibertyMiniLegend.LocalProject.v1" }
+
+    func saveProject(unit: AUAudioUnit) -> Bool {
+        guard !unit.renderResourcesAllocated else { return false }
+        let name = unit.currentPreset?.name ?? current?.name ?? "Son personnalisé"
+        guard let sound = PresetLibrary.captureSound(unit, name: name) else { return false }
+        var next = slots
+        next[active] = sound
+        let project = Project(version: 1, active: active.rawValue, a: next[.a], b: next[.b], current: sound)
+        do {
+            let encoder = PropertyListEncoder()
+            encoder.outputFormat = .binary
+            let data = try encoder.encode(project)
+            projectDefaults.set(data, forKey: projectKey)
+            slots = next
+            return true
+        } catch { return false }
+    }
+
+    func restoreProject(unit: AUAudioUnit) -> Bool {
+        guard !unit.renderResourcesAllocated,
+              let data = projectDefaults.data(forKey: projectKey),
+              let project = try? PropertyListDecoder().decode(Project.self, from: data),
+              project.version == 1, let slot = Slot(rawValue: project.active),
+              let activeSound = slot == .a ? project.a : project.b,
+              activeSound.id == project.current.id,
+              [project.a, project.b, project.current].compactMap({ $0 }).allSatisfy({
+                  $0.internalValues != nil && PresetLibrary.compatible($0, with: unit)
+              }),
+              let outgoing = PresetLibrary.captureSound(unit, name: unit.currentPreset?.name ?? "Son personnalisé")
+              else { return false }
+        guard PresetLibrary.restore(project.current, into: unit) else {
+            _ = PresetLibrary.restore(outgoing, into: unit)
+            return false
+        }
+        var next: [Slot: UserSound] = [:]
+        next[.a] = project.a; next[.b] = project.b
+        slots = next; active = slot
         return true
     }
 }

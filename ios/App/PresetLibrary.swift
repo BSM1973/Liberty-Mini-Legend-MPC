@@ -7,6 +7,7 @@ struct UserSound: Codable, Identifiable {
     let name: String
     let base: Int
     let parameters: [String: Float]
+    var internalValues: [String: Float]? = nil
 }
 
 final class PresetLibrary: ObservableObject {
@@ -42,10 +43,11 @@ final class PresetLibrary: ObservableObject {
         }
     }
 
-    private static func valid(_ sound: UserSound) -> Bool {
+    static func valid(_ sound: UserSound) -> Bool {
         !sound.name.isEmpty && sound.name.count <= 80 && (0..<201).contains(sound.base)
             && !sound.parameters.isEmpty && sound.parameters.count <= 4096
             && sound.parameters.values.allSatisfy { $0.isFinite && $0 >= 0 && $0 <= 1 }
+            && (sound.internalValues.map { !$0.isEmpty && $0.count <= 4096 && $0.values.allSatisfy { $0.isFinite && $0 >= 0 && $0 <= 1 } } ?? true)
     }
     private func commit(_ candidate: Storage) -> Bool {
         guard warning == nil else { return false }
@@ -62,9 +64,9 @@ final class PresetLibrary: ObservableObject {
         if next.favorites.contains(id) { next.favorites.remove(id) } else { next.favorites.insert(id) }
         return commit(next)
     }
-    @discardableResult func save(name: String, base: Int, parameters: [String: Float]) -> Bool {
+    @discardableResult func save(name: String, base: Int, parameters: [String: Float], internalValues: [String: Float]? = nil) -> Bool {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let sound = UserSound(id: UUID(), name: name, base: base, parameters: parameters)
+        let sound = UserSound(id: UUID(), name: name, base: base, parameters: parameters, internalValues: internalValues)
         guard Self.valid(sound), storage.sounds.count < 1000 else { return false }
         var next = storage; next.sounds.append(sound)
         return commit(next)
@@ -82,7 +84,50 @@ final class PresetLibrary: ObservableObject {
         }
         return values
     }
+    static func captureSound(_ unit: AUAudioUnit, name: String) -> UserSound? {
+        guard let state = unit.fullState,
+              let version = state["MLSnapshotVersion"] as? Int, version == 2,
+              let base = state["MLBase"] as? Int,
+              let values = state["MLValues"] as? [String: Float],
+              let internalValues = state["MLInternal"] as? [String: Float] else { return nil }
+        let sound = UserSound(id: UUID(), name: name, base: base, parameters: values, internalValues: internalValues)
+        return valid(sound) ? sound : nil
+    }
+    static func compatible(_ sound: UserSound, with unit: AUAudioUnit) -> Bool {
+        guard valid(sound),
+              unit.factoryPresets?.contains(where: { $0.number == sound.base }) == true,
+              let params = unit.parameterTree?.allParameters,
+              Set(params.map { $0.identifier }) == Set(sound.parameters.keys) else { return false }
+        if let internalValues = sound.internalValues {
+            guard let actual = unit.fullState?["MLInternal"] as? [String: Float],
+                  Set(actual.keys) == Set(internalValues.keys) else { return false }
+        }
+        return true
+    }
+    static func matches(_ sound: UserSound, in unit: AUAudioUnit) -> Bool {
+        guard let state = unit.fullState,
+              state["MLBase"] as? Int == sound.base,
+              let values = state["MLValues"] as? [String: Float],
+              values.count == sound.parameters.count,
+              sound.parameters.allSatisfy({ abs((values[$0.key] ?? -1) - $0.value) < 0.00001 }) else { return false }
+        if let expected = sound.internalValues {
+            guard let actual = state["MLInternal"] as? [String: Float],
+                  actual.count == expected.count,
+                  expected.allSatisfy({ abs((actual[$0.key] ?? -1) - $0.value) < 0.00001 }) else { return false }
+        }
+        return true
+    }
     static func restore(_ sound: UserSound, into unit: AUAudioUnit) -> Bool {
+        guard !unit.renderResourcesAllocated, compatible(sound, with: unit) else { return false }
+        if let internalValues = sound.internalValues {
+            guard var state = unit.fullState else { return false }
+            state["MLSnapshotVersion"] = 2
+            state["MLBase"] = sound.base
+            state["MLValues"] = sound.parameters
+            state["MLInternal"] = internalValues
+            unit.fullState = state
+            return matches(sound, in: unit)
+        }
         guard valid(sound), !unit.renderResourcesAllocated,
               let base = unit.factoryPresets?.first(where: { $0.number == sound.base }),
               let params = unit.parameterTree?.allParameters,
