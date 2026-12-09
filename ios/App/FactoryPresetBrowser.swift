@@ -45,6 +45,8 @@ struct FactoryPresetBrowser: View {
     @Environment(\.dismiss) private var dismiss
     @State private var family: PresetFamily = .all
     @State private var query = ""
+    @FocusState private var searchFocused: Bool
+    @State private var currentName = "Son personnalisé"
     @State private var selected: Int? = nil
     @State private var selectionStatus = ""
     private let amber = Color(red: 0.96, green: 0.69, blue: 0.31)
@@ -67,13 +69,23 @@ struct FactoryPresetBrowser: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 12) {
                 Text("LIBERTY MINI LEGEND").font(.headline).foregroundStyle(amber)
-                Text(audioUnit.currentPreset?.name ?? "Son personnalisé")
+                Text(currentName)
                     .font(.subheadline)
                     .accessibilityIdentifier("browserCurrent")
-                TextField("Rechercher un son", text: $query)
-                    .textFieldStyle(.roundedBorder)
-                    .autocorrectionDisabled()
-                    .accessibilityIdentifier("presetSearch")
+                HStack {
+                    TextField("Rechercher un son", text: $query)
+                        .textFieldStyle(.roundedBorder)
+                        .autocorrectionDisabled()
+                        .focused($searchFocused)
+                        .submitLabel(.done)
+                        .onSubmit { searchFocused = false }
+                        .accessibilityIdentifier("presetSearch")
+                    if searchFocused {
+                        Button("OK") { searchFocused = false }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("finishPresetSearch")
+                    }
+                }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(PresetFamily.allCases) { category in
@@ -107,11 +119,17 @@ struct FactoryPresetBrowser: View {
                         .accessibilityIdentifier("presetEmpty")
                     Spacer()
                 } else {
-                    List(filtered, id: \.number) { preset in
+                    ScrollView {
+                        LazyVStack(spacing: 4) {
+                            ForEach(filtered, id: \.number) { preset in
                         Button {
+                            searchFocused = false
                             audioUnit.currentPreset = preset
-                            if audioUnit.currentPreset?.number == preset.number {
-                                selected = preset.number
+                            // Display only the preset actually reported by the AU.
+                            let applied = audioUnit.currentPreset
+                            currentName = applied?.name ?? "Son personnalisé"
+                            selected = applied?.number
+                            if applied?.number == preset.number {
                                 selectionStatus = "Son chargé"
                             } else {
                                 selectionStatus = "Sélection différée — moteur audio actif"
@@ -129,13 +147,20 @@ struct FactoryPresetBrowser: View {
                                 if selected == preset.number {
                                     Image(systemName: "checkmark.circle.fill").foregroundStyle(amber)
                                 }
-                            }.frame(minHeight: 44)
+                            }
+                            .padding(.horizontal, 12)
+                            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                            .background(selected == preset.number ? amber.opacity(0.13) : Color.gray.opacity(0.12),
+                                        in: RoundedRectangle(cornerRadius: 8))
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("factoryPreset_\(preset.number)")
                         .accessibilityAddTraits(selected == preset.number ? .isSelected : [])
-                        .listRowBackground(panel)
-                    }.listStyle(.plain).scrollContentBackground(.hidden)
+                            }
+                        }
+                    }.scrollDismissesKeyboard(.interactively)
+                     .frame(maxHeight: .infinity)
                 }
             }
             .padding()
@@ -149,7 +174,11 @@ struct FactoryPresetBrowser: View {
                         .accessibilityIdentifier("closePresetBrowser")
                 }
             }
-            .onAppear { selected = audioUnit.currentPreset?.number }
+            .onAppear {
+                let applied = audioUnit.currentPreset
+                selected = applied?.number
+                currentName = applied?.name ?? "Son personnalisé"
+            }
         }
     }
 }

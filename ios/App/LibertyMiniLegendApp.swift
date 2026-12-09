@@ -39,7 +39,7 @@ struct RegistrationView: View {
                 .accessibilityIdentifier("openPresetBrowser")
                 .disabled(busy || instrument == nil)
         }.padding()
-        .sheet(isPresented: $showPresets) {
+        .fullScreenCover(isPresented: $showPresets) {
             if let unit = instrument { FactoryPresetBrowser(audioUnit: unit.auAudioUnit) }
         }
     }

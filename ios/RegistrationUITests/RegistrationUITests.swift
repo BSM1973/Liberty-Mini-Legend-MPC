@@ -77,11 +77,20 @@ final class RegistrationUITests: XCTestCase {
         search.tap()
         search.typeText("Walnut Lead")
         XCTAssertEqual(count.label, "1 / 201 sons")
+        let finish = app.buttons["finishPresetSearch"]
+        XCTAssertTrue(finish.waitForExistence(timeout: 10))
+        finish.tap()
         let row = app.buttons["factoryPreset_2"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
+        let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: row)
+        XCTAssertEqual(XCTWaiter.wait(for: [hittable], timeout: 10), .completed)
         row.tap()
-        XCTAssertEqual(app.staticTexts["browserCurrent"].label, "02 Walnut Lead")
-        XCTAssertEqual(app.staticTexts["presetSelectionStatus"].label, "Son chargé")
+        let current = app.staticTexts["browserCurrent"]
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "02 Walnut Lead"), object: current)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 15), .completed, "Actual AU preset: \(current.label)")
+        let loaded = app.staticTexts["presetSelectionStatus"]
+        XCTAssertTrue(loaded.waitForExistence(timeout: 10))
+        XCTAssertEqual(loaded.label, "Son chargé")
         app.buttons["closePresetBrowser"].tap()
         app.buttons["openPresetBrowser"].tap()
         XCTAssertEqual(app.staticTexts["browserCurrent"].label, "02 Walnut Lead")
