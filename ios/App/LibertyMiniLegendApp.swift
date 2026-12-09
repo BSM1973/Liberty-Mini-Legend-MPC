@@ -277,6 +277,63 @@ struct RegistrationView: View {
             }
         }
         au.currentPreset = presets[0]
-        presetStatus = "PASS 201 AUv3 factory presets"
+        guard let unit = instrument else { return }
+        busy = true
+        presetStatus = "Testing live presets"
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = Self.renderLivePresetTest(unit)
+            DispatchQueue.main.async {
+                presetStatus = result
+                busy = false
+            }
+        }
+    }
+
+    private static func renderLivePresetTest(_ unit: AVAudioUnit) -> String {
+        let engine = AVAudioEngine()
+        let au = unit.auAudioUnit
+        guard let presets = au.factoryPresets, presets.count == 201,
+              let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 2),
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 128)
+              else { return "FAIL live preset format" }
+        engine.attach(unit)
+        engine.connect(unit, to: engine.mainMixerNode, format: format)
+        defer { engine.stop(); engine.disableManualRenderingMode(); engine.detach(unit) }
+        do {
+            try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 128)
+            try engine.start()
+            guard let midi = au.scheduleMIDIEventBlock else { return "FAIL live preset MIDI" }
+            func send(_ bytes: [UInt8]) {
+                bytes.withUnsafeBufferPointer { midi(AUEventSampleTimeImmediate, 0, $0.count, $0.baseAddress!) }
+            }
+            func render(_ blocks: Int) throws -> Double {
+                var energy = 0.0
+                for _ in 0..<blocks {
+                    guard try engine.renderOffline(128, to: buffer) == .success,
+                          buffer.frameLength == 128, let channels = buffer.floatChannelData
+                          else { throw NSError(domain: "LivePreset", code: 1) }
+                    for c in 0..<2 { for i in 0..<128 {
+                        let v = channels[c][i]
+                        guard v.isFinite else { throw NSError(domain: "LivePreset", code: 2) }
+                        energy += Double(v) * Double(v)
+                    }}
+                }
+                return energy
+            }
+            send([0x90,48,100])
+            guard try render(32) > 0.000001 else { return "FAIL initial live note" }
+            au.currentPreset = presets[2]
+            _ = try render(16)
+            guard au.currentPreset?.number == 2, try render(32) > 0.000001
+                else { return "FAIL live preset selection or held note" }
+            au.currentPreset = presets[1]
+            au.currentPreset = presets[3]
+            _ = try render(16)
+            guard au.currentPreset?.number == 3, try render(32) > 0.000001
+                else { return "FAIL latest live request" }
+            send([0x80,48,0])
+            _ = try render(64)
+            return "PASS 201 AUv3 factory presets"
+        } catch { return "FAIL live preset render: \(error.localizedDescription)" }
     }
 }

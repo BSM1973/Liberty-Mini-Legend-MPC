@@ -42,6 +42,12 @@ int ml_select_program(MLInstrument* s,int i){
     if(!s||i<0||i>=s->synth.numPrograms())return 0;
     s->synth.setProgram(i);if(s->capacity)s->synth.reset();return 1;
 }
+int ml_select_program_live(MLInstrument* s,int i){
+    if(!s||i<0||i>=s->synth.numPrograms())return 0;
+    // Pinned SDK setProgram loops over existing program values and writes
+    // atomic parameters. It does not allocate or call reset in this bridge.
+    s->synth.setProgram(i);return 1;
+}
 int ml_render(MLInstrument* s,float* l,float* r,int n,const MLMidi* events,int count,const MLTransport* t){
     if(!s||!l||!r||l==r||n<1||n>s->capacity||count<0||count>int(s->midi.size())||(count&&!events))return 0;
     int last=-1;

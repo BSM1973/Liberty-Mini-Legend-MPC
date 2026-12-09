@@ -26,6 +26,8 @@ int ml_set_normalized(MLInstrument*, int index, float value);
 int ml_program_count(const MLInstrument*);
 const char* ml_program_name(const MLInstrument*, int index);
 int ml_select_program(MLInstrument*, int index);
+/* Audio-thread-only program parameter update, without voice or FX reset. */
+int ml_select_program_live(MLInstrument*, int index);
 /* Render planar stereo. No allocation in bridge render; max 1024 sorted
    MIDI 1.0 channel messages per call. Returns 1 on success, 0 on invalid input.
    The caller must handle overflow/invalid input and silence on failure. */

@@ -3,6 +3,7 @@
 #include "../Engine/HostTransport.h"
 #include "../Engine/AutomationTimeline.h"
 #include "../Engine/ParameterMailbox.h"
+#include "../Engine/PresetTransition.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -21,7 +22,8 @@ struct State {
     std::vector<unsigned> exposed;
     std::mutex lifecycle;
     std::atomic<int> selected{-1};
-    int pendingPreset=-1;
+    std::atomic<int> pendingPreset{-1};
+    mlpreset::Transition transition;
     void applyPreset(int index){
         if(!ml_select_program(engine,index))return;
         automation.clear();
@@ -123,10 +125,9 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
     if(!preset||preset.number<0||preset.number>=NSInteger(_factoryPresets.count))return;
     auto& s=*_state;
     std::lock_guard<std::mutex> guard(s.lifecycle);
-    // Loading a program resets voices and effect tails. Never do this in
-    // the render callback; allocated hosts apply the request on reallocation.
-    if(s.maxFrames){s.pendingPreset=int(preset.number);return;}
-    s.pendingPreset=-1;s.applyPreset(int(preset.number));
+    // Control thread publishes only an index when resources are allocated.
+    if(s.maxFrames){s.pendingPreset.store(int(preset.number),std::memory_order_release);return;}
+    s.pendingPreset.store(-1,std::memory_order_release);s.applyPreset(int(preset.number));
 }
 - (BOOL)shouldChangeToFormat:(AVAudioFormat*)format forBus:(AUAudioUnitBus*)bus {
     return bus==_output && supported(format) && [super shouldChangeToFormat:format forBus:bus];
@@ -140,9 +141,11 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
     try {
         if(n==0||n>65536)throw std::bad_alloc();
         s.left.resize(n);s.right.resize(n);
-        if(s.pendingPreset>=0){s.applyPreset(s.pendingPreset);s.pendingPreset=-1;}
+        const int pending=s.pendingPreset.exchange(-1,std::memory_order_acq_rel);
+        if(pending>=0)s.applyPreset(pending);
         if(!ml_prepare(s.engine,_output.format.sampleRate,int(n)))throw std::bad_alloc();
         s.maxFrames=n;s.rate=_output.format.sampleRate;s.recoverMidi=false;s.automation.clear();
+        s.transition.prepare(s.rate);
         s.musical=self.musicalContextBlock;s.transport=self.transportStateBlock;
     } catch(...) {
         s.maxFrames=0;s.musical=nil;s.transport=nil;
@@ -161,6 +164,7 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
     ml_reset(_state->engine);
     _state->recoverMidi=false;
     _state->automation.clear();
+    _state->transition.prepare(_state->rate);
 }
 - (AUInternalRenderBlock)internalRenderBlock {
     auto state=_state;
@@ -230,9 +234,19 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
         }
         // Recover from a previously rejected event list at the next valid render.
         if(s.recoverMidi){ml_reset(s.engine);s.automation.clear();s.recoverMidi=false;}
+        // Fade to zero before changing parameters, keeping the same DSP
+        // instance and held notes. A newer request wins before the switch.
+        if(s.transition.silent()){
+            const int pending=s.pendingPreset.exchange(-1,std::memory_order_acq_rel);
+            if(pending>=0){
+                if(!ml_select_program_live(s.engine,pending))return reject();
+                s.automation.clear();
+                s.selected.store(pending,std::memory_order_release);
+            }
+        }
         // Manual edits are applied at the next valid host block boundary.
         // Scheduled events in that block retain precedence at their sample positions.
-        s.mailbox.drain([&](unsigned i,float v){s.automation.cancel(i);ml_set_normalized(s.engine,int(i),v);});
+        s.mailbox.drain([&](unsigned i,float v){s.selected.store(-1,std::memory_order_release);s.automation.cancel(i);ml_set_normalized(s.engine,int(i),v);});
         auto render=[&](int from,int to,int count){
             if(to==from)return count==0;
             if(!s.automation.active()){
@@ -290,6 +304,7 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
             }
         }
         if(!render(cursor,int(frames),count))return reject();
+        s.transition.process(l,r,int(frames),s.pendingPreset.load(std::memory_order_acquire)>=0);
         for(unsigned i:s.exposed)s.mailbox.publish(i,ml_get_normalized(s.engine,int(i)));
         if(flags)*flags&=~kAudioUnitRenderAction_OutputIsSilence;
         return noErr;
