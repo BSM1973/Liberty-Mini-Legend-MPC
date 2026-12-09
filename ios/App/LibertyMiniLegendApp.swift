@@ -331,6 +331,37 @@ struct RegistrationView: View {
             _ = try render(16)
             guard au.currentPreset?.number == 3, try render(32) > 0.000001
                 else { return "FAIL latest live request" }
+            // Capture two real parameter snapshots, modify one exposed
+            // value, then restore both while a MIDI note remains held.
+            guard let stateA = au.fullState,
+                  let valuesA = stateA["MLValues"] as? [String: Float],
+                  let volume = au.parameterTree?.allParameters.first(where: { $0.identifier == "volume" }),
+                  let original = valuesA["volume"] else { return "FAIL live snapshot capture" }
+            var stateB = stateA
+            var valuesB = valuesA
+            let changed: Float = original > 0.5 ? 0.25 : 0.85
+            valuesB["volume"] = changed
+            stateB["MLValues"] = valuesB
+            au.fullState = stateB
+            _ = try render(24)
+            guard abs(volume.value - changed) < 0.00001,
+                  let readB = au.fullState?["MLValues"] as? [String: Float],
+                  readB.count == valuesB.count,
+                  valuesB.allSatisfy({ abs((readB[$0.key] ?? -1) - $0.value) < 0.00001 })
+                else { return "FAIL live snapshot B readback" }
+            au.fullState = stateA
+            _ = try render(24)
+            guard abs(volume.value - original) < 0.00001,
+                  let readA = au.fullState?["MLValues"] as? [String: Float],
+                  readA.count == valuesA.count,
+                  valuesA.allSatisfy({ abs((readA[$0.key] ?? -1) - $0.value) < 0.00001 }),
+                  try render(16) > 0.000001 else { return "FAIL live snapshot A readback" }
+            // Malformed state must not change the current sound.
+            var bad = stateB
+            bad["MLValues"] = ["volume": 2.0]
+            au.fullState = bad
+            _ = try render(24)
+            guard abs(volume.value - original) < 0.00001 else { return "FAIL invalid snapshot changed sound" }
             send([0x80,48,0])
             _ = try render(64)
             return "PASS 201 AUv3 factory presets"

@@ -4,6 +4,10 @@
 #include "../Engine/AutomationTimeline.h"
 #include "../Engine/ParameterMailbox.h"
 #include "../Engine/PresetTransition.h"
+#include "../Engine/PresetRequests.h"
+#ifndef ML_PRESET_FADE_MS
+#define ML_PRESET_FADE_MS 5
+#endif
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -22,13 +26,19 @@ struct State {
     std::vector<unsigned> exposed;
     std::mutex lifecycle;
     std::atomic<int> selected{-1};
-    std::atomic<int> pendingPreset{-1};
+    std::atomic<int> basePreset{0};
+    mlpreset::Requests requests{unsigned(ml_parameter_count(engine))};
     mlpreset::Transition transition;
-    void applyPreset(int index){
-        if(!ml_select_program(engine,index))return;
+    void applyPreset(int index,const float* values=nullptr,bool live=false){
+        if(!(live?ml_select_program_live(engine,index):ml_select_program(engine,index)))return;
         automation.clear();
-        for(unsigned i:exposed){float ignored;mailbox.consume(i,ignored);mailbox.publish(i,ml_get_normalized(engine,int(i)));}
-        selected.store(index,std::memory_order_release);
+        for(unsigned i:exposed){
+            if(!live){float ignored;mailbox.consume(i,ignored);}
+            if(values)ml_set_normalized(engine,int(i),values[i]);
+            mailbox.publish(i,ml_get_normalized(engine,int(i)));
+        }
+        basePreset.store(index,std::memory_order_release);
+        selected.store(values?-1:index,std::memory_order_release);
     }
     std::vector<float> left,right;
     double rate=0;
@@ -126,8 +136,38 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
     auto& s=*_state;
     std::lock_guard<std::mutex> guard(s.lifecycle);
     // Control thread publishes only an index when resources are allocated.
-    if(s.maxFrames){s.pendingPreset.store(int(preset.number),std::memory_order_release);return;}
-    s.pendingPreset.store(-1,std::memory_order_release);s.applyPreset(int(preset.number));
+    if(s.maxFrames){s.requests.submit(int(preset.number));return;}
+    s.requests.discard();s.applyPreset(int(preset.number));
+}
+// Versioned partial state: factory base and exposed AU values only.
+// Full internal DSP state and coherent live capture are later milestones.
+- (NSDictionary<NSString*,id>*)fullState {
+    auto& s=*_state;
+    NSMutableDictionary* values=[NSMutableDictionary dictionaryWithCapacity:s.exposed.size()];
+    for(AUParameter* p in _tree.allParameters)values[p.identifier]=@(s.mailbox.get(unsigned(p.address)));
+    return @{@"MLSnapshotVersion":@1,@"MLBase":@(s.basePreset.load(std::memory_order_acquire)),@"MLValues":values,
+             @"type":@(self.componentDescription.componentType),@"subtype":@(self.componentDescription.componentSubType),
+             @"manufacturer":@(self.componentDescription.componentManufacturer),@"version":@1};
+}
+- (void)setFullState:(NSDictionary<NSString*,id>*)state {
+    NSNumber* version=state[@"MLSnapshotVersion"];
+    NSNumber* base=state[@"MLBase"];
+    NSDictionary* values=state[@"MLValues"];
+    if(![version isKindOfClass:NSNumber.class]||version.doubleValue!=1||
+       ![base isKindOfClass:NSNumber.class]||!std::isfinite(base.doubleValue)||
+       base.doubleValue<0||base.doubleValue>=double(_factoryPresets.count)||
+       base.doubleValue!=std::floor(base.doubleValue)||
+       ![values isKindOfClass:NSDictionary.class]||values.count!=_tree.allParameters.count)return;
+    auto& s=*_state;
+    std::lock_guard<std::mutex> guard(s.lifecycle);
+    std::vector<float> snapshot(unsigned(ml_parameter_count(s.engine)),0.f);
+    for(AUParameter* p in _tree.allParameters){
+        NSNumber* v=values[p.identifier];
+        if(![v isKindOfClass:NSNumber.class]||!std::isfinite(v.doubleValue)||v.doubleValue<0||v.doubleValue>1)return;
+        snapshot[unsigned(p.address)]=v.floatValue;
+    }
+    if(s.maxFrames){s.requests.submit(base.intValue,snapshot.data());return;}
+    s.requests.discard();s.applyPreset(base.intValue,snapshot.data());
 }
 - (BOOL)shouldChangeToFormat:(AVAudioFormat*)format forBus:(AUAudioUnitBus*)bus {
     return bus==_output && supported(format) && [super shouldChangeToFormat:format forBus:bus];
@@ -141,11 +181,10 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
     try {
         if(n==0||n>65536)throw std::bad_alloc();
         s.left.resize(n);s.right.resize(n);
-        const int pending=s.pendingPreset.exchange(-1,std::memory_order_acq_rel);
-        if(pending>=0)s.applyPreset(pending);
+        s.requests.consume([&](int base,const float* values){s.applyPreset(base,values);});
         if(!ml_prepare(s.engine,_output.format.sampleRate,int(n)))throw std::bad_alloc();
         s.maxFrames=n;s.rate=_output.format.sampleRate;s.recoverMidi=false;s.automation.clear();
-        s.transition.prepare(s.rate);
+        s.transition.prepare(s.rate,ML_PRESET_FADE_MS);
         s.musical=self.musicalContextBlock;s.transport=self.transportStateBlock;
     } catch(...) {
         s.maxFrames=0;s.musical=nil;s.transport=nil;
@@ -164,7 +203,7 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
     ml_reset(_state->engine);
     _state->recoverMidi=false;
     _state->automation.clear();
-    _state->transition.prepare(_state->rate);
+    _state->transition.prepare(_state->rate,ML_PRESET_FADE_MS);
 }
 - (AUInternalRenderBlock)internalRenderBlock {
     auto state=_state;
@@ -237,12 +276,7 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
         // Fade to zero before changing parameters, keeping the same DSP
         // instance and held notes. A newer request wins before the switch.
         if(s.transition.silent()){
-            const int pending=s.pendingPreset.exchange(-1,std::memory_order_acq_rel);
-            if(pending>=0){
-                if(!ml_select_program_live(s.engine,pending))return reject();
-                s.automation.clear();
-                s.selected.store(pending,std::memory_order_release);
-            }
+            s.requests.consume([&](int base,const float* values){s.applyPreset(base,values,true);});
         }
         // Manual edits are applied at the next valid host block boundary.
         // Scheduled events in that block retain precedence at their sample positions.
@@ -304,7 +338,7 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
             }
         }
         if(!render(cursor,int(frames),count))return reject();
-        s.transition.process(l,r,int(frames),s.pendingPreset.load(std::memory_order_acquire)>=0);
+        s.transition.process(l,r,int(frames),s.requests.waiting());
         for(unsigned i:s.exposed)s.mailbox.publish(i,ml_get_normalized(s.engine,int(i)));
         if(flags)*flags&=~kAudioUnitRenderAction_OutputIsSilence;
         return noErr;
