@@ -1,4 +1,4 @@
-name: iOS v0.1.2.5.8 - Native DAW Document Recall
+name: iOS v0.1.2.6 - Multi-Instance Qualification
 on:
   push:
     branches: ['ios/v0.1.2.5.8-daw-project-recall']
@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [persistent-state, snapshot-queue, transition-5, transition-10, realtime-presets, factory-presets, precision-16, mailbox, native-midi, host-sync, legacy-sync, device, simulator, simulator-8, simulator-fade10]
+        target: [multi-2, multi-4, multi-8, multi-16, persistent-state, snapshot-queue, transition-5, transition-10, realtime-presets, factory-presets, precision-16, mailbox, native-midi, host-sync, legacy-sync, device, simulator, simulator-8, simulator-fade10]
     runs-on: macos-15
     timeout-minutes: 45
     steps:
@@ -53,6 +53,15 @@ jobs:
           MS="${TARGET#transition-}"
           c++ -std=c++17 -O2 -I sdk/framework ios/Engine/MiniLegendBridge.cpp ios/tests/preset_transition_quality.cpp -o /tmp/ml-transition
           /tmp/ml-transition "$MS" | tee "$RUNNER_TEMP/preset-transition.csv"
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Multi-instance serial and concurrent DSP isolation
+        if: startsWith(matrix.target, 'multi-')
+        run: |
+          set -o pipefail
+          N="${TARGET#multi-}"
+          c++ -std=c++17 -O2 -pthread -I sdk/framework ios/Engine/MiniLegendBridge.cpp ios/tests/multi_instance.cpp -o /tmp/ml-multi
+          /tmp/ml-multi "$N" | tee "$RUNNER_TEMP/multi-instance.csv"
         env:
           TARGET: ${{ matrix.target }}
       - name: Persistent sound and internal parameter roundtrip
@@ -141,11 +150,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: auv3-daw-recall-${{ matrix.target }}
+          name: auv3-multi-${{ matrix.target }}
           path: |
             ${{ runner.temp }}/ml-build.log
             ${{ runner.temp }}/automation-precision.csv
             ${{ runner.temp }}/preset-transition.csv
+            ${{ runner.temp }}/multi-instance.csv
             ${{ runner.temp }}/LibertyMiniLegend-unsigned-device.zip
             ${{ runner.temp }}/registration.xcresult
             ${{ runner.temp }}/auv3-system.log
