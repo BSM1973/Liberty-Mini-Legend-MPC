@@ -1,7 +1,8 @@
-name: iOS v0.1.2.6 - Consolidated Qualification
+name: iOS - Feature Complete First
 on:
   push:
     branches: ['ios/v0.1.2.5.8-daw-project-recall']
+    tags: ['ios-feature-freeze-*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [native-regression, native-multi, device, simulator, simulator-8, simulator-fade10]
+        target: ${{ fromJSON((github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/ios-feature-freeze-')) && '["native-regression","native-multi","device","simulator","simulator-8","simulator-fade10"]' || '["native-regression","device","simulator"]') }}
     runs-on: macos-15
     timeout-minutes: 45
     steps:

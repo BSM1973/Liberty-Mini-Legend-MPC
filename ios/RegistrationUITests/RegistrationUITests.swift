@@ -238,4 +238,18 @@ final class RegistrationUITests: XCTestCase {
         app.buttons["compare_B"].tap()
         XCTAssertEqual(current.label, "03 Copper Funk")
     }
+    func testStandaloneControlsAvailable() {
+        let app = XCUIApplication()
+        app.launch()
+        let verify = app.buttons["verifyAudioUnit"]
+        XCTAssertTrue(verify.waitForExistence(timeout: 20)); verify.tap()
+        let reg = app.staticTexts["registrationStatus"]
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "PASS AUv3 registration"), object: reg)], timeout: 45), .completed, reg.label)
+        app.buttons["openStandalone"].tap()
+        XCTAssertTrue(app.buttons["standaloneStart"].waitForExistence(timeout: 15))
+        XCTAssertEqual(app.staticTexts["standaloneAudioStatus"].label, "Audio arrêté")
+        XCTAssertTrue(app.buttons["closeStandalone"].exists)
+        app.buttons["closeStandalone"].tap()
+        XCTAssertTrue(app.buttons["openStandalone"].waitForExistence(timeout: 10))
+    }
 }

@@ -16,6 +16,7 @@ struct RegistrationView: View {
     @State private var automationStatus = "Not tested"
     @State private var presetStatus = "Not tested"
     @State private var showPresets = false
+    @State private var showStandalone = false
     @State private var projectStatus = "Projet local" 
     @StateObject private var comparison = PresetComparison()
     var body: some View {
@@ -38,9 +39,12 @@ struct RegistrationView: View {
             Button("Verify Factory Presets") { verifyPresets() }
                 .accessibilityIdentifier("verifyPresets")
                 .disabled(busy || instrument == nil)
-            Button("PRÉRÉGLAGES — 201 sons") { showPresets = true }
-                .accessibilityIdentifier("openPresetBrowser")
-                .disabled(busy || instrument == nil)
+            HStack {
+                Button("PRÉRÉGLAGES — 201 sons") { showPresets = true }
+                    .accessibilityIdentifier("openPresetBrowser")
+                Button("JOUER") { showStandalone = true }
+                    .accessibilityIdentifier("openStandalone")
+            }.font(.subheadline).disabled(busy || instrument == nil)
             HStack {
                 Button("Sauver projet") {
                     if let unit = instrument, comparison.saveProject(unit: unit.auAudioUnit) {
@@ -58,6 +62,9 @@ struct RegistrationView: View {
         }.padding()
         .fullScreenCover(isPresented: $showPresets) {
             if let unit = instrument { FactoryPresetBrowser(audioUnit: unit.auAudioUnit, comparison: comparison) }
+        }
+        .fullScreenCover(isPresented: $showStandalone) {
+            if let unit = instrument { StandaloneInstrumentView(unit: unit) }
         }
     }
     private func verify() {
