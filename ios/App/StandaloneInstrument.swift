@@ -100,11 +100,12 @@ struct StandaloneInstrumentView: View {
     @StateObject private var midi = ExternalMIDI()
     @State private var showBrowser = false
     @State private var showMIDI = false
+    @State private var keyboardVisible = false
     @State private var pitchValue = 0.0
     @State private var modValue = 0.0
     @State private var editorRevision = 0
     @State private var presetNumber = 0
-    private let amber = Color(red: 0.96, green: 0.69, blue: 0.31)
+    private let amber = VintageTheme.amber
     init(unit: AVAudioUnit, comparison: PresetComparison) {
         _host = StateObject(wrappedValue: StandaloneInstrument(unit: unit))
         self.comparison = comparison
@@ -125,46 +126,16 @@ struct StandaloneInstrumentView: View {
     private func key(_ offset: Int, black: Bool) -> some View {
         let note = 60 + host.octave * 12 + offset
         return RoundedRectangle(cornerRadius: 4)
-            .fill(host.pressed.contains(note) ? amber : black ? Color(white: 0.12) : Color(white: 0.93))
+            .fill(host.pressed.contains(note) ? amber : black ? Color(white: 0.12) : VintageTheme.ivory)
             .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.black.opacity(0.7), lineWidth: 1))
             .contentShape(Rectangle())
             .overlay(StandaloneKeyTouch(note: note, host: host))
             .accessibilityLabel("Note MIDI \(note)")
             .accessibilityIdentifier("standaloneKey_\(offset)")
     }
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    Text("LIBERTY MINI LEGEND").font(.title2.bold()).foregroundStyle(amber)
-                    Text(host.status).font(.caption).accessibilityIdentifier("standaloneAudioStatus")
-                    HStack {
-                        Button(host.running ? "ARRÊTER AUDIO" : "DÉMARRER AUDIO") {
-                            if host.running { host.stop() } else { host.start() }
-                        }.buttonStyle(.borderedProminent).tint(amber).foregroundStyle(.black)
-                         .accessibilityIdentifier("standaloneStart")
-                        Button("PANIC") { host.releaseAll() }.buttonStyle(.bordered)
-                         .accessibilityIdentifier("standalonePanic").disabled(!host.running)
-                    }
-                    Menu {
-                        ForEach(au.factoryPresets ?? [], id: \.number) { preset in
-                            Button(preset.name) { select(preset) }
-                        }
-                    } label: {
-                        Text(au.factoryPresets?.first(where: { $0.number == presetNumber })?.name ?? "Son personnalisé")
-                            .font(.headline).frame(maxWidth: .infinity).padding(10)
-                            .background(Color(white: 0.15)).clipShape(RoundedRectangle(cornerRadius: 8))
-                    }.accessibilityIdentifier("standalonePresets")
-                    HStack {
-                        Button("PRÉRÉGLAGES") { showBrowser = true }
-                            .buttonStyle(.bordered).disabled(host.running)
-                            .accessibilityIdentifier("standaloneBrowser")
-                        Button("MIDI IN") { showMIDI = true }
-                            .buttonStyle(.bordered).accessibilityIdentifier("standaloneMIDI")
-                    }
-                    if host.running { Text("Arrêter l’audio pour accéder aux mémoires A/B et aux sons utilisateur.").font(.caption2).foregroundStyle(.secondary) }
-                    SynthEditor(unit: au, running: host.running, revision: editorRevision) { presetNumber = -1 }
-                    HStack {
+    private var keyboardPanel: some View {
+        VStack(spacing:6) {
+            HStack {
                         Button("OCT −") { host.changeOctave(-1) }.buttonStyle(.bordered)
                         Text(String(format: "%+d", host.octave)).monospacedDigit()
                         Button("OCT +") { host.changeOctave(1) }.buttonStyle(.bordered)
@@ -190,14 +161,62 @@ struct StandaloneInstrumentView: View {
                             }
                             ForEach(Array(zip([1,3,6,8,10],[1,2,4,5,6])), id: \.0) { pair in
                                 key(pair.0, black: true)
-                                    .frame(width: w * 0.61, height: 110)
+                                    .frame(width: w * 0.61, height: 67)
                                     .offset(x: w * (CGFloat(pair.1) - 0.305))
                             }
                         }
-                    }.frame(height: 180).disabled(!host.running)
-                }.padding()
+                    }.frame(height: 108).disabled(!host.running)
+        }.padding(8).background(Color(white:0.08))
+         .overlay(alignment:.top) { Rectangle().fill(amber.opacity(0.65)).frame(height:1) }
+    }
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 16) {
+                    VStack(spacing:5) {
+                        Text("LIBERTY").font(.system(.caption,design:.monospaced).weight(.heavy)).tracking(4).foregroundStyle(amber)
+                        Text("MINI LEGEND").font(.system(.title2,design:.serif).weight(.black)).foregroundStyle(VintageTheme.ivory)
+                        Text("ANALOG SYNTHESIZER").font(.system(.caption2,design:.monospaced)).tracking(2).foregroundStyle(.secondary)
+                        HStack { VintageStatusLight(on:host.running); Text(host.status).font(.caption).accessibilityIdentifier("standaloneAudioStatus") }
+                    }.frame(maxWidth:.infinity).vintagePanel()
+                    HStack {
+                        Button(host.running ? "ARRÊTER AUDIO" : "DÉMARRER AUDIO") {
+                            if host.running { host.stop() } else { host.start(); keyboardVisible=host.running }
+                        }.buttonStyle(.borderedProminent).tint(amber).foregroundStyle(.black)
+                         .accessibilityIdentifier("standaloneStart")
+                        Button("PANIC") { host.releaseAll() }.buttonStyle(.bordered)
+                         .accessibilityIdentifier("standalonePanic").disabled(!host.running)
+                        Button { keyboardVisible.toggle() } label: {
+                            Image(systemName:"pianokeys").frame(minWidth:32,minHeight:32)
+                        }.buttonStyle(.bordered).accessibilityLabel("Clavier").accessibilityIdentifier("standaloneKeyboardToggle")
+                    }
+                    Menu {
+                        ForEach(au.factoryPresets ?? [], id: \.number) { preset in
+                            Button(preset.name) { select(preset) }
+                        }
+                    } label: {
+                        Text(au.factoryPresets?.first(where: { $0.number == presetNumber })?.name ?? "Son personnalisé")
+                            .font(.headline).frame(maxWidth: .infinity).padding(10)
+                            .background(Color(white: 0.15)).clipShape(RoundedRectangle(cornerRadius: 8))
+                    }.accessibilityIdentifier("standalonePresets")
+                    HStack {
+                        Button("PRÉRÉGLAGES") { showBrowser = true }
+                            .buttonStyle(.bordered).disabled(host.running)
+                            .accessibilityIdentifier("standaloneBrowser")
+                        Button("MIDI IN") { showMIDI = true }
+                            .buttonStyle(.bordered).accessibilityIdentifier("standaloneMIDI")
+                    }
+                    if host.running { Text("Arrêter l’audio pour accéder aux mémoires A/B et aux sons utilisateur.").font(.caption2).foregroundStyle(.secondary) }
+                    SynthEditor(unit: au, running: host.running, revision: editorRevision) { presetNumber = -1 }
+
+                }.padding(.vertical,10).padding(.horizontal,12)
             }
-            .background(Color(red: 0.10, green: 0.08, blue: 0.07))
+            .padding(.horizontal,5)
+            .background(VintageTheme.wood)
+            .safeAreaInset(edge:.bottom,spacing:0) {
+                if keyboardVisible { keyboardPanel }
+            }
+            .background(Color(red:0.10,green:0.08,blue:0.07))
             .preferredColorScheme(.dark)
             .navigationTitle("STANDALONE")
             .navigationBarTitleDisplayMode(.inline)
@@ -234,6 +253,7 @@ struct StandaloneInstrumentView: View {
                 midi.panic = { [weak host] in host?.releaseAll() }
             }
             .onDisappear { if !showBrowser { midi.stop();host.stop() } }
+            .onChange(of: host.running) { active in if !active { keyboardVisible=false } }
             .onChange(of: scenePhase) { phase in if phase != .active { host.stop() } }
             .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification).receive(on: RunLoop.main)) { _ in
                 if host.running { host.stop() }

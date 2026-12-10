@@ -46,10 +46,12 @@ struct SynthEditor: View {
     @State private var dirtyInternal = false
     @State private var message = ""
     @State private var section = ""
-    private let amber = Color(red: 0.96, green: 0.69, blue: 0.31)
+    private let amber = VintageTheme.amber
     private var params: [AUParameter] { unit.parameterTree?.allParameters ?? [] }
     private var groups: [String] {
         let names = Set(params.filter { SynthPage.page(for: $0.identifier) == page }.map { SynthPage.group($0.identifier) })
+        let order = ["OSCILLATEURS","MIXEUR","FILTRE & CONTOUR","AMPLIFICATEUR","COMMANDES"]
+        if page == .main { return order.filter { names.contains($0) } }
         return names.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
     private let choices: [String: [String]] = [
@@ -115,37 +117,44 @@ struct SynthEditor: View {
         return Menu {
             ForEach(options.indices, id: \.self) { i in Button(options[i]) { change(Float(i)/Float(n)) } }
         } label: {
-            HStack { Text(options[index]); Spacer(); Image(systemName:"chevron.down") }.font(.caption).padding(7).background(Color.black.opacity(0.35)).cornerRadius(5)
+            HStack { Text(options[index]).lineLimit(2); Spacer(minLength:2); Image(systemName:"chevron.down") }
+                .font(.subheadline.weight(.medium)).frame(minHeight:44).padding(.horizontal,8)
+                .background(Color.black.opacity(0.65)).cornerRadius(5)
+                .overlay(RoundedRectangle(cornerRadius:5).stroke(Color(white:0.36),lineWidth:1))
         }.foregroundStyle(amber)
     }
     private func control(_ p: AUParameter) -> some View {
         let id = p.identifier
         let v = values[id] ?? p.value
-        return VStack(alignment:.leading,spacing:6) {
-            Text(p.displayName).font(.caption.bold()).foregroundStyle(amber)
+        return VStack(alignment:.center,spacing:6) {
+            Text(p.displayName).font(.caption.weight(.semibold)).foregroundStyle(VintageTheme.ivory)
+                .multilineTextAlignment(.center).fixedSize(horizontal:false,vertical:true)
             if let options = labels(id) {
                 choose(options,value:v) { write(p,$0) }
             } else if !p.flags.contains(.flag_CanRamp) {
-                Toggle("Actif",isOn:Binding(get:{(values[id] ?? p.value) >= 0.5},set:{write(p,$0 ? 1:0)})).font(.caption).tint(amber)
+                Button { write(p,v >= 0.5 ? 0:1) } label: {
+                    HStack { VintageStatusLight(on:v >= 0.5); Text(v >= 0.5 ? "ACTIF":"INACTIF").font(.caption.bold()) }
+                        .frame(maxWidth:.infinity,minHeight:44).background(Color.black.opacity(0.6)).cornerRadius(5)
+                }.buttonStyle(.plain).foregroundStyle(v >= 0.5 ? amber:VintageTheme.ivory)
+                 .accessibilityLabel(p.displayName).accessibilityValue(v >= 0.5 ? "Actif":"Inactif")
             } else {
-                Slider(value:Binding(get:{Double(values[id] ?? p.value)},set:{write(p,Float($0))}),in:0...1).tint(amber)
-                Text("\(Int(v*100)) % — normalisé").font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+                VintageKnob(name:p.displayName,value:Binding(get:{Double(values[id] ?? p.value)},set:{write(p,Float($0))}))
             }
-        }.padding(9).background(Color(white:0.13)).cornerRadius(7).accessibilityIdentifier("synthParam_\(id)")
+        }.frame(maxWidth:.infinity,minHeight:112,alignment:.top).vintagePanel().accessibilityIdentifier("synthParam_\(id)")
     }
     private func internalControl(_ id: String) -> some View {
         let v = internalValues[id] ?? 0
-        return VStack(alignment:.leading,spacing:6) {
-            Text(internalNames[id] ?? id).font(.caption.bold()).foregroundStyle(amber)
+        return VStack(alignment:.center,spacing:6) {
+            Text(internalNames[id] ?? id).font(.caption.weight(.semibold)).foregroundStyle(VintageTheme.ivory)
+                .multilineTextAlignment(.center).fixedSize(horizontal:false,vertical:true)
             if let options = internalChoices[id] {
                 choose(options,value:v) { internalValues[id]=$0; dirtyInternal=true }
             } else if id.hasPrefix("arp") {
                 Toggle("Actif",isOn:Binding(get:{(internalValues[id] ?? 0)>=0.5},set:{internalValues[id]=$0 ? 1:0;dirtyInternal=true})).font(.caption).tint(amber)
             } else {
-                Slider(value:Binding(get:{Double(internalValues[id] ?? 0)},set:{internalValues[id]=Float($0);dirtyInternal=true}),in:0...1).tint(amber)
-                Text("\(Int(v*100)) % — normalisé").font(.caption2).foregroundStyle(.secondary)
+                VintageKnob(name:internalNames[id] ?? id,value:Binding(get:{Double(internalValues[id] ?? 0)},set:{internalValues[id]=Float($0);dirtyInternal=true}))
             }
-        }.padding(9).background(Color(white:0.13)).cornerRadius(7)
+        }.frame(maxWidth:.infinity,minHeight:112,alignment:.top).vintagePanel()
     }
     private func applyInternal() {
         guard !unit.renderResourcesAllocated, var state = unit.fullState else { message="Arrêter l’audio avant l’application";return }
@@ -158,12 +167,15 @@ struct SynthEditor: View {
     }
     var body: some View {
         VStack(alignment:.leading,spacing:10) {
-            ScrollView(.horizontal,showsIndicators:false) {
-                HStack {
-                    ForEach(SynthPage.allCases,id:\.self) { p in
-                        Button(p.rawValue) { page=p;section="";message="" }.font(.caption.bold()).buttonStyle(.bordered)
-                            .tint(page==p ? amber:.gray).accessibilityIdentifier("synthPage_\(p.rawValue)")
-                    }
+            LazyVGrid(columns:[GridItem(.adaptive(minimum:102),spacing:5)],spacing:5) {
+                ForEach(SynthPage.allCases,id:\.self) { p in
+                    Button { page=p;section="";message="" } label: {
+                        Text(p.rawValue).font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.8)
+                            .frame(maxWidth:.infinity,minHeight:44)
+                            .foregroundStyle(page==p ? Color.black:VintageTheme.ivory)
+                            .background(page==p ? amber:Color(white:0.17)).cornerRadius(4)
+                    }.buttonStyle(.plain).accessibilityIdentifier("synthPage_\(p.rawValue)")
+                     .accessibilityAddTraits(page==p ? .isSelected:[])
                 }
             }
             HStack {
@@ -178,17 +190,17 @@ struct SynthEditor: View {
                 }.tint(amber)
             }
             ForEach(groups.filter{section.isEmpty || $0==section},id:\.self) { g in
-                Text(g).font(.caption.bold()).foregroundStyle(amber)
-                LazyVGrid(columns:[GridItem(.adaptive(minimum:135))],spacing:8) {
+                VintageModuleTitle(name:g)
+                LazyVGrid(columns:[GridItem(.adaptive(minimum:142),spacing:8)],spacing:8) {
                     ForEach(params.filter{SynthPage.page(for:$0.identifier)==page && SynthPage.group($0.identifier)==g},id:\.address) { p in control(p) }
                 }
             }
             if page == .lab || page == .arp {
                 let ids=internalValues.keys.filter{page == .arp ? $0.hasPrefix("arp"): !$0.hasPrefix("arp")}.sorted()
                 if !ids.isEmpty {
-                    Text("RÉGLAGES INTERNES").font(.caption.bold()).foregroundStyle(amber)
+                    VintageModuleTitle(name:"RÉGLAGES INTERNES")
                     if running { Text("Arrêter l’audio pour modifier ces réglages.").font(.caption).foregroundStyle(.secondary) }
-                    LazyVGrid(columns:[GridItem(.adaptive(minimum:135))],spacing:8) {
+                    LazyVGrid(columns:[GridItem(.adaptive(minimum:142),spacing:8)],spacing:8) {
                         ForEach(ids,id:\.self) { id in internalControl(id) }
                     }.disabled(running)
                     HStack {
