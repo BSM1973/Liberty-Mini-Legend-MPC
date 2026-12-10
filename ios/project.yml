@@ -29,6 +29,7 @@ targets:
       - sdk: AVFoundation.framework
       - sdk: AudioToolbox.framework
       - sdk: CoreMIDI.framework
+      - sdk: CoreAudioKit.framework
   MiniLegendAU:
     type: app-extension
     platform: iOS

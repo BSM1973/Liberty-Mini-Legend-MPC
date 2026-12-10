@@ -2,6 +2,7 @@ import SwiftUI
 import AVFoundation
 import AudioToolbox
 import UIKit
+import CoreAudioKit
 
 @main
 struct LibertyMiniLegendApp: App {

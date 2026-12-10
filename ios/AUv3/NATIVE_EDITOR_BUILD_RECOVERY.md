@@ -1,0 +1,2 @@
+# Native editor build recovery
+Run 48588804261: native regression green, device and simulator failed on AUAudioUnit.requestViewController missing in host Swift scope. Import CoreAudioKit in containing app and link its framework in XcodeGen target. Preserve actual requestViewController diagnostic, extension identity, DSP and tests. Recompile both device and simulator. No fallback or test suppression. Apple AUViewController documentation: https://developer.apple.com/documentation/coreaudiokit/auviewcontroller
