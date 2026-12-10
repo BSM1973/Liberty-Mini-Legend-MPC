@@ -131,7 +131,7 @@ jobs:
           xcodebuild -project ios/LibertyMiniLegend.xcodeproj -scheme LibertyMiniLegend -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/ml-device" CODE_SIGNING_ALLOWED=NO build | tee -a "$RUNNER_TEMP/ml-build.log"
           APP="$RUNNER_TEMP/ml-device/Build/Products/Debug-iphoneos/LibertyMiniLegend.app"
           test -d "$APP/PlugIns/MiniLegendAU.appex"
-          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$APP/PlugIns/MiniLegendAU.appex/Info.plist" | grep -Fx com.apple.AudioUnit
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$APP/PlugIns/MiniLegendAU.appex/Info.plist" | grep -Fx com.apple.AudioUnit-UI
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionAttributes:AudioComponents:0:type' "$APP/PlugIns/MiniLegendAU.appex/Info.plist" | grep -Fx aumu
           ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/LibertyMiniLegend-unsigned-device.zip"
       - name: Choose iPhone simulator

@@ -1,6 +1,7 @@
 import SwiftUI
 import AVFoundation
 import AudioToolbox
+import UIKit
 
 @main
 struct LibertyMiniLegendApp: App {
@@ -17,6 +18,10 @@ struct RegistrationView: View {
     @State private var presetStatus = "Not tested"
     @State private var showPresets = false
     @State private var showStandalone = false
+    @State private var nativeEditor: UIViewController?
+    @State private var showNativeEditor = false
+    @State private var nativeEditorStatus = "Non testé"
+    @State private var nativeToken = UUID()
     @State private var projectStatus = "Projet local" 
     @StateObject private var comparison = PresetComparison()
     var body: some View {
@@ -59,12 +64,51 @@ struct RegistrationView: View {
             }.font(.caption).buttonStyle(.bordered)
              .disabled(busy || instrument == nil)
             Text(projectStatus).font(.caption).accessibilityIdentifier("projectStatus")
+            HStack {
+                Button("INTERFACE AUv3") { requestNativeEditor() }
+                    .accessibilityIdentifier("requestNativeEditor").disabled(busy || instrument == nil)
+                Text(nativeEditorStatus).font(.caption).accessibilityIdentifier("nativeEditorStatus")
+            }
         }.padding()
         .fullScreenCover(isPresented: $showPresets) {
             if let unit = instrument { FactoryPresetBrowser(audioUnit: unit.auAudioUnit, comparison: comparison) }
         }
         .fullScreenCover(isPresented: $showStandalone) {
             if let unit = instrument { StandaloneInstrumentView(unit: unit, comparison: comparison) }
+        }
+        .fullScreenCover(isPresented:$showNativeEditor,onDismiss:{nativeEditor=nil}) {
+            VStack(spacing:0) {
+                HStack {
+                    Text("INTERFACE NATIVE AUv3").font(.caption.bold())
+                    Spacer()
+                    Button("Fermer") { showNativeEditor=false }.accessibilityIdentifier("closeNativeEditor")
+                }.padding()
+                if let controller = nativeEditor { RemoteAUView(controller:controller) }
+            }
+        }
+    }
+    private func requestNativeEditor() {
+        guard let unit = instrument else { return }
+        busy = true
+        nativeEditorStatus = "Chargement"
+        let token = UUID()
+        nativeToken = token
+        DispatchQueue.main.asyncAfter(deadline:.now()+20) {
+            guard nativeToken == token, busy else { return }
+            nativeToken = UUID(); busy = false
+            nativeEditorStatus = "FAIL native editor timeout"
+        }
+        unit.auAudioUnit.requestViewController { controller in
+            DispatchQueue.main.async {
+                guard nativeToken == token, busy else { return }
+                nativeToken = UUID(); busy = false
+                guard let controller = controller else {
+                    nativeEditorStatus = "FAIL native editor unavailable"; return
+                }
+                nativeEditor = controller
+                nativeEditorStatus = "PASS native AUv3 editor"
+                showNativeEditor = true
+            }
         }
     }
     private func verify() {
@@ -532,4 +576,10 @@ struct RegistrationView: View {
             return "PASS 201 AUv3 factory presets"
         } catch { return "FAIL live preset render: \(error.localizedDescription)" }
     }
+}
+
+private struct RemoteAUView: UIViewControllerRepresentable {
+    let controller: UIViewController
+    func makeUIViewController(context:Context) -> UIViewController { controller }
+    func updateUIViewController(_ uiViewController:UIViewController,context:Context) {}
 }

@@ -1,4 +1,4 @@
 #import <AudioToolbox/AudioToolbox.h>
-#import <Foundation/Foundation.h>
-@interface MiniLegendFactory : NSObject <AUAudioUnitFactory>
+#import <CoreAudioKit/CoreAudioKit.h>
+@interface MiniLegendFactory : AUViewController <AUAudioUnitFactory>
 @end

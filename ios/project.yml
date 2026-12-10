@@ -38,6 +38,11 @@ targets:
           - README.md
           - Info.plist
       - path: Engine
+      - path: App/SynthEditor.swift
+      - path: App/VintageControls.swift
+      - path: App/FactoryPresetBrowser.swift
+      - path: App/PresetLibrary.swift
+      - path: App/PresetComparison.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.libertymusicsoftware.minilegend.auv3
@@ -45,11 +50,15 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         HEADER_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../sdk/framework"
         APPLICATION_EXTENSION_API_ONLY: YES
+        PRODUCT_MODULE_NAME: MiniLegendAU
+        SWIFT_OBJC_INTERFACE_HEADER_NAME: MiniLegendAU-Swift.h
         SKIP_INSTALL: YES
         GCC_SYMBOLS_PRIVATE_EXTERN: YES
     dependencies:
       - sdk: AVFoundation.framework
       - sdk: AudioToolbox.framework
+      - sdk: CoreAudioKit.framework
+      - sdk: UIKit.framework
   RegistrationUITests:
     type: bundle.ui-testing
     platform: iOS

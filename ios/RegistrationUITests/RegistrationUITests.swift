@@ -272,4 +272,18 @@ final class RegistrationUITests: XCTestCase {
         app.buttons["closeStandalone"].tap()
         XCTAssertTrue(app.buttons["openStandalone"].waitForExistence(timeout: 10))
     }
+    func testNativeAUViewController() {
+        let app=XCUIApplication()
+        app.launch()
+        let verify=app.buttons["verifyAudioUnit"]
+        XCTAssertTrue(verify.waitForExistence(timeout:20));verify.tap()
+        let reg=app.staticTexts["registrationStatus"]
+        XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"label == %@","PASS AUv3 registration"),object:reg)],timeout:45),.completed,reg.label)
+        app.buttons["requestNativeEditor"].tap()
+        XCTAssertTrue(app.buttons["closeNativeEditor"].waitForExistence(timeout:25))
+        app.buttons["closeNativeEditor"].tap()
+        XCTAssertTrue(app.staticTexts["nativeEditorStatus"].waitForExistence(timeout:10))
+        XCTAssertEqual(app.staticTexts["nativeEditorStatus"].label,"PASS native AUv3 editor")
+    }
+
 }
