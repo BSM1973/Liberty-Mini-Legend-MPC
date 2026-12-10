@@ -66,6 +66,20 @@ final class PresetComparison: ObservableObject {
         guard let sound = PresetLibrary.captureSound(unit, name: name) else { return false }
         var next = slots
         next[active] = sound
+        // Also publish both comparison memories via native host document API
+        // when both slots exist. Local archive remains backward compatible.
+        if let a = next[.a], let b = next[.b],
+           let ai = a.internalValues, let bi = b.internalValues,
+           var document = unit.fullStateForDocument {
+            func state(_ s: UserSound, _ internalValues: [String: Float]) -> [String: Any] {
+                ["MLSnapshotVersion": 2, "MLBase": s.base, "MLValues": s.parameters, "MLInternal": internalValues]
+            }
+            document["MLDocumentAB"] = ["active": active.rawValue, "A": state(a, ai), "B": state(b, bi)]
+            unit.fullStateForDocument = document
+            guard let actual = unit.fullStateForDocument?["MLDocumentAB"] as? [String: Any],
+                  actual["active"] as? String == active.rawValue,
+                  PresetLibrary.matches(sound, in: unit) else { return false }
+        }
         let project = Project(version: 1, active: active.rawValue, a: next[.a], b: next[.b], current: sound)
         do {
             let encoder = PropertyListEncoder()

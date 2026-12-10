@@ -81,6 +81,7 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
     AUParameterTree* _tree;
     NSArray<AUAudioUnitPreset*>* _factoryPresets;
     NSDictionary<NSString*,NSNumber*>* _internalAddresses;
+    NSDictionary<NSString*,id>* _documentAB; // lifecycle mutex, control thread only
 }
 - (instancetype)initWithComponentDescription:(AudioComponentDescription)desc
                                      options:(AudioComponentInstantiationOptions)options
@@ -159,9 +160,8 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
 }
 // Version 2 saves a coherent completed render-block snapshot, including
 // internal sound engine preferences. Version 1 remains accepted.
-- (NSDictionary<NSString*,id>*)fullState {
+- (NSDictionary<NSString*,id>*)snapshotLocked {
     auto& s=*_state;
-    std::lock_guard<std::mutex> guard(s.lifecycle);
     if(s.maxFrames){
         s.publications.consume([&](int base,const float* values){
             if(values){std::copy_n(values,s.captureCache.size(),s.captureCache.begin());s.capturedBase=base;}
@@ -180,7 +180,27 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
              @"type":@(self.componentDescription.componentType),@"subtype":@(self.componentDescription.componentSubType),
              @"manufacturer":@(self.componentDescription.componentManufacturer),@"version":@1};
 }
-- (void)setFullState:(NSDictionary<NSString*,id>*)state {
+- (NSDictionary<NSString*,id>*)fullState {
+    std::lock_guard<std::mutex> guard(_state->lifecycle);
+    return [self snapshotLocked];
+}
+// Only sound state is returned by fullState; document state can additionally
+// retain the inactive comparison memory. Never serialize host render resources.
+- (NSDictionary<NSString*,id>*)fullStateForDocument {
+    std::lock_guard<std::mutex> guard(_state->lifecycle);
+    NSDictionary* current=[self snapshotLocked];
+    NSMutableDictionary* result=[current mutableCopy];
+    result[@"MLDocumentVersion"]=@1;
+    if(_documentAB){
+        NSMutableDictionary* ab=[_documentAB mutableCopy];
+        ab[ab[@"active"]]=current;
+        result[@"MLDocumentAB"]=[ab copy];
+    }
+    return [result copy];
+}
+- (BOOL)decodeSnapshot:(NSDictionary<NSString*,id>*)state
+                 base:(int*)outBase values:(std::vector<float>*)outValues {
+    if(![state isKindOfClass:NSDictionary.class])return NO;
     NSNumber* version=state[@"MLSnapshotVersion"];
     NSNumber* base=state[@"MLBase"];
     NSDictionary* values=state[@"MLValues"];
@@ -188,27 +208,72 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
        ![base isKindOfClass:NSNumber.class]||!std::isfinite(base.doubleValue)||
        base.doubleValue<0||base.doubleValue>=double(_factoryPresets.count)||
        base.doubleValue!=std::floor(base.doubleValue)||
-       ![values isKindOfClass:NSDictionary.class]||values.count!=_tree.allParameters.count)return;
+       ![values isKindOfClass:NSDictionary.class]||values.count!=_tree.allParameters.count)return NO;
+    const auto desc=self.componentDescription;
+    NSDictionary* identity=@{@"type":@(desc.componentType),@"subtype":@(desc.componentSubType),@"manufacturer":@(desc.componentManufacturer)};
+    for(NSString* key in identity){
+        id supplied=state[key];
+        if(supplied&&(![supplied isKindOfClass:NSNumber.class]||![supplied isEqual:identity[key]]))return NO;
+    }
     const bool v2=version.doubleValue==2;
     NSDictionary* internal=state[@"MLInternal"];
-    if(v2&&(![internal isKindOfClass:NSDictionary.class]||internal.count!=_internalAddresses.count))return;
+    if(v2&&(![internal isKindOfClass:NSDictionary.class]||internal.count!=_internalAddresses.count))return NO;
     auto& s=*_state;
-    std::lock_guard<std::mutex> guard(s.lifecycle);
-    // Negative sentinel means legacy snapshot leaves internal preference intact.
-    std::vector<float> snapshot(unsigned(ml_parameter_count(s.engine)),-1.f);
+    outValues->assign(unsigned(ml_parameter_count(s.engine)),-1.f);
     auto validValue=[](NSNumber* v){return [v isKindOfClass:NSNumber.class]&&std::isfinite(v.doubleValue)&&v.doubleValue>=0&&v.doubleValue<=1;};
     for(AUParameter* p in _tree.allParameters){
-        NSNumber* v=values[p.identifier];
-        if(!validValue(v))return;
-        snapshot[unsigned(p.address)]=v.floatValue;
+        NSNumber* v=values[p.identifier];if(!validValue(v))return NO;
+        (*outValues)[unsigned(p.address)]=v.floatValue;
     }
     if(v2)for(NSString* key in _internalAddresses){
-        NSNumber* v=internal[key];
-        if(!validValue(v))return;
-        snapshot[_internalAddresses[key].unsignedIntValue]=v.floatValue;
+        NSNumber* v=internal[key];if(!validValue(v))return NO;
+        (*outValues)[_internalAddresses[key].unsignedIntValue]=v.floatValue;
     }
-    if(s.maxFrames){s.requests.submit(base.intValue,snapshot.data());return;}
-    s.requests.discard();s.applyPreset(base.intValue,snapshot.data());
+    *outBase=base.intValue;
+    return YES;
+}
+- (void)restoreSnapshot:(NSDictionary<NSString*,id>*)state document:(BOOL)document {
+    auto& s=*_state;
+    std::lock_guard<std::mutex> guard(s.lifecycle);
+    int base=-1;
+    std::vector<float> snapshot;
+    if(![self decodeSnapshot:state base:&base values:&snapshot])return;
+    NSDictionary* validatedAB=nil;
+    if(document){
+        id version=state[@"MLDocumentVersion"];
+        if(version&&(![version isKindOfClass:NSNumber.class]||![version isEqual:@1]))return;
+        id input=state[@"MLDocumentAB"];
+        if(input){
+            if(![input isKindOfClass:NSDictionary.class]||!version)return;
+            NSDictionary* ab=input;
+            NSString* active=ab[@"active"];
+            if(![active isKindOfClass:NSString.class]||(![active isEqual:@"A"]&&![active isEqual:@"B"]))return;
+            NSMutableDictionary* clean=[NSMutableDictionary dictionaryWithObject:[active copy] forKey:@"active"];
+            for(NSString* key in @[@"A",@"B"]){
+                NSDictionary* slot=ab[key];
+                int slotBase=-1;
+                std::vector<float> slotValues;
+                if(![self decodeSnapshot:slot base:&slotBase values:&slotValues]||
+                   ![slot[@"MLSnapshotVersion"] isEqual:@2])return;
+                if([key isEqual:active]&&(slotBase!=base||slotValues!=snapshot))return;
+                clean[key]=@{@"MLSnapshotVersion":@2,@"MLBase":@(slotBase),
+                             @"MLValues":[slot[@"MLValues"] copy],@"MLInternal":[slot[@"MLInternal"] copy]};
+            }
+            validatedAB=[clean copy];
+        }
+    }
+    if(s.maxFrames){
+        if(!s.requests.submit(base,snapshot.data()))return;
+    }else{
+        s.requests.discard();s.applyPreset(base,snapshot.data());
+    }
+    if(document)_documentAB=validatedAB;
+}
+- (void)setFullState:(NSDictionary<NSString*,id>*)state {
+    [self restoreSnapshot:state document:NO];
+}
+- (void)setFullStateForDocument:(NSDictionary<NSString*,id>*)state {
+    [self restoreSnapshot:state document:YES];
 }
 - (BOOL)shouldChangeToFormat:(AVAudioFormat*)format forBus:(AUAudioUnitBus*)bus {
     return bus==_output && supported(format) && [super shouldChangeToFormat:format forBus:bus];

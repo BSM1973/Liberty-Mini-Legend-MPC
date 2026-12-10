@@ -298,8 +298,84 @@ struct RegistrationView: View {
         DispatchQueue.global(qos: .userInitiated).async {
             let result = Self.renderLivePresetTest(unit)
             DispatchQueue.main.async {
-                presetStatus = result
-                busy = false
+                guard result == "PASS 201 AUv3 factory presets" else {
+                    presetStatus = result; busy = false; return
+                }
+                presetStatus = "Testing native document recall"
+                verifyDocumentRecall(unit)
+            }
+        }
+    }
+
+    private func verifyDocumentRecall(_ source: AVAudioUnit) {
+        let au = source.auAudioUnit
+        guard !au.renderResourcesAllocated, let presets = au.factoryPresets, presets.count == 201 else {
+            presetStatus = "FAIL document source resources"; busy = false; return
+        }
+        au.currentPreset = presets[2]
+        guard let a = au.fullState, var b = au.fullState, a["MLInternal"] != nil,
+              var values = b["MLValues"] as? [String: Float],
+              var internalValues = b["MLInternal"] as? [String: Float] else {
+            presetStatus = "FAIL document capture"; busy = false; return
+        }
+        values["volume"] = 0.73
+        internalValues["analogage"] = 0.42
+        b["MLValues"] = values; b["MLInternal"] = internalValues
+        var doc = b
+        doc["MLDocumentVersion"] = 1
+        doc["MLDocumentAB"] = ["active": "B", "A": a, "B": b]
+        au.fullStateForDocument = doc
+        guard let saved = au.fullStateForDocument,
+              let data = try? PropertyListSerialization.data(fromPropertyList: saved, format: .binary, options: 0),
+              let decoded = (try? PropertyListSerialization.propertyList(from: data, options: [], format: nil)) as? [String: Any] else {
+            presetStatus = "FAIL document serialization"; busy = false; return
+        }
+        let desc = au.componentDescription
+        AVAudioUnit.instantiate(with: desc, options: [.loadOutOfProcess]) { fresh, error in
+            DispatchQueue.main.async {
+                defer { busy = false }
+                guard let fresh = fresh, error == nil else {
+                    presetStatus = "FAIL fresh document instance"; return
+                }
+                let target = fresh.auAudioUnit
+                target.fullStateForDocument = decoded
+                func matches(_ left: [String: Any]?, _ right: [String: Any]) -> Bool {
+                    guard let left = left, left["MLBase"] as? Int == right["MLBase"] as? Int else { return false }
+                    for key in ["MLValues", "MLInternal"] {
+                        guard let l = left[key] as? [String: Float], let r = right[key] as? [String: Float],
+                              l.count == r.count,
+                              r.allSatisfy({ abs((l[$0.key] ?? -1) - $0.value) < 0.00001 }) else { return false }
+                    }
+                    return true
+                }
+                guard let actual = target.fullStateForDocument,
+                      matches(actual, b),
+                      let ab = actual["MLDocumentAB"] as? [String: Any],
+                      ab["active"] as? String == "B",
+                      matches(ab["A"] as? [String: Any], a),
+                      matches(ab["B"] as? [String: Any], b),
+                      target.fullState?["MLDocumentAB"] == nil else {
+                    presetStatus = "FAIL native document A/B readback"; return
+                }
+                // A corrupted inactive slot must not partially restore the sound.
+                var bad = decoded
+                bad["MLDocumentAB"] = ["active": "B", "A": ["MLBase": -1], "B": b]
+                target.fullStateForDocument = bad
+                guard matches(target.fullState, b),
+                      let after = target.fullStateForDocument?["MLDocumentAB"] as? [String: Any],
+                      matches(after["A"] as? [String: Any], a) else {
+                    presetStatus = "FAIL malformed document isolation"; return
+                }
+                target.fullState = a
+                guard matches(target.fullState, a), matches(au.fullState, b) else {
+                    presetStatus = "FAIL document instance isolation"; return
+                }
+                // Old host document dictionaries without A/B remain readable.
+                target.fullStateForDocument = a
+                guard matches(target.fullState, a), target.fullStateForDocument?["MLDocumentAB"] == nil else {
+                    presetStatus = "FAIL legacy document recall"; return
+                }
+                presetStatus = "PASS 201 AUv3 factory presets"
             }
         }
     }
