@@ -95,6 +95,12 @@ jobs:
           set -o pipefail
           c++ -std=c++17 -O2 -pthread ios/tests/parameter_mailbox.cpp -o /tmp/ml-mailbox
           /tmp/ml-mailbox | tee -a "$RUNNER_TEMP/ml-build.log"
+      - name: Shared preset storage transaction
+        if: matrix.target == 'native-regression'
+        run: |
+          set -o pipefail
+          swiftc ios/App/SharedPresetStore.swift ios/tests/shared_presets.swift -o /tmp/ml-shared-presets
+          /tmp/ml-shared-presets | tee -a "$RUNNER_TEMP/ml-build.log"
       - name: Instrument preferences persistence
         if: matrix.target == 'native-regression'
         run: |

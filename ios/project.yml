@@ -19,6 +19,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.libertymusicsoftware.minilegend
+        CODE_SIGN_ENTITLEMENTS: App/SharedPresets.entitlements
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Liberty Mini Legend
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
@@ -43,10 +44,12 @@ targets:
       - path: App/VintageControls.swift
       - path: App/FactoryPresetBrowser.swift
       - path: App/PresetLibrary.swift
+      - path: App/SharedPresetStore.swift
       - path: App/PresetComparison.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.libertymusicsoftware.minilegend.auv3
+        CODE_SIGN_ENTITLEMENTS: AUv3/SharedPresets.entitlements
         INFOPLIST_FILE: AUv3/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         HEADER_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../sdk/framework"

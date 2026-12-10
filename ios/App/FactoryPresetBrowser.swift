@@ -95,6 +95,11 @@ struct FactoryPresetBrowser: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 12) {
                 Text("LIBERTY MINI LEGEND").font(.headline).foregroundStyle(amber)
+                HStack {
+                    Text(library.storageStatus).font(.caption2).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Actualiser") { library.reload() }.font(.caption2)
+                }
                 Text(currentName)
                     .font(.subheadline)
                     .accessibilityIdentifier("browserCurrent")
@@ -311,6 +316,7 @@ struct FactoryPresetBrowser: View {
                 Button("Annuler", role: .cancel) { deleteSound = nil }
             }
             .onAppear {
+                library.reload()
                 let applied = audioUnit.currentPreset
                 selected = applied?.number
                 // Reopen against actual AU values. A saved slot is only a

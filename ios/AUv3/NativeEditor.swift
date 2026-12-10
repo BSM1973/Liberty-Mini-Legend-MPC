@@ -1,6 +1,7 @@
 import SwiftUI
 import AudioToolbox
 import UIKit
+import AVFoundation
 
 @objc(MLNativeEditor)
 final class MLNativeEditor: NSObject {
@@ -24,6 +25,18 @@ private struct NativeEditorView: View {
         running = unit.renderResourcesAllocated
         selected = unit.currentPreset?.number ?? -1
         revision += 1
+    }
+    private var hostRate: String {
+        guard unit.outputBusses.count > 0 else { return "Indisponible" }
+        let rate: Double = unit.outputBusses[0].format.sampleRate
+        return String(format:"%.0f Hz",rate)
+    }
+    private func settingsRow(_ name:String,_ value:String) -> some View {
+        HStack {
+            Text(name).foregroundStyle(VintageTheme.ivory)
+            Spacer()
+            Text(value).foregroundStyle(VintageTheme.amber).multilineTextAlignment(.trailing)
+        }.font(.subheadline).vintagePanel()
     }
     var body: some View {
         ScrollView {
@@ -72,18 +85,18 @@ private struct NativeEditorView: View {
          }
          .sheet(isPresented:$showSettings) {
              NavigationStack {
-                 Form {
-                     Section("AUDIO — HÔTE AUv3") {
-                         LabeledContent("État",value:running ? "Ressources allouées":"À l’arrêt")
-                         LabeledContent("Fréquence de sortie",value:String(format:"%.0f Hz",unit.outputBusses[0].format.sampleRate))
-                         LabeledContent("Bloc maximal",value:"\(unit.maximumFramesToRender) échantillons")
+                 ScrollView {
+                     VStack(alignment:.leading,spacing:12) {
+                         VintageModuleTitle(name:"AUDIO — HÔTE AUv3")
+                         settingsRow("État",running ? "Ressources allouées":"À l’arrêt")
+                         settingsRow("Fréquence de sortie",hostRate)
+                         settingsRow("Bloc maximal","\(unit.maximumFramesToRender) échantillons")
                          Text("La fréquence et le buffer sont gérés par l’application hôte. Le bloc maximal n’est pas le buffer réel.").font(.caption)
-                     }
-                     Section("INSTRUMENT") {
-                         LabeledContent("Presets",value:"\(unit.factoryPresets?.count ?? 0)")
-                         LabeledContent("Paramètres AUv3",value:"\(unit.parameterTree?.allParameters.count ?? 0)")
+                         VintageModuleTitle(name:"INSTRUMENT")
+                         settingsRow("Presets",String(unit.factoryPresets?.count ?? 0))
+                         settingsRow("Paramètres AUv3",String(unit.parameterTree?.allParameters.count ?? 0))
                          Text("Le MIDI et le transport proviennent de l’hôte.").font(.caption)
-                     }
+                     }.padding(16)
                  }.navigationTitle("RÉGLAGES")
                   .toolbar { ToolbarItem(placement:.cancellationAction) { Button("Fermer") { showSettings=false } } }
              }.preferredColorScheme(.dark)

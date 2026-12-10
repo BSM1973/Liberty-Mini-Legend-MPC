@@ -17,63 +17,108 @@ final class PresetLibrary: ObservableObject {
         var sounds: [UserSound] = []
     }
     private let defaults: UserDefaults
+    private let shared: SharedPresetStore?
     private let key = "LibertyMiniLegend.PresetLibrary.v1"
     @Published private var storage = Storage()
     @Published private(set) var warning: String?
+    var storageStatus: String { shared == nil ? "Bibliothèque locale — partage indisponible":"Bibliothèque partagée" }
     var favorites: Set<Int> { storage.favorites }
     var sounds: [UserSound] { storage.sounds }
 
     init() {
-        let args = ProcessInfo.processInfo.arguments
-        // Isolated UI-test storage, never clears the normal app library.
+        let args=ProcessInfo.processInfo.arguments
         if args.contains("-MLPresetLibraryTest") {
-            defaults = UserDefaults(suiteName: "com.libertymusicsoftware.minilegend.testpresets")!
-            if args.contains("-MLResetTestLibrary") { defaults.removeObject(forKey: key) }
-        } else { defaults = .standard }
-        if let data = defaults.data(forKey: key) {
-            do {
-                let decoded = try JSONDecoder().decode(Storage.self, from: data)
-                guard decoded.version == 1, decoded.favorites.allSatisfy({ (0..<201).contains($0) }),
-                      Set(decoded.sounds.map { $0.id }).count == decoded.sounds.count,
-                      decoded.sounds.allSatisfy({ Self.valid($0) }) else {
-                    warning = "Bibliothèque incompatible — données conservées"; return
-                }
-                storage = decoded
-            } catch { warning = "Bibliothèque illisible — données conservées" }
+            defaults=UserDefaults(suiteName:"com.libertymusicsoftware.minilegend.testpresets")!
+            shared=nil
+            if args.contains("-MLResetTestLibrary") { defaults.removeObject(forKey:key) }
+        } else {
+            defaults = .standard
+            shared=SharedPresetStore.appGroup()
         }
+        if let shared=shared, !defaults.bool(forKey:key+".migrated"),
+           let legacy=defaults.data(forKey:key) {
+            do {
+                let old=try Self.decode(legacy)
+                let data=try shared.update { bytes in
+                    var next=try Self.decode(bytes)
+                    next.favorites.formUnion(old.favorites)
+                    for sound in old.sounds {
+                        if !next.sounds.contains(where:{$0.id==sound.id}) { next.sounds.append(sound) }
+                    }
+                    guard next.sounds.count<=1000 else { throw NSError(domain:"MiniLegendPresetLibrary",code:1) }
+                    return try JSONEncoder().encode(next)
+                }
+                storage=try Self.decode(data)
+                defaults.set(true,forKey:key+".migrated")
+            } catch {
+                warning="Migration indisponible — bibliothèque locale conservée"
+                return
+            }
+        }
+        reload()
     }
-
+    private static func decode(_ data:Data?) throws -> Storage {
+        guard let data=data else { return Storage() }
+        let decoded=try JSONDecoder().decode(Storage.self,from:data)
+        guard decoded.version==1, decoded.favorites.allSatisfy({(0..<201).contains($0)}),
+              decoded.sounds.count<=1000, Set(decoded.sounds.map{$0.id}).count==decoded.sounds.count,
+              decoded.sounds.allSatisfy({Self.valid($0)}) else {
+            throw NSError(domain:"MiniLegendPresetLibrary",code:2)
+        }
+        return decoded
+    }
+    func reload() {
+        // Migration failed: keep source bytes intact and do not write until
+        // a new browser instance can retry migration.
+        if warning == "Migration indisponible — bibliothèque locale conservée" { return }
+        do {
+            if let shared=shared { storage=try Self.decode(shared.read()) }
+            else { storage=try Self.decode(defaults.data(forKey:key)) }
+            warning=nil
+        } catch { warning="Bibliothèque indisponible ou illisible — données conservées" }
+    }
     static func valid(_ sound: UserSound) -> Bool {
         !sound.name.isEmpty && sound.name.count <= 80 && (0..<201).contains(sound.base)
             && !sound.parameters.isEmpty && sound.parameters.count <= 4096
             && sound.parameters.values.allSatisfy { $0.isFinite && $0 >= 0 && $0 <= 1 }
             && (sound.internalValues.map { !$0.isEmpty && $0.count <= 4096 && $0.values.allSatisfy { $0.isFinite && $0 >= 0 && $0 <= 1 } } ?? true)
     }
-    private func commit(_ candidate: Storage) -> Bool {
+    private func mutate(_ transform:(inout Storage) throws -> Void) -> Bool {
         guard warning == nil else { return false }
         do {
-            let data = try JSONEncoder().encode(candidate)
-            defaults.set(data, forKey: key)
-            storage = candidate
+            if let shared=shared {
+                let data=try shared.update { bytes in
+                    var next=try Self.decode(bytes)
+                    try transform(&next)
+                    return try JSONEncoder().encode(next)
+                }
+                storage=try Self.decode(data)
+            } else {
+                var next=try Self.decode(defaults.data(forKey:key))
+                try transform(&next)
+                defaults.set(try JSONEncoder().encode(next),forKey:key)
+                storage=next
+            }
             return true
-        } catch { return false }
+        } catch { warning="Écriture indisponible — données conservées";return false }
     }
     @discardableResult func toggle(_ id: Int) -> Bool {
         guard (0..<201).contains(id) else { return false }
-        var next = storage
-        if next.favorites.contains(id) { next.favorites.remove(id) } else { next.favorites.insert(id) }
-        return commit(next)
+        return mutate { next in
+            if next.favorites.contains(id) { next.favorites.remove(id) } else { next.favorites.insert(id) }
+        }
     }
     @discardableResult func save(name: String, base: Int, parameters: [String: Float], internalValues: [String: Float]? = nil) -> Bool {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let sound = UserSound(id: UUID(), name: name, base: base, parameters: parameters, internalValues: internalValues)
-        guard Self.valid(sound), storage.sounds.count < 1000 else { return false }
-        var next = storage; next.sounds.append(sound)
-        return commit(next)
+        let name=name.trimmingCharacters(in:.whitespacesAndNewlines)
+        let sound=UserSound(id:UUID(),name:name,base:base,parameters:parameters,internalValues:internalValues)
+        guard Self.valid(sound),storage.sounds.count<1000 else { return false }
+        return mutate { next in
+            guard next.sounds.count<1000 else { throw NSError(domain:"MiniLegendPresetLibrary",code:3) }
+            next.sounds.append(sound)
+        }
     }
     @discardableResult func remove(_ id: UUID) -> Bool {
-        var next = storage; next.sounds.removeAll { $0.id == id }
-        return commit(next)
+        mutate { next in next.sounds.removeAll{$0.id==id} }
     }
     static func snapshot(_ unit: AUAudioUnit) -> [String: Float]? {
         guard let params = unit.parameterTree?.allParameters, !params.isEmpty else { return nil }
