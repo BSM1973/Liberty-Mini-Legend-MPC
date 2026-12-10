@@ -9,6 +9,10 @@ final class StandaloneInstrument: ObservableObject {
     let unit: AVAudioUnit
     private var engine: AVAudioEngine?
     @Published private(set) var running = false
+    @Published private(set) var actualRate = 0.0
+    @Published private(set) var actualBuffer = 0
+    @Published private(set) var actualDuration = 0.0
+    var touchVelocity = 100
     @Published private(set) var status = "Audio arrêté"
     @Published private(set) var pressed: Set<Int> = []
     @Published var octave = 0
@@ -17,14 +21,14 @@ final class StandaloneInstrument: ObservableObject {
     }
     init(unit: AVAudioUnit) { self.unit = unit }
 
-    func start() {
+    func start(rate:Int = 48000,buffer:Int = 128) {
         guard !running, engine == nil else { return }
         let session = AVAudioSession.sharedInstance()
         let audio = AVAudioEngine()
         do {
             try session.setCategory(.playback, mode: .default, options: [])
-            try session.setPreferredSampleRate(48000)
-            try session.setPreferredIOBufferDuration(128.0 / 48000.0)
+            try session.setPreferredSampleRate(Double(rate))
+            try session.setPreferredIOBufferDuration(Double(buffer) / Double(rate))
             try session.setActive(true)
             guard let format = AVAudioFormat(standardFormatWithSampleRate: session.sampleRate, channels: 2)
                 else { throw NSError(domain: "MiniLegendStandalone", code: 1) }
@@ -36,8 +40,11 @@ final class StandaloneInstrument: ObservableObject {
                 throw NSError(domain: "MiniLegendStandalone", code: 2)
             }
             engine = audio
+            actualRate = session.sampleRate
+            actualDuration = session.ioBufferDuration
+            actualBuffer = Int((actualRate*actualDuration).rounded())
             running = true
-            status = String(format: "%.0f Hz — buffer %.2f ms", session.sampleRate, session.ioBufferDuration * 1000)
+            status = String(format: "%.0f Hz — buffer %.2f ms", actualRate, actualDuration * 1000)
         } catch {
             audio.stop()
             if audio.attachedNodes.contains(unit) { audio.detach(unit) }
@@ -59,7 +66,7 @@ final class StandaloneInstrument: ObservableObject {
         }
         guard !pressed.contains(note) else { return }
         pressed.insert(note)
-        send([0x90, UInt8(note), 100])
+        send([0x90, UInt8(note), UInt8(min(127,max(1,touchVelocity)))])
     }
     func release(_ note: Int) {
         guard !hold, pressed.remove(note) != nil else { return }
@@ -87,6 +94,7 @@ final class StandaloneInstrument: ObservableObject {
         engine?.stop()
         if let engine = engine, engine.attachedNodes.contains(unit) { engine.detach(unit) }
         engine = nil; running = false
+        actualRate=0;actualBuffer=0;actualDuration=0
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         status = "Audio arrêté"
     }
@@ -100,6 +108,10 @@ struct StandaloneInstrumentView: View {
     @StateObject private var midi = ExternalMIDI()
     @State private var showBrowser = false
     @State private var showMIDI = false
+    @State private var showSettings = false
+    @StateObject private var preferences = InstrumentPreferences()
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var keyboardVisible = false
     @State private var pitchValue = 0.0
     @State private var modValue = 0.0
@@ -133,6 +145,10 @@ struct StandaloneInstrumentView: View {
             .accessibilityLabel("Note MIDI \(note)")
             .accessibilityIdentifier("standaloneKey_\(offset)")
     }
+    private var keyboardHeight: CGFloat {
+        if verticalSizeClass == .compact { return 64 }
+        return horizontalSizeClass == .regular ? 150:108
+    }
     private var keyboardPanel: some View {
         VStack(spacing:6) {
             HStack {
@@ -161,11 +177,11 @@ struct StandaloneInstrumentView: View {
                             }
                             ForEach(Array(zip([1,3,6,8,10],[1,2,4,5,6])), id: \.0) { pair in
                                 key(pair.0, black: true)
-                                    .frame(width: w * 0.61, height: 67)
+                                    .frame(width: w * 0.61, height: keyboardHeight*0.62)
                                     .offset(x: w * (CGFloat(pair.1) - 0.305))
                             }
                         }
-                    }.frame(height: 108).disabled(!host.running)
+                    }.frame(height: keyboardHeight).disabled(!host.running)
         }.padding(8).background(Color(white:0.08))
          .overlay(alignment:.top) { Rectangle().fill(amber.opacity(0.65)).frame(height:1) }
     }
@@ -181,7 +197,10 @@ struct StandaloneInstrumentView: View {
                     }.frame(maxWidth:.infinity).vintagePanel()
                     HStack {
                         Button(host.running ? "ARRÊTER AUDIO" : "DÉMARRER AUDIO") {
-                            if host.running { host.stop() } else { host.start(); keyboardVisible=host.running }
+                            if host.running { host.stop() } else {
+                                host.start(rate:preferences.rate,buffer:preferences.buffer)
+                                keyboardVisible=host.running && preferences.autoKeyboard
+                            }
                         }.buttonStyle(.borderedProminent).tint(amber).foregroundStyle(.black)
                          .accessibilityIdentifier("standaloneStart")
                         Button("PANIC") { host.releaseAll() }.buttonStyle(.bordered)
@@ -199,13 +218,15 @@ struct StandaloneInstrumentView: View {
                             .font(.headline).frame(maxWidth: .infinity).padding(10)
                             .background(Color(white: 0.15)).clipShape(RoundedRectangle(cornerRadius: 8))
                     }.accessibilityIdentifier("standalonePresets")
-                    HStack {
+                    LazyVGrid(columns:[GridItem(.adaptive(minimum:100),spacing:5)],spacing:5) {
                         Button("PRÉRÉGLAGES") { showBrowser = true }
                             .buttonStyle(.bordered).disabled(host.running)
                             .accessibilityIdentifier("standaloneBrowser")
                         Button("MIDI IN") { showMIDI = true }
                             .buttonStyle(.bordered).accessibilityIdentifier("standaloneMIDI")
-                    }
+                        Button("RÉGLAGES") { showSettings = true }
+                            .buttonStyle(.bordered).accessibilityIdentifier("standaloneSettings")
+                    }.font(.caption.bold())
                     if host.running { Text("Arrêter l’audio pour accéder aux mémoires A/B et aux sons utilisateur.").font(.caption2).foregroundStyle(.secondary) }
                     SynthEditor(unit: au, running: host.running, revision: editorRevision) { presetNumber = -1 }
 
@@ -223,6 +244,9 @@ struct StandaloneInstrumentView: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) {
                 Button("Fermer") { midi.stop();host.stop(); dismiss() }.accessibilityIdentifier("closeStandalone")
             } }
+            .sheet(isPresented:$showSettings) {
+                InstrumentSettingsView(preferences:preferences,running:host.running,actualRate:host.actualRate,actualBuffer:host.actualBuffer,actualDuration:host.actualDuration)
+            }
             .sheet(isPresented: $showMIDI) {
                 NavigationStack {
                     Form {
@@ -233,7 +257,7 @@ struct StandaloneInstrumentView: View {
                             Text("Toutes").tag(MIDIEndpointRef(0))
                             ForEach(midi.sources) { s in Text(s.name).tag(s.id) }
                         }
-                        Picker("Canal",selection:$midi.channel) {
+                        Picker("Canal",selection:$preferences.midiChannel) {
                             Text("OMNI").tag(0)
                             ForEach(1...16,id:\.self) { ch in Text(String(ch)).tag(ch) }
                         }
@@ -249,10 +273,14 @@ struct StandaloneInstrumentView: View {
             }
             .onAppear {
                 refresh()
+                host.touchVelocity=preferences.velocity
+                midi.channel=preferences.midiChannel
                 midi.receive = { [weak host] bytes in host?.send(bytes) }
                 midi.panic = { [weak host] in host?.releaseAll() }
             }
-            .onDisappear { if !showBrowser { midi.stop();host.stop() } }
+            .onChange(of:preferences.velocity) { host.touchVelocity=$0 }
+            .onChange(of:preferences.midiChannel) { midi.channel=$0 }
+            .onDisappear { if !showBrowser && !showSettings && !showMIDI { midi.stop();host.stop() } }
             .onChange(of: host.running) { active in if !active { keyboardVisible=false } }
             .onChange(of: scenePhase) { phase in if phase != .active { host.stop() } }
             .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification).receive(on: RunLoop.main)) { _ in

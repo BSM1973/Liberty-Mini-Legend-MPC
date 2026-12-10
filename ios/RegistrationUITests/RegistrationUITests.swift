@@ -257,6 +257,12 @@ final class RegistrationUITests: XCTestCase {
         XCTAssertTrue(app.switches["midiInputEnabled"].waitForExistence(timeout: 10))
         XCTAssertEqual(app.staticTexts["externalMIDIStatus"].label, "MIDI désactivé")
         app.buttons["closeMIDISettings"].tap()
+        app.buttons["standaloneSettings"].tap()
+        XCTAssertTrue(app.buttons["closeInstrumentSettings"].waitForExistence(timeout:10))
+        XCTAssertTrue(app.buttons["audioRate"].exists)
+        XCTAssertTrue(app.buttons["audioBuffer"].exists)
+        XCTAssertTrue(app.switches["autoKeyboard"].exists)
+        app.buttons["closeInstrumentSettings"].tap()
         let keyboard = app.buttons["standaloneKeyboardToggle"]
         XCTAssertTrue(keyboard.waitForExistence(timeout:10))
         keyboard.tap()

@@ -15,6 +15,7 @@ private struct NativeEditorView: View {
     @State private var selected = -1
     @State private var running = false
     @State private var showPresets = false
+    @State private var showSettings = false
     @StateObject private var comparison = PresetComparison()
     // Observe host state only on the UI thread. No render callback accesses
     // SwiftUI. The AU mailbox remains the single parameter write path.
@@ -56,6 +57,8 @@ private struct NativeEditorView: View {
                         .buttonStyle(.bordered).disabled(running)
                         .accessibilityIdentifier("nativeAUBrowser")
                 }.vintagePanel()
+                Button("RÉGLAGES AUv3") { showSettings=true }
+                    .buttonStyle(.bordered).accessibilityIdentifier("nativeAUSettings")
                 SynthEditor(unit:unit,running:running,revision:revision) { selected = -1 }
             }.padding(9)
         }.background(VintageTheme.wood)
@@ -66,6 +69,24 @@ private struct NativeEditorView: View {
              // resetting the editor during every knob gesture.
              let actual = unit.currentPreset?.number ?? -1
              if running != unit.renderResourcesAllocated || selected != actual { refresh() }
+         }
+         .sheet(isPresented:$showSettings) {
+             NavigationStack {
+                 Form {
+                     Section("AUDIO — HÔTE AUv3") {
+                         LabeledContent("État",value:running ? "Ressources allouées":"À l’arrêt")
+                         LabeledContent("Fréquence de sortie",value:String(format:"%.0f Hz",unit.outputBusses[0].format.sampleRate))
+                         LabeledContent("Bloc maximal",value:"\(unit.maximumFramesToRender) échantillons")
+                         Text("La fréquence et le buffer sont gérés par l’application hôte. Le bloc maximal n’est pas le buffer réel.").font(.caption)
+                     }
+                     Section("INSTRUMENT") {
+                         LabeledContent("Presets",value:"\(unit.factoryPresets?.count ?? 0)")
+                         LabeledContent("Paramètres AUv3",value:"\(unit.parameterTree?.allParameters.count ?? 0)")
+                         Text("Le MIDI et le transport proviennent de l’hôte.").font(.caption)
+                     }
+                 }.navigationTitle("RÉGLAGES")
+                  .toolbar { ToolbarItem(placement:.cancellationAction) { Button("Fermer") { showSettings=false } } }
+             }.preferredColorScheme(.dark)
          }
          .sheet(isPresented:$showPresets,onDismiss:{refresh()}) {
              FactoryPresetBrowser(audioUnit:unit,comparison:comparison)
