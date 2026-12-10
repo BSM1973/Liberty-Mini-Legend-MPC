@@ -97,26 +97,16 @@ struct StandaloneInstrumentView: View {
     @StateObject private var host: StandaloneInstrument
     @State private var pitchValue = 0.0
     @State private var modValue = 0.0
-    @State private var parameterValues: [String: Float] = [:]
+    @State private var editorRevision = 0
     @State private var presetNumber = 0
     private let amber = Color(red: 0.96, green: 0.69, blue: 0.31)
     init(unit: AVAudioUnit) {
         _host = StateObject(wrappedValue: StandaloneInstrument(unit: unit))
     }
     private var au: AUAudioUnit { host.unit.auAudioUnit }
-    private let controls: [(String, String)] = [
-        ("volume","VOLUME"), ("glide","GLIDE"), ("tune","TUNE"),
-        ("v1","VCO 1"), ("v2","VCO 2"), ("v3","VCO 3"),
-        ("cut","CUTOFF"), ("res","RÉSONANCE"), ("contour","CONTOUR"),
-        ("aa","ATTACK"), ("ad","DECAY"), ("as","SUSTAIN")
-    ]
     private func refresh() {
-        for (id, _) in controls {
-            if let p = au.parameterTree?.allParameters.first(where: { $0.identifier == id }) {
-                parameterValues[id] = p.value
-            }
-        }
         presetNumber = au.currentPreset?.number ?? -1
+        editorRevision += 1
     }
     private func select(_ preset: AUAudioUnitPreset) {
         au.currentPreset = preset
@@ -159,21 +149,7 @@ struct StandaloneInstrumentView: View {
                             .font(.headline).frame(maxWidth: .infinity).padding(10)
                             .background(Color(white: 0.15)).clipShape(RoundedRectangle(cornerRadius: 8))
                     }.accessibilityIdentifier("standalonePresets")
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 135))], spacing: 10) {
-                        ForEach(controls, id: \.0) { item in
-                            if let p = au.parameterTree?.allParameters.first(where: { $0.identifier == item.0 }) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(item.1).font(.caption.bold()).foregroundStyle(amber)
-                                    Slider(value: Binding(get: { Double(parameterValues[item.0] ?? p.value) },
-                                                          set: { v in
-                                        p.value = Float(v)
-                                        parameterValues[item.0] = p.value
-                                        presetNumber = -1
-                                    }), in: 0...1).tint(amber)
-                                }.padding(9).background(Color(white: 0.12)).clipShape(RoundedRectangle(cornerRadius: 7))
-                            }
-                        }
-                    }
+                    SynthEditor(unit: au, running: host.running, revision: editorRevision) { presetNumber = -1 }
                     HStack {
                         Button("OCT −") { host.changeOctave(-1) }.buttonStyle(.bordered)
                         Text(String(format: "%+d", host.octave)).monospacedDigit()

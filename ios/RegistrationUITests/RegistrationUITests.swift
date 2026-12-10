@@ -249,6 +249,13 @@ final class RegistrationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["standaloneStart"].waitForExistence(timeout: 15))
         XCTAssertEqual(app.staticTexts["standaloneAudioStatus"].label, "Audio arrêté")
         XCTAssertTrue(app.buttons["closeStandalone"].exists)
+        for page in ["LABO","MODULATION","ARPÉGIATEUR","EFFETS","PRINCIPAL"] {
+            let button = app.buttons["synthPage_\(page)"]
+            if !button.isHittable { app.swipeLeft() }
+            XCTAssertTrue(button.waitForExistence(timeout: 10), page)
+            button.tap()
+            XCTAssertTrue(app.staticTexts[page].exists, page)
+        }
         app.buttons["closeStandalone"].tap()
         XCTAssertTrue(app.buttons["openStandalone"].waitForExistence(timeout: 10))
     }
