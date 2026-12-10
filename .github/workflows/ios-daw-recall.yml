@@ -1,4 +1,4 @@
-name: iOS - Feature Complete First
+name: iOS - Feature Freeze Qualification
 on:
   push:
     branches: ['ios/v0.1.2.5.8-daw-project-recall']
@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: ${{ fromJSON((github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/ios-feature-freeze-')) && '["native-regression","native-multi","device","simulator","simulator-8","simulator-fade10"]' || '["native-regression","device","simulator"]') }}
+        target: [native-regression, native-multi, device, simulator, simulator-8, simulator-fade10, simulator-ipad]
     runs-on: macos-15
     timeout-minutes: 45
     steps:
@@ -42,7 +42,11 @@ jobs:
           c++ -std=c++17 -O2 -DML_AUTOMATION_QUANTUM="$Q" -I sdk/framework ios/Engine/MiniLegendBridge.cpp ios/tests/automation.cpp -o /tmp/ml-automation
           /tmp/ml-automation | tee -a "$RUNNER_TEMP/ml-build.log"
           c++ -std=c++17 -O2 -DML_AUTOMATION_QUANTUM="$Q" -I sdk/framework ios/Engine/MiniLegendBridge.cpp ios/tests/automation_precision.cpp -o /tmp/ml-precision
-          /tmp/ml-precision | tee "$RUNNER_TEMP/automation-precision.csv"
+          /tmp/ml-precision | tee "$RUNNER_TEMP/automation-precision-16.csv"
+          for Q in 1 4 8; do
+            c++ -std=c++17 -O2 -DML_AUTOMATION_QUANTUM="$Q" -I sdk/framework ios/Engine/MiniLegendBridge.cpp ios/tests/automation_precision.cpp -o /tmp/ml-precision
+            /tmp/ml-precision | tee "$RUNNER_TEMP/automation-precision-$Q.csv"
+          done
         env:
           TARGET: ${{ matrix.target }}
       - name: Original 201 factory presets audio qualification
@@ -56,7 +60,7 @@ jobs:
         run: |
           set -o pipefail
           c++ -std=c++17 -O2 -I sdk/framework ios/Engine/MiniLegendBridge.cpp ios/tests/preset_transition_quality.cpp -o /tmp/ml-transition
-          for MS in 5 10; do
+          for MS in 2 5 10; do
             /tmp/ml-transition "$MS" | tee "$RUNNER_TEMP/preset-transition-$MS.csv"
           done
         env:
@@ -146,13 +150,17 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$APP/PlugIns/MiniLegendAU.appex/Info.plist" | grep -Fx com.apple.AudioUnit-UI
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionAttributes:AudioComponents:0:type' "$APP/PlugIns/MiniLegendAU.appex/Info.plist" | grep -Fx aumu
           ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/LibertyMiniLegend-unsigned-device.zip"
-      - name: Choose iPhone simulator
+      - name: Choose iPhone or iPad simulator
         if: startsWith(matrix.target, 'simulator')
         run: |
-          SIM="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k in sorted(d,reverse=True) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone") and x["isAvailable"]))')"
+          FAMILY=iPhone
+          if [ "$TARGET" = simulator-ipad ]; then FAMILY=iPad; fi
+          SIM="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k in sorted(d,reverse=True) if "iOS" in k for x in d[k] if x["name"].startswith(sys.argv[1]) and x["isAvailable"]))' "$FAMILY")"
           echo "ML_SIM=$SIM" >> "$GITHUB_ENV"
           xcrun simctl boot "$SIM" || xcrun simctl list devices booted | grep -F "$SIM"
           xcrun simctl bootstatus "$SIM" -b
+        env:
+          TARGET: ${{ matrix.target }}
       - name: Simulator registration and actual host instantiation
         if: startsWith(matrix.target, 'simulator')
         run: |
@@ -178,7 +186,7 @@ jobs:
           name: auv3-multi-${{ matrix.target }}
           path: |
             ${{ runner.temp }}/ml-build.log
-            ${{ runner.temp }}/automation-precision.csv
+            ${{ runner.temp }}/automation-precision-*.csv
             ${{ runner.temp }}/preset-transition-*.csv
             ${{ runner.temp }}/multi-instance-*.csv
             ${{ runner.temp }}/LibertyMiniLegend-unsigned-device.zip
