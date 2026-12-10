@@ -249,6 +249,14 @@ final class RegistrationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["standaloneStart"].waitForExistence(timeout: 15))
         XCTAssertEqual(app.staticTexts["standaloneAudioStatus"].label, "Audio arrêté")
         XCTAssertTrue(app.buttons["closeStandalone"].exists)
+        app.buttons["standaloneBrowser"].tap()
+        XCTAssertTrue(app.staticTexts["browserCurrent"].waitForExistence(timeout: 10))
+        app.buttons["closePresetBrowser"].tap()
+        XCTAssertTrue(app.buttons["standaloneMIDI"].waitForExistence(timeout: 10))
+        app.buttons["standaloneMIDI"].tap()
+        XCTAssertTrue(app.switches["midiInputEnabled"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.staticTexts["externalMIDIStatus"].label, "MIDI désactivé")
+        app.buttons["closeMIDISettings"].tap()
         for page in ["LABO","MODULATION","ARPÉGIATEUR","EFFETS","PRINCIPAL"] {
             let button = app.buttons["synthPage_\(page)"]
             if !button.isHittable { app.swipeLeft() }

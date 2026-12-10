@@ -320,7 +320,7 @@ struct FactoryPresetBrowser: View {
                     baseNumber = sound.base
                     currentName = sound.name
                 } else {
-                    baseNumber = applied?.number
+                    baseNumber = applied?.number ?? (audioUnit.fullState?["MLBase"] as? Int)
                     currentName = applied?.name ?? "Son personnalisé"
                 }
             }

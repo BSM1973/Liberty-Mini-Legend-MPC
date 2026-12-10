@@ -1,3 +1,4 @@
+import CoreMIDI
 import SwiftUI
 import AVFoundation
 import AudioToolbox
@@ -45,7 +46,7 @@ final class StandaloneInstrument: ObservableObject {
         }
     }
 
-    private func send(_ bytes: [UInt8]) {
+    func send(_ bytes: [UInt8]) {
         guard running, let midi = unit.auAudioUnit.scheduleMIDIEventBlock else { return }
         bytes.withUnsafeBufferPointer {
             if let address = $0.baseAddress { midi(AUEventSampleTimeImmediate, 0, $0.count, address) }
@@ -67,7 +68,7 @@ final class StandaloneInstrument: ObservableObject {
     func releaseAll() {
         for note in pressed { send([0x80, UInt8(note), 0]) }
         pressed.removeAll()
-        send([0xB0, 123, 0])
+        for channel in UInt8(0)...15 { send([0xB0 | channel, 123, 0]) }
     }
     func changeOctave(_ delta: Int) {
         releaseAll()
@@ -95,13 +96,18 @@ struct StandaloneInstrumentView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var host: StandaloneInstrument
+    @ObservedObject var comparison: PresetComparison
+    @StateObject private var midi = ExternalMIDI()
+    @State private var showBrowser = false
+    @State private var showMIDI = false
     @State private var pitchValue = 0.0
     @State private var modValue = 0.0
     @State private var editorRevision = 0
     @State private var presetNumber = 0
     private let amber = Color(red: 0.96, green: 0.69, blue: 0.31)
-    init(unit: AVAudioUnit) {
+    init(unit: AVAudioUnit, comparison: PresetComparison) {
         _host = StateObject(wrappedValue: StandaloneInstrument(unit: unit))
+        self.comparison = comparison
     }
     private var au: AUAudioUnit { host.unit.auAudioUnit }
     private func refresh() {
@@ -149,6 +155,14 @@ struct StandaloneInstrumentView: View {
                             .font(.headline).frame(maxWidth: .infinity).padding(10)
                             .background(Color(white: 0.15)).clipShape(RoundedRectangle(cornerRadius: 8))
                     }.accessibilityIdentifier("standalonePresets")
+                    HStack {
+                        Button("PRÉRÉGLAGES") { showBrowser = true }
+                            .buttonStyle(.bordered).disabled(host.running)
+                            .accessibilityIdentifier("standaloneBrowser")
+                        Button("MIDI IN") { showMIDI = true }
+                            .buttonStyle(.bordered).accessibilityIdentifier("standaloneMIDI")
+                    }
+                    if host.running { Text("Arrêter l’audio pour accéder aux mémoires A/B et aux sons utilisateur.").font(.caption2).foregroundStyle(.secondary) }
                     SynthEditor(unit: au, running: host.running, revision: editorRevision) { presetNumber = -1 }
                     HStack {
                         Button("OCT −") { host.changeOctave(-1) }.buttonStyle(.bordered)
@@ -188,10 +202,38 @@ struct StandaloneInstrumentView: View {
             .navigationTitle("STANDALONE")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) {
-                Button("Fermer") { host.stop(); dismiss() }.accessibilityIdentifier("closeStandalone")
+                Button("Fermer") { midi.stop();host.stop(); dismiss() }.accessibilityIdentifier("closeStandalone")
             } }
-            .onAppear { refresh() }
-            .onDisappear { host.stop() }
+            .sheet(isPresented: $showMIDI) {
+                NavigationStack {
+                    Form {
+                        Toggle("Entrée MIDI",isOn:Binding(get:{midi.enabled},set:{ if $0 { midi.start() } else { midi.stop() } }))
+                            .accessibilityIdentifier("midiInputEnabled")
+                        Text(midi.status).accessibilityIdentifier("externalMIDIStatus")
+                        Picker("Source",selection:$midi.source) {
+                            Text("Toutes").tag(MIDIEndpointRef(0))
+                            ForEach(midi.sources) { s in Text(s.name).tag(s.id) }
+                        }
+                        Picker("Canal",selection:$midi.channel) {
+                            Text("OMNI").tag(0)
+                            ForEach(1...16,id:\.self) { ch in Text(String(ch)).tag(ch) }
+                        }
+                        Button("Actualiser les sources") { midi.refresh() }.disabled(!midi.enabled)
+                        Button("PANIC") { host.releaseAll() }.disabled(!host.running)
+                        Text("MIDI 1.0 • notes, vélocité, contrôleurs et Pitch Bend. L’audio doit être démarré pour jouer.").font(.caption)
+                    }.navigationTitle("MIDI IN")
+                     .toolbar { ToolbarItem(placement:.cancellationAction) { Button("Fermer") { showMIDI=false }.accessibilityIdentifier("closeMIDISettings") } }
+                }.preferredColorScheme(.dark)
+            }
+            .fullScreenCover(isPresented:$showBrowser,onDismiss:{refresh()}) {
+                FactoryPresetBrowser(audioUnit:au,comparison:comparison)
+            }
+            .onAppear {
+                refresh()
+                midi.receive = { [weak host] bytes in host?.send(bytes) }
+                midi.panic = { [weak host] in host?.releaseAll() }
+            }
+            .onDisappear { if !showBrowser { midi.stop();host.stop() } }
             .onChange(of: scenePhase) { phase in if phase != .active { host.stop() } }
             .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification).receive(on: RunLoop.main)) { _ in
                 if host.running { host.stop() }

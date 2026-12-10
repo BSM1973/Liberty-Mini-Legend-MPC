@@ -95,6 +95,12 @@ jobs:
           set -o pipefail
           c++ -std=c++17 -O2 -pthread ios/tests/parameter_mailbox.cpp -o /tmp/ml-mailbox
           /tmp/ml-mailbox | tee -a "$RUNNER_TEMP/ml-build.log"
+      - name: CoreMIDI byte stream parser
+        if: matrix.target == 'native-regression'
+        run: |
+          set -o pipefail
+          swiftc ios/App/MIDIByteParser.swift ios/tests/midi_parser.swift -o /tmp/ml-midi-parser
+          /tmp/ml-midi-parser | tee -a "$RUNNER_TEMP/ml-build.log"
       - name: Native MIDI regression matrix
         if: matrix.target == 'native-regression'
         run: |

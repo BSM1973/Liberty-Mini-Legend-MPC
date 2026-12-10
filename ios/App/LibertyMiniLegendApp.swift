@@ -64,7 +64,7 @@ struct RegistrationView: View {
             if let unit = instrument { FactoryPresetBrowser(audioUnit: unit.auAudioUnit, comparison: comparison) }
         }
         .fullScreenCover(isPresented: $showStandalone) {
-            if let unit = instrument { StandaloneInstrumentView(unit: unit) }
+            if let unit = instrument { StandaloneInstrumentView(unit: unit, comparison: comparison) }
         }
     }
     private func verify() {
