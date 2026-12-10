@@ -9,6 +9,7 @@ struct LibertyMiniLegendApp: App {
 
 struct RegistrationView: View {
     @State private var status = "Not tested"
+    @State private var registrationToken = UUID()
     @State private var instrument: AVAudioUnit?
     @State private var busy = false
     @State private var midiStatus = "Not tested"
@@ -62,32 +63,70 @@ struct RegistrationView: View {
     private func verify() {
         busy = true
         status = "Searching"
+        instrument = nil
+        registrationAttempt(1)
+    }
+
+    // Some simulator launches have failed to deliver the asynchronous AU
+    // completion. Do not treat a timeout as a successful registration.
+    // One bounded retry uses the same out-of-process component and checks.
+    private func registrationAttempt(_ attempt: Int) {
+        let token = UUID()
+        registrationToken = token
         let desc = AudioComponentDescription(componentType: kAudioUnitType_MusicDevice,
             componentSubType: 0x4c4d6c67, componentManufacturer: 0x4c624d53,
             componentFlags: 0, componentFlagsMask: 0)
-        let components = AVAudioUnitComponentManager.shared().components(matching: desc)
-        guard components.count == 1 else {
-            status = "FAIL discovery: \(components.count)"
-            busy = false
-            return
-        }
-        AVAudioUnit.instantiate(with: desc, options: [.loadOutOfProcess]) { unit, error in
-            DispatchQueue.main.async {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 18) {
+            guard busy, registrationToken == token else { return }
+            NSLog("MiniLegend registration attempt %d timed out", attempt)
+            if attempt == 1 {
+                status = "Retrying AUv3"
+                registrationAttempt(2)
+            } else {
+                registrationToken = UUID()
+                status = "FAIL instantiate: no callback after two attempts"
                 busy = false
-                guard let unit = unit, error == nil else {
-                    status = "FAIL instantiate: \(error?.localizedDescription ?? "no unit")"
-                    return
+            }
+        }
+        // Keep discovery and host property queries off the UI thread so the
+        // deadline can fire even if a system IPC request stalls.
+        DispatchQueue.global(qos: .userInitiated).async {
+            let components = AVAudioUnitComponentManager.shared().components(matching: desc)
+            guard components.count == 1 else {
+                DispatchQueue.main.async {
+                    guard registrationToken == token, busy else { return }
+                    registrationToken = UUID()
+                    status = "FAIL discovery: \(components.count)"
+                    busy = false
                 }
-                let au = unit.auAudioUnit
-                guard au.inputBusses.count == 0, au.outputBusses.count == 1,
-                      au.outputBusses[0].format.channelCount == 2,
-                      let tree = au.parameterTree, tree.allParameters.count > 30 else {
-                    status = "FAIL buses or parameters"
-                    return
+                return
+            }
+            AVAudioUnit.instantiate(with: desc, options: [.loadOutOfProcess]) { unit, error in
+                var failure: String?
+                if let unit = unit, error == nil {
+                    let au = unit.auAudioUnit
+                    if au.inputBusses.count != 0 || au.outputBusses.count != 1 ||
+                        au.outputBusses[0].format.channelCount != 2 ||
+                        (au.parameterTree?.allParameters.count ?? 0) <= 30 {
+                        failure = "FAIL buses or parameters"
+                    }
+                } else {
+                    failure = "FAIL instantiate: \(error?.localizedDescription ?? "no unit")"
                 }
-                comparison.reset()
-                instrument = unit
-                status = "PASS AUv3 registration"
+                let result = failure
+                DispatchQueue.main.async {
+                    guard registrationToken == token, busy else {
+                        NSLog("MiniLegend ignored stale registration completion")
+                        return
+                    }
+                    registrationToken = UUID()
+                    busy = false
+                    if let result = result { status = result; return }
+                    guard let unit = unit else { status = "FAIL missing unit"; return }
+                    comparison.reset()
+                    instrument = unit
+                    status = "PASS AUv3 registration"
+                }
             }
         }
     }
