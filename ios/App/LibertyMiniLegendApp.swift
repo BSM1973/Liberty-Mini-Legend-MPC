@@ -25,7 +25,44 @@ struct RegistrationView: View {
     @State private var nativeToken = UUID()
     @State private var projectStatus = "Projet local" 
     @StateObject private var comparison = PresetComparison()
-    var body: some View {
+    @State private var initialLaunchHandled = false
+    @State private var showDiagnostics = false
+    private var diagnosticMode: Bool {
+        showDiagnostics || ProcessInfo.processInfo.arguments.contains("-MLDiagnostics")
+    }
+    private var launchPanel: some View {
+        VStack(spacing:18) {
+            Spacer()
+            Text("LIBERTY").font(.system(.caption,design:.monospaced).weight(.heavy)).tracking(5).foregroundStyle(VintageTheme.amber)
+            Text("MINI LEGEND").font(.system(.largeTitle,design:.serif).weight(.black))
+                .foregroundStyle(VintageTheme.ivory).minimumScaleFactor(0.6).lineLimit(1)
+            Text("ANALOG SYNTHESIZER • AUv3").font(.caption.monospaced()).foregroundStyle(.secondary)
+            if busy { ProgressView("Chargement du synthétiseur…").tint(VintageTheme.amber) }
+            else if instrument == nil {
+                if status.hasPrefix("FAIL") { Text(status).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+                Button("Charger le synthétiseur") { verify() }.buttonStyle(.borderedProminent).tint(VintageTheme.amber)
+                    .accessibilityIdentifier("launchRetry")
+            } else {
+                Button("JOUER") { showStandalone=true }.buttonStyle(.borderedProminent).tint(VintageTheme.amber)
+                    .accessibilityIdentifier("launchPlay")
+                HStack {
+                    Button("Sauver projet") {
+                        if let unit=instrument, comparison.saveProject(unit:unit.auAudioUnit) { projectStatus="Projet enregistré" }
+                        else { projectStatus="Échec de sauvegarde" }
+                    }.buttonStyle(.bordered)
+                    Button("Rouvrir projet") {
+                        if let unit=instrument, comparison.restoreProject(unit:unit.auAudioUnit) {
+                            projectStatus="Projet restauré";showStandalone=true
+                        } else { projectStatus="Échec de restauration" }
+                    }.buttonStyle(.bordered)
+                }.font(.caption)
+                Text(projectStatus).font(.caption)
+            }
+            Spacer()
+            Button("Diagnostics") { showDiagnostics=true }.font(.caption).buttonStyle(.bordered).disabled(busy)
+        }.padding(24).frame(maxWidth:.infinity,maxHeight:.infinity).background(VintageTheme.metal).preferredColorScheme(.dark)
+    }
+    private var diagnosticsPanel: some View {
         VStack(spacing: 12) {
             Text("LIBERTY MINI LEGEND").font(.title2.bold())
             Text("iOS AUv3 — registration diagnostic")
@@ -70,7 +107,22 @@ struct RegistrationView: View {
                     .accessibilityIdentifier("requestNativeEditor").disabled(busy || instrument == nil)
                 Text(nativeEditorStatus).font(.caption).accessibilityIdentifier("nativeEditorStatus")
             }
+            if showDiagnostics {
+                Button("Retour à l’instrument") { showDiagnostics=false }
+                    .buttonStyle(.bordered).disabled(busy)
+            }
         }.padding()
+    }
+    var body: some View {
+        Group {
+            if diagnosticMode { diagnosticsPanel }
+            else { launchPanel }
+        }
+        .onAppear {
+            guard !initialLaunchHandled else { return }
+            initialLaunchHandled=true
+            if !diagnosticMode { verify() }
+        }
         .fullScreenCover(isPresented: $showPresets) {
             if let unit = instrument { FactoryPresetBrowser(audioUnit: unit.auAudioUnit, comparison: comparison) }
         }
@@ -178,6 +230,7 @@ struct RegistrationView: View {
                     comparison.reset()
                     instrument = unit
                     status = "PASS AUv3 registration"
+                    if !diagnosticMode { showStandalone=true }
                 }
             }
         }

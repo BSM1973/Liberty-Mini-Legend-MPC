@@ -18,6 +18,7 @@ extension View { func vintagePanel() -> some View { modifier(VintagePanel()) } }
 struct VintageKnob: View {
     let name: String
     @Binding var value: Double
+    var editingChanged: (Bool)->Void = { _ in }
     @State private var origin: Double?
     private var normalized: Double { min(1,max(0,value.isFinite ? value : 0)) }
     private func adjust(_ next: Double) { value=min(1,max(0,next)) }
@@ -46,14 +47,15 @@ struct VintageKnob: View {
              .contentShape(Rectangle())
              .highPriorityGesture(DragGesture(minimumDistance:3)
                 .onChanged { gesture in
-                    if origin == nil { origin=normalized }
+                    if origin == nil { origin=normalized;editingChanged(true) }
                     adjust((origin ?? normalized) + Double(-gesture.translation.height + gesture.translation.width*0.25)/180)
                 }
-                .onEnded { _ in origin=nil })
+                .onEnded { _ in origin=nil;editingChanged(false) })
             Text(String(format:"%03d %%",Int((normalized*100).rounded())))
                 .font(.system(.caption,design:.monospaced).weight(.medium))
                 .foregroundStyle(VintageTheme.amber)
-        }.accessibilityElement(children:.ignore)
+        }.onDisappear { if origin != nil { origin=nil;editingChanged(false) } }
+         .accessibilityElement(children:.ignore)
          .accessibilityLabel(name)
          .accessibilityValue("\(Int((normalized*100).rounded())) pour cent")
          .accessibilityAdjustableAction { direction in

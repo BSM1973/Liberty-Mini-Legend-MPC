@@ -46,6 +46,8 @@ struct SynthEditor: View {
     @State private var dirtyInternal = false
     @State private var message = ""
     @State private var section = ""
+    @State private var activeKnob: String? = nil
+    private let hostRefresh = Timer.publish(every:0.25,on:.main,in:.common).autoconnect()
     private let amber = VintageTheme.amber
     private var params: [AUParameter] { unit.parameterTree?.allParameters ?? [] }
     private var groups: [String] {
@@ -106,6 +108,18 @@ struct SynthEditor: View {
         internalValues = unit.fullState?["MLInternal"] as? [String: Float] ?? [:]
         dirtyInternal = false
     }
+    private func refreshVisibleParameters() {
+        guard running else { return }
+        var next=values
+        for p in params {
+            let id=p.identifier
+            guard id != activeKnob, SynthPage.page(for:id)==page,
+                  section.isEmpty || SynthPage.group(id)==section else { continue }
+            let actual=p.value
+            if actual.isFinite, abs((next[id] ?? -1)-actual)>0.000001 { next[id]=actual }
+        }
+        if next != values { values=next }
+    }
     private func write(_ p: AUParameter, _ value: Float) {
         p.value = value
         values[p.identifier] = p.value
@@ -138,7 +152,10 @@ struct SynthEditor: View {
                 }.buttonStyle(.plain).foregroundStyle(v >= 0.5 ? amber:VintageTheme.ivory)
                  .accessibilityLabel(p.displayName).accessibilityValue(v >= 0.5 ? "Actif":"Inactif")
             } else {
-                VintageKnob(name:p.displayName,value:Binding(get:{Double(values[id] ?? p.value)},set:{write(p,Float($0))}))
+                VintageKnob(name:p.displayName,value:Binding(get:{Double(values[id] ?? p.value)},set:{write(p,Float($0))}),editingChanged:{ editing in
+                    if editing { activeKnob=id }
+                    else if activeKnob==id { activeKnob=nil }
+                })
             }
         }.frame(maxWidth:.infinity,minHeight:112,alignment:.top).vintagePanel().accessibilityIdentifier("synthParam_\(id)")
     }
@@ -211,6 +228,10 @@ struct SynthEditor: View {
                 }
             }
             Text("\(params.count) paramètres AUv3 • \(internalValues.count) réglages internes").font(.caption2).foregroundStyle(.secondary).accessibilityIdentifier("synthEditorCoverage")
-        }.onAppear{refresh()}.onChange(of:revision){_ in refresh()}
+        }.onAppear{refresh()}
+         .onChange(of:revision){_ in refresh()}
+         .onChange(of:page){_ in activeKnob=nil;refreshVisibleParameters()}
+         .onChange(of:section){_ in activeKnob=nil;refreshVisibleParameters()}
+         .onReceive(hostRefresh){_ in refreshVisibleParameters()}
     }
 }

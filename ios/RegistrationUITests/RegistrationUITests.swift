@@ -2,6 +2,7 @@ import XCTest
 final class RegistrationUITests: XCTestCase {
     func testInstalledExtensionDiscoveryAndInstantiation() {
         let app = XCUIApplication()
+        app.launchArguments.append("-MLDiagnostics")
         app.launch()
         let button = app.buttons["verifyAudioUnit"]
         XCTAssertTrue(button.waitForExistence(timeout: 20))
@@ -14,6 +15,7 @@ final class RegistrationUITests: XCTestCase {
     }
     func testInstalledExtensionMIDIAudio() {
         let app = XCUIApplication()
+        app.launchArguments.append("-MLDiagnostics")
         app.launch()
         let verify = app.buttons["verifyAudioUnit"]
         XCTAssertTrue(verify.waitForExistence(timeout: 20))
@@ -29,6 +31,7 @@ final class RegistrationUITests: XCTestCase {
     }
     func testInstalledExtensionAutomationAudio() {
         let app = XCUIApplication()
+        app.launchArguments.append("-MLDiagnostics")
         app.launch()
         let verify = app.buttons["verifyAudioUnit"]
         XCTAssertTrue(verify.waitForExistence(timeout: 20))
@@ -44,6 +47,7 @@ final class RegistrationUITests: XCTestCase {
     }
     func testInstalledExtensionFactoryPresets() {
         let app = XCUIApplication()
+        app.launchArguments.append("-MLDiagnostics")
         app.launch()
         let verify = app.buttons["verifyAudioUnit"]
         XCTAssertTrue(verify.waitForExistence(timeout: 20))
@@ -59,6 +63,7 @@ final class RegistrationUITests: XCTestCase {
     }
     func testFactoryPresetBrowserSearchAndSelection() {
         let app = XCUIApplication()
+        app.launchArguments.append("-MLDiagnostics")
         app.launch()
         let verify = app.buttons["verifyAudioUnit"]
         XCTAssertTrue(verify.waitForExistence(timeout: 20))
@@ -104,6 +109,7 @@ final class RegistrationUITests: XCTestCase {
         let app = XCUIApplication()
         func openBrowser(reset: Bool) {
             app.launchArguments = ["-MLPresetLibraryTest"] + (reset ? ["-MLResetTestLibrary"] : [])
+            app.launchArguments.append("-MLDiagnostics")
             app.launch()
             let verify = app.buttons["verifyAudioUnit"]
             XCTAssertTrue(verify.waitForExistence(timeout: 20))
@@ -143,6 +149,7 @@ final class RegistrationUITests: XCTestCase {
     }
     func testPresetComparisonABAndCopy() {
         let app = XCUIApplication()
+        app.launchArguments.append("-MLDiagnostics")
         app.launch()
         let verify = app.buttons["verifyAudioUnit"]
         XCTAssertTrue(verify.waitForExistence(timeout: 20)); verify.tap()
@@ -188,6 +195,7 @@ final class RegistrationUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-MLProjectTest", "-MLResetTestProject"]
         func register() {
+            app.launchArguments.append("-MLDiagnostics")
             app.launch()
             let verify = app.buttons["verifyAudioUnit"]
             XCTAssertTrue(verify.waitForExistence(timeout: 20)); verify.tap()
@@ -240,6 +248,7 @@ final class RegistrationUITests: XCTestCase {
     }
     func testStandaloneControlsAvailable() {
         let app = XCUIApplication()
+        app.launchArguments.append("-MLDiagnostics")
         app.launch()
         let verify = app.buttons["verifyAudioUnit"]
         XCTAssertTrue(verify.waitForExistence(timeout: 20)); verify.tap()
@@ -280,6 +289,7 @@ final class RegistrationUITests: XCTestCase {
     }
     func testNativeAUViewController() {
         let app=XCUIApplication()
+        app.launchArguments.append("-MLDiagnostics")
         app.launch()
         let verify=app.buttons["verifyAudioUnit"]
         XCTAssertTrue(verify.waitForExistence(timeout:20));verify.tap()
@@ -290,6 +300,18 @@ final class RegistrationUITests: XCTestCase {
         app.buttons["closeNativeEditor"].tap()
         XCTAssertTrue(app.staticTexts["nativeEditorStatus"].waitForExistence(timeout:10))
         XCTAssertEqual(app.staticTexts["nativeEditorStatus"].label,"PASS native AUv3 editor")
+    }
+
+    func testCommercialLaunchOpensInstrumentWithoutDiagnostics() {
+        let app=XCUIApplication()
+        app.launch()
+        XCTAssertTrue(app.buttons["standaloneStart"].waitForExistence(timeout:50))
+        XCTAssertEqual(app.staticTexts["standaloneAudioStatus"].label,"Audio arrêté")
+        app.buttons["closeStandalone"].tap()
+        XCTAssertTrue(app.buttons["launchPlay"].waitForExistence(timeout:10))
+        XCTAssertFalse(app.buttons["verifyAudioUnit"].exists)
+        app.buttons["launchPlay"].tap()
+        XCTAssertTrue(app.buttons["standaloneStart"].waitForExistence(timeout:10))
     }
 
 }
