@@ -1,4 +1,4 @@
-name: iOS v0.1.2.6 - Multi-Instance Qualification
+name: iOS v0.1.2.6 - Consolidated Qualification
 on:
   push:
     branches: ['ios/v0.1.2.5.8-daw-project-recall']
@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [multi-2, multi-4, multi-8, multi-16, persistent-state, snapshot-queue, transition-5, transition-10, realtime-presets, factory-presets, precision-16, mailbox, native-midi, host-sync, legacy-sync, device, simulator, simulator-8, simulator-fade10]
+        target: [native-regression, native-multi, device, simulator, simulator-8, simulator-fade10]
     runs-on: macos-15
     timeout-minutes: 45
     steps:
@@ -23,85 +23,91 @@ jobs:
       - name: Toolchain
         run: |
           xcodebuild -version
-          command -v xcodegen || brew install xcodegen
-          xcodegen --version
+          if [[ "$TARGET" == device || "$TARGET" == simulator* ]]; then
+            command -v xcodegen || brew install xcodegen
+            xcodegen --version
+          fi
+        env:
+          TARGET: ${{ matrix.target }}
       - name: Original calibrated DSP
         run: |
           c++ -std=c++17 -O2 -DML_CALIBRATION_PASS -I sdk/framework tests/preset_levels.cpp -o /tmp/ml-calibrate
           /tmp/ml-calibrate plugins/MiniLegend/src/preset_levels.generated.h /tmp/preset-levels.csv
       - name: Automation precision, regression and CPU measurements
-        if: startsWith(matrix.target, 'precision-')
+        if: matrix.target == 'native-regression'
         run: |
           set -o pipefail
-          Q="${TARGET#precision-}"
+          Q=16
           c++ -std=c++17 -O2 -DML_AUTOMATION_QUANTUM="$Q" -I sdk/framework ios/Engine/MiniLegendBridge.cpp ios/tests/automation.cpp -o /tmp/ml-automation
-          /tmp/ml-automation | tee "$RUNNER_TEMP/ml-build.log"
+          /tmp/ml-automation | tee -a "$RUNNER_TEMP/ml-build.log"
           c++ -std=c++17 -O2 -DML_AUTOMATION_QUANTUM="$Q" -I sdk/framework ios/Engine/MiniLegendBridge.cpp ios/tests/automation_precision.cpp -o /tmp/ml-precision
           /tmp/ml-precision | tee "$RUNNER_TEMP/automation-precision.csv"
         env:
           TARGET: ${{ matrix.target }}
       - name: Original 201 factory presets audio qualification
-        if: matrix.target == 'factory-presets'
+        if: matrix.target == 'native-regression'
         run: |
           set -o pipefail
           c++ -std=c++17 -O2 -I sdk/framework ios/Engine/MiniLegendBridge.cpp ios/tests/factory_presets.cpp -o /tmp/ml-factory
-          /tmp/ml-factory | tee "$RUNNER_TEMP/ml-build.log"
+          /tmp/ml-factory | tee -a "$RUNNER_TEMP/ml-build.log"
       - name: Acoustic transition candidate and timing matrix
-        if: startsWith(matrix.target, 'transition-')
+        if: matrix.target == 'native-regression'
         run: |
           set -o pipefail
-          MS="${TARGET#transition-}"
           c++ -std=c++17 -O2 -I sdk/framework ios/Engine/MiniLegendBridge.cpp ios/tests/preset_transition_quality.cpp -o /tmp/ml-transition
-          /tmp/ml-transition "$MS" | tee "$RUNNER_TEMP/preset-transition.csv"
+          for MS in 5 10; do
+            /tmp/ml-transition "$MS" | tee "$RUNNER_TEMP/preset-transition-$MS.csv"
+          done
         env:
           TARGET: ${{ matrix.target }}
       - name: Multi-instance serial and concurrent DSP isolation
-        if: startsWith(matrix.target, 'multi-')
+        if: matrix.target == 'native-multi'
         run: |
           set -o pipefail
-          N="${TARGET#multi-}"
           c++ -std=c++17 -O2 -pthread -I sdk/framework ios/Engine/MiniLegendBridge.cpp ios/tests/multi_instance.cpp -o /tmp/ml-multi
-          /tmp/ml-multi "$N" | tee "$RUNNER_TEMP/multi-instance.csv"
+          for N in 2 4 8 16; do
+            /tmp/ml-multi "$N" | tee "$RUNNER_TEMP/multi-instance-$N.csv"
+          done
         env:
           TARGET: ${{ matrix.target }}
       - name: Persistent sound and internal parameter roundtrip
-        if: matrix.target == 'persistent-state'
+        if: matrix.target == 'native-regression'
         run: |
           set -o pipefail
           c++ -std=c++17 -O2 -I sdk/framework ios/Engine/MiniLegendBridge.cpp ios/tests/persistent_state.cpp -o /tmp/ml-persistent
-          /tmp/ml-persistent | tee "$RUNNER_TEMP/ml-build.log"
+          /tmp/ml-persistent | tee -a "$RUNNER_TEMP/ml-build.log"
       - name: Atomic live snapshot queue stress
-        if: matrix.target == 'snapshot-queue'
+        if: matrix.target == 'native-regression'
         run: |
           set -o pipefail
           c++ -std=c++17 -O2 -pthread ios/tests/preset_requests.cpp -o /tmp/ml-snapshot
-          /tmp/ml-snapshot | tee "$RUNNER_TEMP/ml-build.log"
+          /tmp/ml-snapshot | tee -a "$RUNNER_TEMP/ml-build.log"
       - name: Live preset transition and held-note matrix
-        if: matrix.target == 'realtime-presets'
+        if: matrix.target == 'native-regression'
         run: |
           set -o pipefail
           c++ -std=c++17 -O2 -I sdk/framework ios/Engine/MiniLegendBridge.cpp ios/tests/realtime_presets.cpp -o /tmp/ml-live-presets
-          /tmp/ml-live-presets | tee "$RUNNER_TEMP/ml-build.log"
+          /tmp/ml-live-presets | tee -a "$RUNNER_TEMP/ml-build.log"
       - name: Concurrent parameter mailbox
-        if: matrix.target == 'mailbox'
+        if: matrix.target == 'native-regression'
         run: |
           set -o pipefail
           c++ -std=c++17 -O2 -pthread ios/tests/parameter_mailbox.cpp -o /tmp/ml-mailbox
-          /tmp/ml-mailbox | tee "$RUNNER_TEMP/ml-build.log"
+          /tmp/ml-mailbox | tee -a "$RUNNER_TEMP/ml-build.log"
       - name: Native MIDI regression matrix
-        if: matrix.target == 'native-midi'
+        if: matrix.target == 'native-regression'
         run: |
           set -o pipefail
           c++ -std=c++17 -O2 -I sdk/framework ios/Engine/MiniLegendBridge.cpp ios/tests/midi_realtime.cpp -o /tmp/ml-midi-test
-          /tmp/ml-midi-test | tee "$RUNNER_TEMP/ml-build.log"
+          /tmp/ml-midi-test | tee -a "$RUNNER_TEMP/ml-build.log"
       - name: Bridge host transport matrix
-        if: matrix.target == 'host-sync'
+        if: matrix.target == 'native-regression'
         run: |
           set -o pipefail
           c++ -std=c++17 -O2 -I sdk/framework ios/Engine/MiniLegendBridge.cpp ios/tests/host_transport.cpp -o /tmp/ml-host-sync
-          /tmp/ml-host-sync | tee "$RUNNER_TEMP/ml-build.log"
+          /tmp/ml-host-sync | tee -a "$RUNNER_TEMP/ml-build.log"
       - name: Original arpeggiator LFO and effect regression
-        if: matrix.target == 'legacy-sync'
+        if: matrix.target == 'native-regression'
         run: |
           set -o pipefail
           for test in arp_transport modulation_precision effects; do
@@ -115,7 +121,7 @@ jobs:
         if: matrix.target == 'device'
         run: |
           set -o pipefail
-          xcodebuild -project ios/LibertyMiniLegend.xcodeproj -scheme LibertyMiniLegend -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/ml-device" CODE_SIGNING_ALLOWED=NO build | tee "$RUNNER_TEMP/ml-build.log"
+          xcodebuild -project ios/LibertyMiniLegend.xcodeproj -scheme LibertyMiniLegend -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/ml-device" CODE_SIGNING_ALLOWED=NO build | tee -a "$RUNNER_TEMP/ml-build.log"
           APP="$RUNNER_TEMP/ml-device/Build/Products/Debug-iphoneos/LibertyMiniLegend.app"
           test -d "$APP/PlugIns/MiniLegendAU.appex"
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$APP/PlugIns/MiniLegendAU.appex/Info.plist" | grep -Fx com.apple.AudioUnit
@@ -136,7 +142,7 @@ jobs:
           MS=5
           if [ "$TARGET" = simulator-8 ]; then Q=8; fi
           if [ "$TARGET" = simulator-fade10 ]; then MS=10; fi
-          xcodebuild -project ios/LibertyMiniLegend.xcodeproj -scheme LibertyMiniLegend -configuration Debug GCC_PREPROCESSOR_DEFINITIONS='$(inherited) ML_AUTOMATION_QUANTUM='"$Q"' ML_PRESET_FADE_MS='"$MS" -destination "id=$ML_SIM" -derivedDataPath "$RUNNER_TEMP/ml-simulator" -resultBundlePath "$RUNNER_TEMP/registration.xcresult" -parallel-testing-enabled NO test | tee "$RUNNER_TEMP/ml-build.log"
+          xcodebuild -project ios/LibertyMiniLegend.xcodeproj -scheme LibertyMiniLegend -configuration Debug GCC_PREPROCESSOR_DEFINITIONS='$(inherited) ML_AUTOMATION_QUANTUM='"$Q"' ML_PRESET_FADE_MS='"$MS" -destination "id=$ML_SIM" -derivedDataPath "$RUNNER_TEMP/ml-simulator" -resultBundlePath "$RUNNER_TEMP/registration.xcresult" -parallel-testing-enabled NO test | tee -a "$RUNNER_TEMP/ml-build.log"
         env:
           TARGET: ${{ matrix.target }}
       - name: Capture simulator extension diagnostics
@@ -154,8 +160,8 @@ jobs:
           path: |
             ${{ runner.temp }}/ml-build.log
             ${{ runner.temp }}/automation-precision.csv
-            ${{ runner.temp }}/preset-transition.csv
-            ${{ runner.temp }}/multi-instance.csv
+            ${{ runner.temp }}/preset-transition-*.csv
+            ${{ runner.temp }}/multi-instance-*.csv
             ${{ runner.temp }}/LibertyMiniLegend-unsigned-device.zip
             ${{ runner.temp }}/registration.xcresult
             ${{ runner.temp }}/auv3-system.log

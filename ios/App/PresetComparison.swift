@@ -9,6 +9,12 @@ final class PresetComparison: ObservableObject {
     @Published private(set) var active: Slot = .a
     @Published private(set) var slots: [Slot: UserSound] = [:]
     var current: UserSound? { slots[active] }
+    init() {
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-MLProjectTest") && args.contains("-MLResetTestProject") {
+            UserDefaults(suiteName: "com.libertymusicsoftware.minilegend.testproject")?.removeObject(forKey: "LibertyMiniLegend.LocalProject.v1")
+        }
+    }
 
     func reset() { slots = [:]; active = .a }
 

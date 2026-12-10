@@ -61,6 +61,7 @@ struct FactoryPresetBrowser: View {
     private let panel = Color(red: 0.075, green: 0.082, blue: 0.095)
 
     private func switchComparison(_ slot: PresetComparison.Slot) {
+        searchFocused = false
         guard let base = baseNumber,
               comparison.switchTo(slot, unit: audioUnit, base: base, name: currentName),
               let sound = comparison.current else {
@@ -99,7 +100,12 @@ struct FactoryPresetBrowser: View {
                     .accessibilityIdentifier("browserCurrent")
                 HStack(spacing: 8) {
                     ForEach(PresetComparison.Slot.allCases, id: \.self) { slot in
-                        Button(slot.rawValue) { switchComparison(slot) }
+                        Button { switchComparison(slot) } label: {
+                            Text(slot.rawValue)
+                                .font(.headline)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
                             .buttonStyle(.bordered)
                             .tint(comparison.active == slot ? amber : .gray)
                             .accessibilityIdentifier("compare_\(slot.rawValue)")
@@ -183,7 +189,9 @@ struct FactoryPresetBrowser: View {
                                             currentName = sound.name
                                             baseNumber = sound.base
                                             selected = nil
-                                            selectionStatus = "Son utilisateur chargé"
+                                            if comparison.switchTo(comparison.active, unit: audioUnit, base: sound.base, name: sound.name) {
+                                                selectionStatus = "Son utilisateur chargé"
+                                            } else { selectionStatus = "Échec de mémorisation" }
                                         } else { selectionStatus = "Échec de restauration du son" }
                                     } label: {
                                         Text(sound.name).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
@@ -217,7 +225,10 @@ struct FactoryPresetBrowser: View {
                             selected = applied?.number
                             if applied?.number == preset.number {
                                 baseNumber = applied?.number
-                                selectionStatus = "Son chargé"
+                                if let base = baseNumber,
+                                   comparison.switchTo(comparison.active, unit: audioUnit, base: base, name: currentName) {
+                                    selectionStatus = "Son chargé"
+                                } else { selectionStatus = "Échec de mémorisation" }
                             } else {
                                 selectionStatus = "Sélection différée — moteur audio actif"
                             }
@@ -266,7 +277,15 @@ struct FactoryPresetBrowser: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Fermer") { dismiss() }
+                    Button("Fermer") {
+                        searchFocused = false
+                        if let base = baseNumber, !audioUnit.renderResourcesAllocated,
+                           !comparison.switchTo(comparison.active, unit: audioUnit, base: base, name: currentName) {
+                            selectionStatus = "Échec de mémorisation"
+                            return
+                        }
+                        dismiss()
+                    }
                         .accessibilityIdentifier("closePresetBrowser")
                 }
             }
@@ -305,11 +324,7 @@ struct FactoryPresetBrowser: View {
                     currentName = applied?.name ?? "Son personnalisé"
                 }
             }
-            .onDisappear {
-                if let base = baseNumber {
-                    _ = comparison.switchTo(comparison.active, unit: audioUnit, base: base, name: currentName)
-                }
-            }
+            .interactiveDismissDisabled(true)
         }
     }
 }

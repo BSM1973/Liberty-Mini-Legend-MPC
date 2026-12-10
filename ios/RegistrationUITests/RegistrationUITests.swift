@@ -186,7 +186,7 @@ final class RegistrationUITests: XCTestCase {
     }
     func testProjectABRecallAfterRelaunch() {
         let app = XCUIApplication()
-        app.launchArguments = ["-MLProjectTest"]
+        app.launchArguments = ["-MLProjectTest", "-MLResetTestProject"]
         func register() {
             app.launch()
             let verify = app.buttons["verifyAudioUnit"]
@@ -212,17 +212,26 @@ final class RegistrationUITests: XCTestCase {
             XCTAssertEqual(current.label, name)
         }
         select("Walnut Lead", 2, "02 Walnut Lead")
-        app.buttons["compare_B"].tap()
+        let b = app.buttons["compare_B"]
+        XCTAssertTrue(b.waitForExistence(timeout: 10))
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true AND enabled == true"), object: b)], timeout: 10), .completed)
+        b.tap()
+        let active = app.staticTexts["compareActive"]
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Mémoire B"), object: active)], timeout: 10), .completed, active.label)
+        XCTAssertEqual(app.staticTexts["presetSelectionStatus"].label, "Mémoire B chargée")
         select("Copper Funk", 3, "03 Copper Funk")
+        XCTAssertEqual(active.label, "Mémoire B")
         app.buttons["closePresetBrowser"].tap()
         app.buttons["saveLocalProject"].tap()
         XCTAssertEqual(app.staticTexts["projectStatus"].label, "Projet enregistré")
         app.terminate()
+        app.launchArguments = ["-MLProjectTest"]
         register()
         app.buttons["restoreLocalProject"].tap()
         XCTAssertEqual(app.staticTexts["projectStatus"].label, "Projet restauré")
         app.buttons["openPresetBrowser"].tap()
-        XCTAssertEqual(app.staticTexts["compareActive"].label, "Mémoire B")
+        XCTAssertTrue(current.waitForExistence(timeout: 15))
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Mémoire B"), object: app.staticTexts["compareActive"])], timeout: 10), .completed)
         XCTAssertEqual(current.label, "03 Copper Funk")
         app.buttons["compare_A"].tap()
         XCTAssertEqual(current.label, "02 Walnut Lead")
