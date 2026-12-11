@@ -48,3 +48,9 @@ for bundle in (app, ext):
     assert reasons["NSPrivacyAccessedAPICategoryUserDefaults"] == ["CA92.1"]
 print("PASS privacy manifest resources in app and AUv3")
 print("Source declarations only; final SDK/privacy report audit remains required.")
+
+# Confirm asset compilation in the actual app, not merely the source catalog.
+assert (app / "Assets.car").is_file(), "Missing compiled app icon assets"
+icons = a.get("CFBundleIcons", {}).get("CFBundlePrimaryIcon", {})
+assert icons.get("CFBundleIconName") == "AppIcon" or icons.get("CFBundleIconFiles"), "Missing primary app icon metadata"
+print("PASS compiled app icon")

@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         target: [native-regression, native-multi, device, simulator, simulator-8, simulator-fade10, simulator-ipad]
-    runs-on: macos-15
+    runs-on: ${{ (matrix.target == 'device' || startsWith(matrix.target, 'simulator')) && 'macos-26' || 'macos-15' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -25,6 +25,10 @@ jobs:
         run: |
           xcodebuild -version
           if [[ "$TARGET" == device || "$TARGET" == simulator* ]]; then
+            VERSION="$(xcodebuild -version | awk 'NR==1 {print $2}')"
+            SDK="$(xcrun --sdk iphoneos --show-sdk-version)"
+            test "${VERSION%%.*}" -ge 26
+            test "${SDK%%.*}" -ge 26
             command -v xcodegen || brew install xcodegen
             xcodegen --version
           fi
@@ -157,7 +161,9 @@ jobs:
           done
       - name: Generate Xcode project
         if: matrix.target == 'device' || startsWith(matrix.target, 'simulator')
-        run: cd ios && xcodegen generate
+        run: |
+          xcrun swift ios/scripts/generate_app_icon.swift ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          cd ios && xcodegen generate
       - name: Build unsigned Release device app and embedded AUv3
         if: matrix.target == 'device'
         run: |
