@@ -135,7 +135,14 @@ final class RegistrationUITests: XCTestCase {
         XCTAssertTrue(alert.waitForExistence(timeout: 10))
         alert.textFields.firstMatch.typeText("CI Walnut Custom")
         alert.buttons["Enregistrer"].tap()
-        XCTAssertEqual(app.staticTexts["presetCount"].label, "1 sons utilisateur")
+        let saved = app.staticTexts["presetSelectionStatus"]
+        let count = app.staticTexts["presetCount"]
+        let savedPredicate = XCTNSPredicateExpectation(predicate: NSPredicate(format:"label == %@", "Son utilisateur enregistré"), object:saved)
+        XCTAssertEqual(XCTWaiter.wait(for:[savedPredicate],timeout:10),.completed,saved.label)
+        let countPredicate = XCTNSPredicateExpectation(predicate:NSPredicate(format:"label == %@", "1 sons utilisateur"),object:count)
+        XCTAssertEqual(XCTWaiter.wait(for:[countPredicate],timeout:10),.completed,count.label)
+        XCTAssertEqual(count.label,"1 sons utilisateur")
+        XCTAssertTrue(app.buttons["userPreset_CI Walnut Custom"].waitForExistence(timeout:10))
         app.terminate()
         openBrowser(reset: false)
         app.buttons["favoritesMode"].tap()

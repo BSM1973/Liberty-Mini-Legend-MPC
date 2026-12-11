@@ -301,7 +301,15 @@ struct FactoryPresetBrowser: View {
                        let sound = PresetLibrary.captureSound(audioUnit, name: newName.trimmingCharacters(in: .whitespacesAndNewlines)),
                        sound.base == base,
                        library.save(name: newName, base: base, parameters: sound.parameters, internalValues: sound.internalValues) {
-                        showUsers = true; query = ""; selectionStatus = "Son utilisateur enregistré"
+                        // One consistent browser state after a successful save.
+                        // Leave the factory/favorites filter, clear the search,
+                        // and publish the confirmation after switching modes.
+                        searchFocused = false
+                        favoritesOnly = false
+                        family = .all
+                        query = ""
+                        showUsers = true
+                        selectionStatus = "Son utilisateur enregistré"
                     } else { selectionStatus = "Échec de sauvegarde" }
                 }
                 Button("Annuler", role: .cancel) {}
