@@ -168,8 +168,8 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$APP/PlugIns/MiniLegendAU.appex/Info.plist" | grep -Fx com.apple.AudioUnit-UI
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionAttributes:AudioComponents:0:type' "$APP/PlugIns/MiniLegendAU.appex/Info.plist" | grep -Fx aumu
           python3 ios/tests/release_bundle.py "$APP" | tee -a "$RUNNER_TEMP/ml-build.log"
-          lipo -verify_arch arm64 "$APP/LibertyMiniLegend"
-          lipo -verify_arch arm64 "$APP/PlugIns/MiniLegendAU.appex/MiniLegendAU"
+          xcrun lipo "$APP/LibertyMiniLegend" -verify_arch arm64
+          xcrun lipo "$APP/PlugIns/MiniLegendAU.appex/MiniLegendAU" -verify_arch arm64
           echo "PASS Release ARM64 application and extension architecture" | tee -a "$RUNNER_TEMP/ml-build.log"
       - name: Choose iPhone or iPad simulator
         if: startsWith(matrix.target, 'simulator')
