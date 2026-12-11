@@ -5,6 +5,7 @@
 #include "../Engine/ParameterMailbox.h"
 #include "../Engine/PresetTransition.h"
 #include "../Engine/PresetRequests.h"
+#include "../Engine/StatePublication.h"
 #ifndef ML_PRESET_FADE_MS
 #define ML_PRESET_FADE_MS 5
 #endif
@@ -24,13 +25,13 @@ struct State {
     mlauto::Timeline automation{unsigned(ml_parameter_count(engine))};
     mlauto::ParameterMailbox mailbox{unsigned(ml_parameter_count(engine))};
     std::vector<unsigned> exposed, persistent, internal;
-    std::vector<float> captureScratch=std::vector<float>(unsigned(ml_parameter_count(engine)),0.f);
+    mlpreset::StatePublication publication{unsigned(ml_parameter_count(engine))};
     std::vector<float> captureCache=std::vector<float>(unsigned(ml_parameter_count(engine)),0.f);
     int capturedBase=0;
     mlpreset::Requests publications{unsigned(ml_parameter_count(engine))};
-    void publishState() noexcept {
-        for(unsigned i:persistent)captureScratch[i]=ml_get_normalized(engine,int(i));
-        publications.submit(basePreset.load(std::memory_order_acquire),captureScratch.data());
+    void publishState(bool publishMailbox=true) noexcept {
+        publication.publish(basePreset.load(std::memory_order_acquire),persistent,exposed,
+            [&](unsigned i){return ml_get_normalized(engine,int(i));},mailbox,publications,publishMailbox);
     }
     std::mutex lifecycle;
     std::atomic<int> selected{-1};
@@ -303,6 +304,7 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
         s.maxFrames=n;s.rate=_output.format.sampleRate;s.recoverMidi=false;s.automation.clear();
         s.transition.prepare(s.rate,ML_PRESET_FADE_MS);
         s.publications.discard();
+        s.publication.invalidate();
         s.mailbox.drain([&](unsigned i,float v){ml_set_normalized(s.engine,int(i),v);s.selected.store(-1,std::memory_order_release);});
         s.publishState();
         s.musical=self.musicalContextBlock;s.transport=self.transportStateBlock;
@@ -459,7 +461,6 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
         }
         if(!render(cursor,int(frames),count))return reject();
         s.transition.process(l,r,int(frames),s.requests.waiting());
-        for(unsigned i:s.exposed)s.mailbox.publish(i,ml_get_normalized(s.engine,int(i)));
         s.publishState();
         if(flags)*flags&=~kAudioUnitRenderAction_OutputIsSilence;
         return noErr;

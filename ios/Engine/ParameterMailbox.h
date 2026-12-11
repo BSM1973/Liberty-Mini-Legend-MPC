@@ -35,7 +35,10 @@ public:
     void publish(unsigned i,float v) noexcept {
         if(i>=count)return;
         auto old=slots[i].load(std::memory_order_acquire);
-        if(!(old&dirty))slots[i].compare_exchange_strong(old,bits(v),std::memory_order_acq_rel);
+        const auto next=bits(v);
+        // An identical clean value needs no cache-line-invalidating RMW.
+        // A concurrent request still wins: changed values use the same CAS.
+        if(!(old&dirty)&&old!=next)slots[i].compare_exchange_strong(old,next,std::memory_order_acq_rel);
     }
     template<class Apply> void drain(Apply&& apply) noexcept {
         for(unsigned i=0;i<count;++i){float v;if(consume(i,v))apply(i,v);}

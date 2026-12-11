@@ -99,6 +99,12 @@ jobs:
           set -o pipefail
           c++ -std=c++17 -O2 -I sdk/framework ios/Engine/MiniLegendBridge.cpp ios/tests/realtime_presets.cpp -o /tmp/ml-live-presets
           /tmp/ml-live-presets | tee -a "$RUNNER_TEMP/ml-build.log"
+      - name: Low latency state publication comparison
+        if: matrix.target == 'native-regression'
+        run: |
+          set -o pipefail
+          c++ -std=c++17 -O2 -I sdk/framework ios/Engine/MiniLegendBridge.cpp ios/tests/state_publication.cpp -o /tmp/ml-publication
+          /tmp/ml-publication | tee "$RUNNER_TEMP/state-publication.csv"
       - name: Concurrent parameter mailbox
         if: matrix.target == 'native-regression'
         run: |
@@ -193,6 +199,7 @@ jobs:
           path: |
             ${{ runner.temp }}/ml-build.log
             ${{ runner.temp }}/automation-precision-*.csv
+            ${{ runner.temp }}/state-publication.csv
             ${{ runner.temp }}/preset-transition-*.csv
             ${{ runner.temp }}/multi-instance-*.csv
             ${{ runner.temp }}/LibertyMiniLegend-unsigned-device.zip
