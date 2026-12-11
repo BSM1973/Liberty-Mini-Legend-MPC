@@ -287,7 +287,7 @@ struct RegistrationView: View {
         }
         engine.attach(unit)
         engine.connect(unit, to: engine.mainMixerNode, format: format)
-        defer { engine.stop(); engine.disableManualRenderingMode(); engine.detach(unit) }
+        defer { engine.stop(); engine.disableManualRenderingMode(); engine.detach(unit); if unit.auAudioUnit.renderResourcesAllocated { unit.auAudioUnit.deallocateRenderResources() } }
         do {
             try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 512)
             try engine.start()
@@ -372,7 +372,7 @@ struct RegistrationView: View {
               else { return "FAIL automation format" }
         engine.attach(unit)
         engine.connect(unit, to: engine.mainMixerNode, format: format)
-        defer { engine.stop(); engine.disableManualRenderingMode(); engine.detach(unit) }
+        defer { engine.stop(); engine.disableManualRenderingMode(); engine.detach(unit); if unit.auAudioUnit.renderResourcesAllocated { unit.auAudioUnit.deallocateRenderResources() } }
         do {
             try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 512)
             try engine.start()
@@ -462,7 +462,7 @@ struct RegistrationView: View {
             let values = params.map { $0.value }
             guard values.allSatisfy({ $0.isFinite && $0 >= 0 && $0 <= 1 }),
                   signatures.insert(values.map { $0.bitPattern }).inserted else {
-                presetStatus = "FAIL preset values \(preset.number)"; return
+                presetStatus = "FAIL preset values \(preset.number) allocated=\(au.renderResourcesAllocated) unique=\(signatures.count)"; return
             }
         }
         au.currentPreset = presets[0]
@@ -505,7 +505,7 @@ struct RegistrationView: View {
             presetStatus = "FAIL document serialization"; busy = false; return
         }
         let desc = au.componentDescription
-        AVAudioUnit.instantiate(with: desc, options: [.loadOutOfProcess]) { fresh, error in
+        AVAudioUnit.instantiate(with: desc, options: desc.componentSubType == Self.localDescription.componentSubType ? [] : [.loadOutOfProcess]) { fresh, error in
             DispatchQueue.main.async {
                 defer { busy = false }
                 guard let fresh = fresh, error == nil else {
@@ -563,7 +563,7 @@ struct RegistrationView: View {
               else { return "FAIL live preset format" }
         engine.attach(unit)
         engine.connect(unit, to: engine.mainMixerNode, format: format)
-        defer { engine.stop(); engine.disableManualRenderingMode(); engine.detach(unit) }
+        defer { engine.stop(); engine.disableManualRenderingMode(); engine.detach(unit); if unit.auAudioUnit.renderResourcesAllocated { unit.auAudioUnit.deallocateRenderResources() } }
         do {
             try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 128)
             try engine.start()

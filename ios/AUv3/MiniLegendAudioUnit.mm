@@ -19,6 +19,8 @@
 #include <vector>
 
 namespace {
+// Suppress only synchronous cache publication callbacks on this control thread.
+thread_local const void* publishingParameterCache = nullptr;
 struct State {
     MLInstrument* engine=ml_create();
     std::array<MLMidi,1024> midi{}, segmentMidi{};
@@ -135,7 +137,7 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
     _tree=[AUParameterTree createTreeWithChildren:params];
     state->applyPreset(0);
     _tree.implementorValueObserver=^(AUParameter* p,AUValue v){
-        if(state->mailbox.request(unsigned(p.address),v))state->selected.store(-1,std::memory_order_release);
+        if(publishingParameterCache != state.get() && state->mailbox.request(unsigned(p.address),v))state->selected.store(-1,std::memory_order_release);
     };
     _tree.implementorValueProvider=^AUValue(AUParameter* p){
         return state->mailbox.get(unsigned(p.address));
@@ -162,6 +164,13 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
     if(index<0||index>=int(_factoryPresets.count))return nil;
     return _factoryPresets[NSUInteger(index)];
 }
+- (void)refreshLocalParameterCache {
+    if(self.componentDescription.componentSubType!=0x4c4d6c53u)return;
+    const void* previous=publishingParameterCache;
+    publishingParameterCache=_state.get();
+    for(AUParameter* p in _tree.allParameters)p.value=_state->mailbox.get(unsigned(p.address));
+    publishingParameterCache=previous;
+}
 - (void)setCurrentPreset:(AUAudioUnitPreset*)preset {
     if(!preset||preset.number<0||preset.number>=NSInteger(_factoryPresets.count))return;
     auto& s=*_state;
@@ -169,6 +178,7 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
     // Control thread publishes only an index when resources are allocated.
     if(s.maxFrames){s.requests.submit(int(preset.number));return;}
     s.requests.discard();s.applyPreset(int(preset.number));
+    [self refreshLocalParameterCache];
 }
 // Version 2 saves a coherent completed render-block snapshot, including
 // internal sound engine preferences. Version 1 remains accepted.
@@ -278,6 +288,7 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
         if(!s.requests.submit(base,snapshot.data()))return;
     }else{
         s.requests.discard();s.applyPreset(base,snapshot.data());
+        [self refreshLocalParameterCache];
     }
     if(document)_documentAB=validatedAB;
 }
