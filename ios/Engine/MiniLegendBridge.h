@@ -23,6 +23,9 @@ int ml_parameter_automatable(const MLInstrument*, int index);
 /* Sound and project settings, excluding meters, transient triggers and browser UI. */
 int ml_parameter_persistent(const MLInstrument*, int index);
 int ml_parameter_continuous(const MLInstrument*, int index);
+/* Control/UI thread only. Formats the original SDK plain value and unit.
+   Returns 1 on success, 0 on invalid input or insufficient capacity. */
+int ml_parameter_display(const MLInstrument*, int index, float normalized, char* output, int capacity);
 float ml_get_normalized(const MLInstrument*, int index);
 int ml_set_normalized(MLInstrument*, int index, float value);
 int ml_program_count(const MLInstrument*);

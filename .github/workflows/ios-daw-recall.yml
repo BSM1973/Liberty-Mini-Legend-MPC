@@ -75,6 +75,12 @@ jobs:
           done
         env:
           TARGET: ${{ matrix.target }}
+      - name: Original parameter unit and display audit
+        if: matrix.target == 'native-regression'
+        run: |
+          set -o pipefail
+          c++ -std=c++17 -O2 -I sdk/framework ios/Engine/MiniLegendBridge.cpp ios/tests/parameter_display.cpp -o /tmp/ml-param-display
+          /tmp/ml-param-display | tee -a "$RUNNER_TEMP/ml-build.log"
       - name: Persistent sound and internal parameter roundtrip
         if: matrix.target == 'native-regression'
         run: |

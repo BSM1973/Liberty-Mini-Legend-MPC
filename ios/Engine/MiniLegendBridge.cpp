@@ -3,6 +3,7 @@
 #define MINI_LEGEND_EMBEDDED
 #include "../../plugins/MiniLegend/src/MiniLegend.cpp"
 #include <new>
+#include <cstring>
 struct MLInstrument {
     MiniLegend synth;
     std::array<mpc::MidiEvent,1024> midi{};
@@ -31,6 +32,19 @@ int ml_parameter_persistent(const MLInstrument* s,int i){
 }
 int ml_parameter_continuous(const MLInstrument* s,int i){
     return valid(s,i)&&s->synth.param(i).automatable&&s->synth.param(i).kind==mpc::Param::Kind::Float;
+}
+int ml_parameter_display(const MLInstrument* s,int i,float normalized,char* output,int capacity){
+    if(!output||capacity<1)return 0;
+    output[0]='\0';
+    if(!valid(s,i)||!std::isfinite(normalized)||normalized<0||normalized>1)return 0;
+    try {
+        const auto& p=s->synth.param(i);
+        auto text=p.display(p.toPlain(normalized));
+        if(!p.unit.empty()){text+=" ";text+=p.unit;}
+        if(text.size()>=size_t(capacity))return 0;
+        std::memcpy(output,text.c_str(),text.size()+1);
+        return 1;
+    } catch(...) {return 0;}
 }
 float ml_get_normalized(const MLInstrument* s,int i){return valid(s,i)?s->synth.getNormalised(i):0;}
 int ml_set_normalized(MLInstrument* s,int i,float v){

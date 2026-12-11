@@ -139,6 +139,17 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
     _tree.implementorValueProvider=^AUValue(AUParameter* p){
         return state->mailbox.get(unsigned(p.address));
     };
+    // SDK metadata is immutable after construction. Formatting is a
+    // control/UI callback, never invoked from the render implementation.
+    _tree.implementorStringFromValueCallback=^NSString*(AUParameter* p,const AUValue* supplied){
+        const AUValue v=supplied?*supplied:state->mailbox.get(unsigned(p.address));
+        char text[256];
+        if(ml_parameter_display(state->engine,int(p.address),v,text,int(sizeof(text)))){
+            NSString* result=[NSString stringWithUTF8String:text];
+            if(result)return result;
+        }
+        return [NSString stringWithFormat:@"%.2f",double(v)];
+    };
     return self;
 }
 - (AUAudioUnitBusArray*)inputBusses{return _inputs;}

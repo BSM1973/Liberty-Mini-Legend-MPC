@@ -19,9 +19,13 @@ struct VintageKnob: View {
     let name: String
     @Binding var value: Double
     var editingChanged: (Bool)->Void = { _ in }
+    var displayValue: ((Double)->String)? = nil
     @State private var origin: Double?
     private var normalized: Double { min(1,max(0,value.isFinite ? value : 0)) }
     private func adjust(_ next: Double) { value=min(1,max(0,next)) }
+    private var readout: String {
+        displayValue?(normalized) ?? String(format:"%03d %%",Int((normalized*100).rounded()))
+    }
     var body: some View {
         VStack(spacing:4) {
             ZStack {
@@ -51,13 +55,13 @@ struct VintageKnob: View {
                     adjust((origin ?? normalized) + Double(-gesture.translation.height + gesture.translation.width*0.25)/180)
                 }
                 .onEnded { _ in origin=nil;editingChanged(false) })
-            Text(String(format:"%03d %%",Int((normalized*100).rounded())))
+            Text(readout).lineLimit(1).minimumScaleFactor(0.65)
                 .font(.system(.caption,design:.monospaced).weight(.medium))
                 .foregroundStyle(VintageTheme.amber)
         }.onDisappear { if origin != nil { origin=nil;editingChanged(false) } }
          .accessibilityElement(children:.ignore)
          .accessibilityLabel(name)
-         .accessibilityValue("\(Int((normalized*100).rounded())) pour cent")
+         .accessibilityValue(readout)
          .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: adjust(normalized+0.01)

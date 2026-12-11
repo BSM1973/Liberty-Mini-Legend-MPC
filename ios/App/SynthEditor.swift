@@ -155,6 +155,9 @@ struct SynthEditor: View {
                 VintageKnob(name:p.displayName,value:Binding(get:{Double(values[id] ?? p.value)},set:{write(p,Float($0))}),editingChanged:{ editing in
                     if editing { activeKnob=id }
                     else if activeKnob==id { activeKnob=nil }
+                },displayValue:{ normalized in
+                    var value=AUValue(normalized)
+                    return p.string(fromValue:&value)
                 })
             }
         }.frame(maxWidth:.infinity,minHeight:112,alignment:.top).vintagePanel().accessibilityIdentifier("synthParam_\(id)")
@@ -169,7 +172,20 @@ struct SynthEditor: View {
             } else if id.hasPrefix("arp") {
                 Toggle("Actif",isOn:Binding(get:{(internalValues[id] ?? 0)>=0.5},set:{internalValues[id]=$0 ? 1:0;dirtyInternal=true})).font(.caption).tint(amber)
             } else {
-                VintageKnob(name:internalNames[id] ?? id,value:Binding(get:{Double(internalValues[id] ?? 0)},set:{internalValues[id]=Float($0);dirtyInternal=true}))
+                VintageKnob(name:internalNames[id] ?? id,value:Binding(get:{Double(internalValues[id] ?? 0)},set:{internalValues[id]=Float($0);dirtyInternal=true}),displayValue:{ normalized in
+                    // These nonautomatable ranges are defined in the original
+                    // MPC parameter registration, not in the host AU tree.
+                    let range: (Double,Double,String)
+                    switch id {
+                    case "outputtrim": range=(-9,9,"dB")
+                    case "tolerance1","tolerance2","tolerance3": range=(-20,20,"ct")
+                    case "analogage": range=(0,100,"%")
+                    case "heatdepth": range=(0,15,"ct")
+                    case "wanderdepth": range=(0,5,"ct")
+                    default: return String(format:"%.0f %%",normalized*100)
+                    }
+                    return String(format:"%.1f %@",range.0+(range.1-range.0)*normalized,range.2)
+                })
             }
         }.frame(maxWidth:.infinity,minHeight:112,alignment:.top).vintagePanel()
     }
