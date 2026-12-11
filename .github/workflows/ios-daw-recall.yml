@@ -1,4 +1,4 @@
-name: iOS - Feature Freeze Qualification
+name: iOS - Release Candidate Qualification
 on:
   push:
     branches: ['ios/v0.1.2.5.8-daw-project-recall']
@@ -158,16 +158,19 @@ jobs:
       - name: Generate Xcode project
         if: matrix.target == 'device' || startsWith(matrix.target, 'simulator')
         run: cd ios && xcodegen generate
-      - name: Build unsigned device app and embedded AUv3
+      - name: Build unsigned Release device app and embedded AUv3
         if: matrix.target == 'device'
         run: |
           set -o pipefail
-          xcodebuild -project ios/LibertyMiniLegend.xcodeproj -scheme LibertyMiniLegend -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/ml-device" CODE_SIGNING_ALLOWED=NO build | tee -a "$RUNNER_TEMP/ml-build.log"
-          APP="$RUNNER_TEMP/ml-device/Build/Products/Debug-iphoneos/LibertyMiniLegend.app"
+          xcodebuild -project ios/LibertyMiniLegend.xcodeproj -scheme LibertyMiniLegend -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/ml-device" CODE_SIGNING_ALLOWED=NO build | tee -a "$RUNNER_TEMP/ml-build.log"
+          APP="$RUNNER_TEMP/ml-device/Build/Products/Release-iphoneos/LibertyMiniLegend.app"
           test -d "$APP/PlugIns/MiniLegendAU.appex"
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$APP/PlugIns/MiniLegendAU.appex/Info.plist" | grep -Fx com.apple.AudioUnit-UI
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionAttributes:AudioComponents:0:type' "$APP/PlugIns/MiniLegendAU.appex/Info.plist" | grep -Fx aumu
-          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/LibertyMiniLegend-unsigned-device.zip"
+          python3 ios/tests/release_bundle.py "$APP" | tee -a "$RUNNER_TEMP/ml-build.log"
+          lipo -verify_arch arm64 "$APP/LibertyMiniLegend"
+          lipo -verify_arch arm64 "$APP/PlugIns/MiniLegendAU.appex/MiniLegendAU"
+          echo "PASS Release ARM64 application and extension architecture" | tee -a "$RUNNER_TEMP/ml-build.log"
       - name: Choose iPhone or iPad simulator
         if: startsWith(matrix.target, 'simulator')
         run: |
@@ -187,7 +190,7 @@ jobs:
           MS=5
           if [ "$TARGET" = simulator-8 ]; then Q=8; fi
           if [ "$TARGET" = simulator-fade10 ]; then MS=10; fi
-          xcodebuild -project ios/LibertyMiniLegend.xcodeproj -scheme LibertyMiniLegend -configuration Debug GCC_PREPROCESSOR_DEFINITIONS='$(inherited) ML_AUTOMATION_QUANTUM='"$Q"' ML_PRESET_FADE_MS='"$MS" -destination "id=$ML_SIM" -derivedDataPath "$RUNNER_TEMP/ml-simulator" -resultBundlePath "$RUNNER_TEMP/registration.xcresult" -parallel-testing-enabled NO test | tee -a "$RUNNER_TEMP/ml-build.log"
+          xcodebuild -project ios/LibertyMiniLegend.xcodeproj -scheme LibertyMiniLegend -configuration Release GCC_PREPROCESSOR_DEFINITIONS='$(inherited) ML_AUTOMATION_QUANTUM='"$Q"' ML_PRESET_FADE_MS='"$MS" -destination "id=$ML_SIM" -derivedDataPath "$RUNNER_TEMP/ml-simulator" -resultBundlePath "$RUNNER_TEMP/registration.xcresult" -parallel-testing-enabled NO test | tee -a "$RUNNER_TEMP/ml-build.log"
         env:
           TARGET: ${{ matrix.target }}
       - name: Capture simulator extension diagnostics
@@ -209,7 +212,6 @@ jobs:
             ${{ runner.temp }}/final-endurance.csv
             ${{ runner.temp }}/preset-transition-*.csv
             ${{ runner.temp }}/multi-instance-*.csv
-            ${{ runner.temp }}/LibertyMiniLegend-unsigned-device.zip
             ${{ runner.temp }}/registration.xcresult
             ${{ runner.temp }}/auv3-system.log
             ${{ runner.temp }}/auv3-crashes
