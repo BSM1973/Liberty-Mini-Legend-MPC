@@ -35,3 +35,16 @@ for path in ("App/SharedPresets.entitlements", "AUv3/SharedPresets.entitlements"
     assert ent["com.apple.security.application-groups"] == ["group.com.libertymusicsoftware.minilegend"]
 print("PASS Release bundle: identities, versions, device families, minimum OS, AU registration, matching source app group entitlements")
 print("Provisioning, signed entitlements and installability NOT validated.")
+
+# Each target uses its own UserDefaults domain. App-group preset data is
+# stored in the shared file, not a shared UserDefaults suite.
+for bundle in (app, ext):
+    manifest = load(bundle / "PrivacyInfo.xcprivacy")
+    assert manifest["NSPrivacyTracking"] is False
+    assert manifest["NSPrivacyTrackingDomains"] == []
+    assert manifest["NSPrivacyCollectedDataTypes"] == []
+    reasons = {entry["NSPrivacyAccessedAPIType"]: entry["NSPrivacyAccessedAPITypeReasons"]
+               for entry in manifest["NSPrivacyAccessedAPITypes"]}
+    assert reasons["NSPrivacyAccessedAPICategoryUserDefaults"] == ["CA92.1"]
+print("PASS privacy manifest resources in app and AUv3")
+print("Source declarations only; final SDK/privacy report audit remains required.")

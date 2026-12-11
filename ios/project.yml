@@ -16,6 +16,10 @@ targets:
     platform: iOS
     sources:
       - path: App
+        excludes:
+          - PrivacyInfo.xcprivacy
+      - path: App/PrivacyInfo.xcprivacy
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.libertymusicsoftware.minilegend
@@ -39,6 +43,9 @@ targets:
         excludes:
           - README.md
           - Info.plist
+          - PrivacyInfo.xcprivacy
+      - path: AUv3/PrivacyInfo.xcprivacy
+        buildPhase: resources
       - path: Engine
       - path: App/SynthEditor.swift
       - path: App/VintageControls.swift
