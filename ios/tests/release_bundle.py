@@ -54,3 +54,10 @@ assert (app / "Assets.car").is_file(), "Missing compiled app icon assets"
 icons = a.get("CFBundleIcons", {}).get("CFBundlePrimaryIcon", {})
 assert icons.get("CFBundleIconName") == "AppIcon" or icons.get("CFBundleIconFiles"), "Missing primary app icon metadata"
 print("PASS compiled app icon")
+
+# Apple upload validation 90474: require real arrays in the built plist.
+orientations = {"UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown",
+                "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"}
+for key in ("UISupportedInterfaceOrientations", "UISupportedInterfaceOrientations~ipad"):
+    assert isinstance(a.get(key), list) and set(a[key]) == orientations, "Missing iPad multitasking orientations: " + key
+print("PASS iPhone/iPad orientations (Apple upload preflight 90474)")
