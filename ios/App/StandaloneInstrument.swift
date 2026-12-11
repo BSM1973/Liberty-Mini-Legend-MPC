@@ -3,8 +3,8 @@ import SwiftUI
 import AVFoundation
 import AudioToolbox
 
-// One containing-app host, using the same installed AUv3 as external DAWs.
-// All control calls originate on the UI thread; the extension owns DSP.
+// The standalone host can use the process-local engine, sharing the same
+// Audio Unit implementation as the separately installed AUv3 extension.
 final class StandaloneInstrument: ObservableObject {
     let unit: AVAudioUnit
     private var engine: AVAudioEngine?

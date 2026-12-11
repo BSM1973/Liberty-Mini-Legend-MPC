@@ -27,9 +27,23 @@ struct RegistrationView: View {
     @StateObject private var comparison = PresetComparison()
     @State private var initialLaunchHandled = false
     @State private var showDiagnostics = false
-    private var diagnosticMode: Bool {
-        showDiagnostics || ProcessInfo.processInfo.arguments.contains("-MLDiagnostics")
+    private var localTestMode: Bool {
+        ProcessInfo.processInfo.arguments.contains("-MLLocalEngineDiagnostics")
     }
+    private var diagnosticMode: Bool {
+        showDiagnostics || localTestMode || ProcessInfo.processInfo.arguments.contains("-MLDiagnostics")
+    }
+    // A private, process-local component ID keeps the external AUv3 identity
+    // unshadowed, so discovery tests still exercise the installed extension.
+    private static let localDescription = AudioComponentDescription(
+        componentType: kAudioUnitType_MusicDevice, componentSubType: 0x4c4d6c53,
+        componentManufacturer: 0x4c624d53, componentFlags: 0, componentFlagsMask: 0)
+    private static let localRegistration: Bool = {
+        guard let cls = NSClassFromString("MiniLegendAudioUnit") as? AUAudioUnit.Type else { return false }
+        AUAudioUnit.registerSubclass(cls, as: localDescription,
+            name: "Liberty Music Software: Mini Legend Standalone", version: 258)
+        return true
+    }()
     private var launchPanel: some View {
         VStack(spacing:18) {
             Spacer()
@@ -59,13 +73,13 @@ struct RegistrationView: View {
                 Text(projectStatus).font(.caption)
             }
             Spacer()
-            Button("Diagnostics") { showDiagnostics=true }.font(.caption).buttonStyle(.bordered).disabled(busy)
+            Button("Diagnostics") { showDiagnostics=true; instrument=nil; status="Non testé"; comparison.reset() }.font(.caption).buttonStyle(.bordered).disabled(busy)
         }.padding(24).frame(maxWidth:.infinity,maxHeight:.infinity).background(VintageTheme.metal).preferredColorScheme(.dark)
     }
     private var diagnosticsPanel: some View {
         VStack(spacing: 12) {
             Text("LIBERTY MINI LEGEND").font(.title2.bold())
-            Text("iOS AUv3 — registration diagnostic")
+            Text(localTestMode ? "Moteur autonome — diagnostic" : "iOS AUv3 — registration diagnostic")
             Text(status).accessibilityIdentifier("registrationStatus")
             Button("Verify Audio Unit") { verify() }
                 .accessibilityIdentifier("verifyAudioUnit")
@@ -108,7 +122,7 @@ struct RegistrationView: View {
                 Text(nativeEditorStatus).font(.caption).accessibilityIdentifier("nativeEditorStatus")
             }
             if showDiagnostics {
-                Button("Retour à l’instrument") { showDiagnostics=false }
+                Button("Retour à l’instrument") { showDiagnostics=false; verify() }
                     .buttonStyle(.bordered).disabled(busy)
             }
         }.padding()
@@ -168,24 +182,27 @@ struct RegistrationView: View {
         busy = true
         status = "Searching"
         instrument = nil
-        registrationAttempt(1)
+        registrationAttempt(1, local: !diagnosticMode || localTestMode)
     }
 
     // Some simulator launches have failed to deliver the asynchronous AU
     // completion. Do not treat a timeout as a successful registration.
     // One bounded retry uses the same out-of-process component and checks.
-    private func registrationAttempt(_ attempt: Int) {
+    private func registrationAttempt(_ attempt: Int, local: Bool) {
         let token = UUID()
         registrationToken = token
-        let desc = AudioComponentDescription(componentType: kAudioUnitType_MusicDevice,
+        let desc = local ? Self.localDescription : AudioComponentDescription(componentType: kAudioUnitType_MusicDevice,
             componentSubType: 0x4c4d6c67, componentManufacturer: 0x4c624d53,
             componentFlags: 0, componentFlagsMask: 0)
+        if local && !Self.localRegistration {
+            status = "FAIL moteur autonome non lié"; busy = false; return
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 18) {
             guard busy, registrationToken == token else { return }
             NSLog("MiniLegend registration attempt %d timed out", attempt)
             if attempt == 1 {
-                status = "Retrying AUv3"
-                registrationAttempt(2)
+                status = local ? "Relance du moteur autonome" : "Retrying AUv3"
+                registrationAttempt(2, local: local)
             } else {
                 registrationToken = UUID()
                 status = "FAIL instantiate: no callback after two attempts"
@@ -195,23 +212,36 @@ struct RegistrationView: View {
         // Keep discovery and host property queries off the UI thread so the
         // deadline can fire even if a system IPC request stalls.
         DispatchQueue.global(qos: .userInitiated).async {
-            let components = AVAudioUnitComponentManager.shared().components(matching: desc)
-            guard components.count == 1 else {
-                DispatchQueue.main.async {
-                    guard registrationToken == token, busy else { return }
-                    registrationToken = UUID()
-                    status = "FAIL discovery: \(components.count)"
-                    busy = false
+            if !local {
+                let components = AVAudioUnitComponentManager.shared().components(matching: desc)
+                guard components.count == 1 else {
+                    DispatchQueue.main.async {
+                        guard registrationToken == token, busy else { return }
+                        registrationToken = UUID()
+                        if attempt == 1 {
+                            status = "Recherche AUv3…"
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                                guard busy else { return }
+                                registrationAttempt(2, local: false)
+                            }
+                        } else {
+                            status = "FAIL discovery: \(components.count)"
+                            busy = false
+                        }
+                    }
+                    return
                 }
-                return
             }
-            AVAudioUnit.instantiate(with: desc, options: [.loadOutOfProcess]) { unit, error in
+            // Local registration is resolved by AudioToolbox, not the extension
+            // discovery cache. No request to load an iOS extension in-process.
+            AVAudioUnit.instantiate(with: desc, options: local ? [] : [.loadOutOfProcess]) { unit, error in
                 var failure: String?
                 if let unit = unit, error == nil {
                     let au = unit.auAudioUnit
                     if au.inputBusses.count != 0 || au.outputBusses.count != 1 ||
                         au.outputBusses[0].format.channelCount != 2 ||
-                        (au.parameterTree?.allParameters.count ?? 0) <= 30 {
+                        (au.parameterTree?.allParameters.count ?? 0) != 424 ||
+                        (au.factoryPresets?.count ?? 0) != 201 {
                         failure = "FAIL buses or parameters"
                     }
                 } else {
@@ -229,7 +259,7 @@ struct RegistrationView: View {
                     guard let unit = unit else { status = "FAIL missing unit"; return }
                     comparison.reset()
                     instrument = unit
-                    status = "PASS AUv3 registration"
+                    status = local ? "PASS standalone engine" : "PASS AUv3 registration"
                     if !diagnosticMode { showStandalone=true }
                 }
             }

@@ -1,5 +1,24 @@
 import XCTest
 final class RegistrationUITests: XCTestCase {
+    func testStandaloneLocalEngineProducesAudioWithoutExtensionDiscovery() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-MLLocalEngineDiagnostics"]
+        app.launch()
+        let verify = app.buttons["verifyAudioUnit"]
+        XCTAssertTrue(verify.waitForExistence(timeout: 20))
+        verify.tap()
+        let result = app.staticTexts["registrationStatus"]
+        let registration = XCTNSPredicateExpectation(predicate: NSPredicate(format:"label == %@", "PASS standalone engine"), object:result)
+        XCTAssertEqual(XCTWaiter.wait(for:[registration],timeout:45),.completed,result.label)
+        app.buttons["verifyMIDI"].tap()
+        let audio=app.staticTexts["midiStatus"]
+        let ready=XCTNSPredicateExpectation(predicate:NSPredicate(format:"label == %@ OR label BEGINSWITH %@", "PASS AUv3 MIDI audio","FAIL"),object:audio)
+        XCTAssertEqual(XCTWaiter.wait(for:[ready],timeout:180),.completed,audio.label)
+        XCTAssertEqual(audio.label,"PASS AUv3 MIDI audio")
+        app.buttons["verifyPresets"].tap()
+        let presets=app.staticTexts["presetStatus"]
+        XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"label == %@", "PASS 201 AUv3 factory presets"),object:presets)],timeout:180),.completed,presets.label)
+    }
     func testInstalledExtensionDiscoveryAndInstantiation() {
         let app = XCUIApplication()
         app.launchArguments.append("-MLDiagnostics")

@@ -189,7 +189,7 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
     for(AUParameter* p in _tree.allParameters)values[p.identifier]=@(s.captureCache[unsigned(p.address)]);
     for(NSString* key in _internalAddresses)internal[key]=@(s.captureCache[_internalAddresses[key].unsignedIntValue]);
     return @{@"MLSnapshotVersion":@2,@"MLBase":@(s.capturedBase),@"MLValues":values,@"MLInternal":internal,
-             @"type":@(self.componentDescription.componentType),@"subtype":@(self.componentDescription.componentSubType),
+             @"type":@(self.componentDescription.componentType),@"subtype":@(0x4c4d6c67u),
              @"manufacturer":@(self.componentDescription.componentManufacturer),@"version":@1};
 }
 - (NSDictionary<NSString*,id>*)fullState {
@@ -222,7 +222,7 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
        base.doubleValue!=std::floor(base.doubleValue)||
        ![values isKindOfClass:NSDictionary.class]||values.count!=_tree.allParameters.count)return NO;
     const auto desc=self.componentDescription;
-    NSDictionary* identity=@{@"type":@(desc.componentType),@"subtype":@(desc.componentSubType),@"manufacturer":@(desc.componentManufacturer)};
+    NSDictionary* identity=@{@"type":@(desc.componentType),@"subtype":@(0x4c4d6c67u),@"manufacturer":@(desc.componentManufacturer)};
     for(NSString* key in identity){
         id supplied=state[key];
         if(supplied&&(![supplied isKindOfClass:NSNumber.class]||![supplied isEqual:identity[key]]))return NO;
