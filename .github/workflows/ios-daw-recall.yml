@@ -99,6 +99,12 @@ jobs:
           set -o pipefail
           c++ -std=c++17 -O2 -I sdk/framework ios/Engine/MiniLegendBridge.cpp ios/tests/realtime_presets.cpp -o /tmp/ml-live-presets
           /tmp/ml-live-presets | tee -a "$RUNNER_TEMP/ml-build.log"
+      - name: Final native low buffer endurance
+        if: matrix.target == 'native-regression'
+        run: |
+          set -o pipefail
+          c++ -std=c++17 -O2 -I sdk/framework ios/Engine/MiniLegendBridge.cpp ios/tests/final_endurance.cpp -o /tmp/ml-final-endurance
+          /tmp/ml-final-endurance | tee "$RUNNER_TEMP/final-endurance.csv"
       - name: Low latency state publication comparison
         if: matrix.target == 'native-regression'
         run: |
@@ -200,6 +206,7 @@ jobs:
             ${{ runner.temp }}/ml-build.log
             ${{ runner.temp }}/automation-precision-*.csv
             ${{ runner.temp }}/state-publication.csv
+            ${{ runner.temp }}/final-endurance.csv
             ${{ runner.temp }}/preset-transition-*.csv
             ${{ runner.temp }}/multi-instance-*.csv
             ${{ runner.temp }}/LibertyMiniLegend-unsigned-device.zip
