@@ -124,6 +124,8 @@ struct StandaloneInstrumentView: View {
     }
     private var au: AUAudioUnit { host.unit.auAudioUnit }
     private func refresh() {
+        // Read the completed sound snapshot before refreshing editor controls.
+        _ = au.fullState
         presetNumber = au.currentPreset?.number ?? -1
         editorRevision += 1
     }

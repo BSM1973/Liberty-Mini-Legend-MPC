@@ -194,6 +194,9 @@ int eventOffset(const AURenderEvent* e,const AudioTimeStamp* ts,AUAudioFrameCoun
         // Before allocation, manual edits exist in the mailbox rather than DSP.
         for(unsigned i:s.exposed)s.captureCache[i]=s.mailbox.get(i);
     }
+    // Synchronize the in-process AUParameter cache on the control-side
+    // snapshot read, never from the realtime render callback.
+    [self refreshLocalParameterCache];
     NSMutableDictionary* values=[NSMutableDictionary dictionaryWithCapacity:s.exposed.size()];
     NSMutableDictionary* internal=[NSMutableDictionary dictionaryWithCapacity:s.internal.size()];
     for(AUParameter* p in _tree.allParameters)values[p.identifier]=@(s.captureCache[unsigned(p.address)]);

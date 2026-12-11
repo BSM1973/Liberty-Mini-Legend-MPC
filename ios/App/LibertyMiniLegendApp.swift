@@ -609,18 +609,18 @@ struct RegistrationView: View {
             stateB["MLValues"] = valuesB
             au.fullState = stateB
             _ = try render(24)
-            guard abs(volume.value - changed) < 0.00001,
-                  let readB = au.fullState?["MLValues"] as? [String: Float],
+            guard let readB = au.fullState?["MLValues"] as? [String: Float],
+                  abs(volume.value - changed) < 0.00001,
                   readB.count == valuesB.count,
                   valuesB.allSatisfy({ abs((readB[$0.key] ?? -1) - $0.value) < 0.00001 })
-                else { return "FAIL live snapshot B readback" }
+                else { return "FAIL live snapshot B readback: volume=\(volume.value), expected=\(changed), snapshot=\((au.fullState?["MLValues"] as? [String: Float])?["volume"] ?? -1)" }
             au.fullState = stateA
             _ = try render(24)
-            guard abs(volume.value - original) < 0.00001,
-                  let readA = au.fullState?["MLValues"] as? [String: Float],
+            guard let readA = au.fullState?["MLValues"] as? [String: Float],
+                  abs(volume.value - original) < 0.00001,
                   readA.count == valuesA.count,
                   valuesA.allSatisfy({ abs((readA[$0.key] ?? -1) - $0.value) < 0.00001 }),
-                  try render(16) > 0.000001 else { return "FAIL live snapshot A readback" }
+                  try render(16) > 0.000001 else { return "FAIL live snapshot A readback: volume=\(volume.value), expected=\(original), snapshot=\((au.fullState?["MLValues"] as? [String: Float])?["volume"] ?? -1)" }
             // Internal preferences are saved with the actual audio-block state.
             guard let internalA = stateA["MLInternal"] as? [String: Float],
                   let age = internalA["analogage"], internalA["vcoengine"] != nil,
